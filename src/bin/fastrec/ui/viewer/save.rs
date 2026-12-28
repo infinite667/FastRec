@@ -61,6 +61,10 @@ fn release_file(state: &mut FastRecUiState, clip: &ClipRecord) {
 }
 
 pub(super) fn copy(state: &mut FastRecUiState, f: &ViewerFrame, l: &ModalLayout) {
+    let trim = f.has_unsaved_edits.then_some((state.viewer.trim.from, state.viewer.trim.to));
+    if crate::ui::pages::copy_that_fits(state, f.clip, trim, f.now_secs) {
+        return;
+    }
     let text = if f.has_unsaved_edits {
         let tracks = track_count(state, l);
         let job = CopyJob {

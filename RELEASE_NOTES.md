@@ -1,25 +1,17 @@
-Better sound, faster app window, new Setup and fewer false positives.
+The first FastRec: clips of your games and of everything else on your screen.
 
 ### New
-- New Setup and uninstaller
-- Message when another app already uses your hotkey
+- Records the screen in use when no game is in front, such as a call in Discord
+- Dial on the home page with the seconds a clip would have
+- Own look and logo
+- Copied clips are made small enough for Discord
+- Updates install themselves
 
 ### Improved
-- App window uses less memory, processor and graphics power
-- Background noise reduction for the microphone
-- Microphone and app tracks in better quality
-- Bitrate in kbps instead of MB per clip in Video settings
-- Hotkeys no longer read the keyboard
-- Win + Shift + S is now set up in Screenshots settings
+- Smaller clips with the recommended settings
 
-### Fixed
-- False positives on VirusTotal
-- Crackling and missing sound while the PC is busy
-- Distorted sound in loud clips
-- Microphones heard on only one side
-- App window opening small instead of maximized or in full screen
-- Possible fix for the PC slowing down while the app window is open
+**To install or update:** run `FastRec-Setup-x64.exe` below. Your clips and settings stay.
 
-**To install or update:** run `Rewarp-Setup-x64.exe` below, or click the bell in the app. Your clips and settings stay.
+FastRec is a changed version of [Rewarp by reqonn](https://github.com/reqonn/Rewarp).
 
-[Report a problem](https://github.com/reqonn/Rewarp/issues) · [Privacy](https://github.com/reqonn/Rewarp/blob/main/docs/PRIVACY.md) · [Code signing](https://github.com/reqonn/Rewarp/blob/main/docs/CODE_SIGNING.md)
+[Report a problem](https://github.com/infinite667/FastRec/issues) · [Privacy](https://github.com/infinite667/FastRec/blob/main/docs/PRIVACY.md)

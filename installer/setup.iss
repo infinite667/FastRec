@@ -16,13 +16,13 @@ AppId=FastRec
 AppName=FastRec
 AppVersion={#Version}
 AppVerName=FastRec {#Version}
-AppPublisher=reqonn
-AppPublisherURL=https://fastrec.app
+AppPublisher=FastRec
+AppPublisherURL=https://github.com/infinite667/FastRec
 AppSupportURL=https://github.com/infinite667/FastRec/issues
 AppUpdatesURL=https://github.com/infinite667/FastRec/releases
 VersionInfoVersion={#Version}
 VersionInfoDescription=FastRec Setup
-VersionInfoCopyright=Copyright 2026 reqonn and contributors. Parts by BioBuch. GPL-3.0-only
+VersionInfoCopyright=Copyright 2026 reqonn, BioBuch, infinite667 and contributors. GPL-3.0-only
 VersionInfoOriginalFileName=FastRec-Setup-x64.exe
 SourceDir=..
 OutputDir=dist
@@ -56,7 +56,7 @@ DisableFinishedPage=yes
 
 ; The colours of the app.
 WizardStyle=modern dark hidebevels
-WizardBackColor=#0b0b0c
+WizardBackColor=#0c1b1e
 WizardImageFile=
 WizardSmallImageFile=assets\icon.png
 SetupIconFile=assets\icon.ico

@@ -1,66 +1,53 @@
 <div align="center">
 
-<p><img src="docs/images/banner.png" alt="Rewarp: clip your games, cut them, share them" width="100%" /></p>
+<img src="assets/logo/fastrec-app-icon.svg" alt="" width="88" />
 
-<a href="https://github.com/reqonn/Rewarp/releases/latest"><img src="https://img.shields.io/github/v/release/reqonn/Rewarp?style=for-the-badge&labelColor=1c1c1f&label=Download&color=b6f03c" alt="Download the latest version" height="30" /></a>
-<a href="https://rewarp.app"><img src="https://img.shields.io/badge/Website-rewarp.app-3a3a40?style=for-the-badge&labelColor=1c1c1f" alt="Website: rewarp.app" height="30" /></a>
-<a href="https://discord.gg/jTRsPrsqxh"><img src="https://img.shields.io/badge/Discord-Join-5865F2?style=for-the-badge&labelColor=1c1c1f&logo=discord&logoColor=white" alt="Join the Discord" height="30" /></a><br />
-<a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL%20v3-3a3a40?style=for-the-badge&labelColor=1c1c1f" alt="License: GPL v3" height="30" /></a>
-<a href="https://github.com/reqonn/Rewarp"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.github.com%2Frepos%2Freqonn%2FRewarp&query=%24.stargazers_count&style=for-the-badge&labelColor=1c1c1f&label=Star%20on%20GitHub&color=b6f03c&logo=github&logoColor=white" alt="Star on GitHub" height="30" /></a>
+# FastRec
 
-**A fast, lightweight game clipper for Windows, written in Rust.**<br />
-No account. No ads. No uploads.
+**Press F8 and keep what just happened: in a game, on a call, anywhere on your screen.**<br />
+A light clipper for Windows, written in Rust. No account. No overlay. No uploads.
+
+[Download](https://github.com/infinite667/FastRec/releases/latest) · [Report a problem](https://github.com/infinite667/FastRec/issues) · [Privacy](docs/PRIVACY.md)
+
+<img src="docs/images/home.jpg" alt="FastRec's home page: a stopwatch dial with the seconds a clip would have, laid over the latest clip" width="100%" />
 
 </div>
 
-## Features
+## The dial
 
-- **Instant clips:** save the last 15 seconds to 30 minutes, or record a whole session
-- **Any game:** full screen, borderless or windowed
-- **Light:** closing the window frees its memory. Only a small recorder stays, and your graphics card does the recording
-- **Snipping tool:** screenshots and recordings of any part of your screen, with a photo editor
-- **Your limits:** set how much memory and processor Rewarp may use
-- **Library:** sorted by game, with folders, favorites and search
-- **Separate sound tracks:** game, microphone and other apps
-- **Small files:** choose a size and the clip fits
-- **Safe:** Trash, automatic backups and crash recovery
+One turn is the length of your clip. The orange hand is this moment, and the lit marks
+behind it are the seconds you would keep if you pressed <kbd>F8</kbd> now. Click the dial and it
+does the same.
 
-### Video editor
+## What it does
 
-Several tracks, text, emoji, music, pictures, drawings, speed and colors. Upright videos for
-TikTok and Shorts in one click.
+- **Clips after the fact:** the last 15 seconds to 30 minutes, or a recording from start to stop
+- **Games and everything else:** leave the game for a Discord call or the browser, and FastRec records the screen you are on. Go back, and it records the game
+- **Up to 4K at 60 fps:** 720p, 1080p, 1440p, 4K or what your screen has, with 30, 60 or 120 fps
+- **Fits Discord:** "Copy" makes a version under 20 MB when a clip is bigger. The clip itself stays as it is
+- **Light:** your graphics card does the recording. Close the window, and only a small recorder stays
+- **Library:** sorted by game, with folders, favorites, search and a Trash
+- **Player and editor:** trim, several tracks, text, music, pictures, drawings, speed and colors
+- **Screenshots:** <kbd>F7</kbd> for an area, a window or a screen, with a photo editor and copy text
+- **Separate sound tracks:** game, microphone and up to four apps
+- **Updates itself** from the releases on this page, after checking the file against its checksum
 
-<img src="docs/images/editor.png" alt="The video editor" width="100%" />
+FastRec records the picture that Windows shows. It never reads a game's memory, loads
+nothing into it and draws nothing over it. Every anti-cheat makes its own decisions
+though, so nobody can promise anything for every game.
 
-### Snipping tool
+<img src="docs/images/library.jpg" alt="The library" width="100%" />
 
-Press <kbd>F7</kbd> and pick an area, a window or the whole screen. Take a picture, record it, or
-copy the text in it. If you like, it opens with <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> too.
-
-<img src="docs/images/snipping-tool.png" alt="The snipping tool: a bar with photo, video and copy text, and a window marked in green" width="100%" />
-
-### Photo editor
-
-Draw on layers, add text, arrows and emoji, blur names, crop. Your original is
-kept.
-
-<img src="docs/images/photo-editor.png" alt="The photo editor: a screenshot of a win with a Clipped with Rewarp tag" width="100%" />
-
-### Viewer
-
-Watch, trim and share.
-
-<img src="docs/images/viewer.png" alt="Watching and trimming a clip" width="100%" />
+<sub>The clips in the pictures are made up.</sub>
 
 ## Install
 
-Get it from **[rewarp.app](https://rewarp.app)**, or download **[Rewarp-Setup-x64.exe](https://github.com/reqonn/Rewarp/releases/latest/download/Rewarp-Setup-x64.exe)**
-and run it. You need Windows 11 and a graphics card from NVIDIA, AMD or Intel.
+Download **[FastRec-Setup-x64.exe](https://github.com/infinite667/FastRec/releases/latest/download/FastRec-Setup-x64.exe)**
+and run it. It does not need administrator rights.
 
 > [!NOTE]
-> Rewarp is not signed yet, so Windows may show a warning: choose **More info**,
-> then **Run anyway**. Every [release](https://github.com/reqonn/Rewarp/releases/latest)
-> has a VirusTotal scan you can check.
+> FastRec is not signed yet, so Windows may show a warning: choose **More info**, then
+> **Run anyway**. Each release lists the SHA-256 of its file.
 
 ## Keys
 
@@ -70,151 +57,33 @@ and run it. You need Windows 11 and a graphics card from NVIDIA, AMD or Intel.
 | <kbd>F9</kbd> | Mark a moment |
 | <kbd>F10</kbd> | Start or stop recording |
 | <kbd>F7</kbd> | Open the snipping tool |
-| <kbd>Ctrl</kbd> + <kbd>F7</kbd> | Take one of the whole screen at once |
+| <kbd>Ctrl</kbd> + <kbd>F7</kbd> | Take a screenshot at once |
 | <kbd>Ctrl</kbd> + <kbd>M</kbd> | Microphone on or off |
 
 All of them can be changed in the settings.
 
-## Rewarp vs other clipping apps
+## Only games, please
 
-| | Rewarp | Medal | Insights | Outplayed | NVIDIA App | OBS |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| No ads | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ |
-| No paid plan | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ |
-| No account needed | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ |
-| Share without a watermark | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ |
-| Open source | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Any graphics card | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
-| Clip library | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Editor with several tracks | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+Out of the box, FastRec keeps the last seconds of your screen in memory when no game is
+in front. Nothing is saved until you press the key. If you would rather record games only,
+choose **Settings > Clips > What to record > Games only**.
 
-<sub>The free versions, as of December 2026.</sub>
+## Where it comes from
 
-## Rebuilt from the ground up
+FastRec is a **changed version of [Rewarp](https://github.com/reqonn/Rewarp) by reqonn**, based on Rewarp
+2.5.6. The recorder, the library and the editors are Rewarp's work, and FastRec would not
+exist without them. Rewarp is inspired by [Rewind](https://github.com/BioBuch/Rewind) by BioBuch and has
+parts of it. FastRec is a separate project: please report its bugs here, not there.
 
-<img src="docs/images/rebuilt.png" alt="Rebuilt from the ground up: 99% of the code is new or rewritten, 1% is from the original" width="100%" />
+New in FastRec: recording that follows you to any window, the dial and the whole look, copies
+that fit Discord, updates that install themselves, and smaller clips by default.
 
-Rewarp is inspired by [BioBuch's Rewind](https://github.com/BioBuch/Rewind).
-It started from that code, and nearly all of it has been written new since. Thank you, BioBuch.
+## Build it
 
-<div align="center">
+See [CONTRIBUTING.md](CONTRIBUTING.md). [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) shows how the parts fit
+together, [DESIGN.md](DESIGN.md) what it should look like.
 
-## Comparison to Rewind V1 by BioBuch
+## License
 
-<img src="docs/images/v1-home.png" alt="Home page: Rewind V1 by BioBuch on the left, Rewarp on the right" width="100%" />
-
-<details>
-<summary><b>Show everything</b></summary>
-<br />
-
-### Library
-
-<img src="docs/images/v1-library.png" alt="Library: Rewind V1 by BioBuch on the left, Rewarp on the right" width="100%" />
-
-### Player
-
-<img src="docs/images/v1-player.png" alt="Clip player: Rewind V1 by BioBuch on the left, Rewarp on the right" width="100%" />
-
-### Editor
-
-<img src="docs/images/v1-editor.png" alt="Editor: Rewind V1 by BioBuch on the left, Rewarp on the right" width="100%" />
-
-### Settings
-
-<img src="docs/images/v1-settings.png" alt="Video settings: Rewind V1 by BioBuch on the left, Rewarp on the right" width="100%" />
-
-<img src="docs/images/v1-audio.png" alt="Audio settings: Rewind V1 by BioBuch on the left, Rewarp on the right" width="100%" />
-
-### New in ours
-
-<img src="docs/images/v1-new-editor.png" alt="New: a video editor with text, emoji, music, drawings and several tracks" width="100%" />
-
-<img src="docs/images/v1-new.png" alt="New: a photo editor, screenshots, settings for each game and every sound on its own" width="100%" />
-
-### Side by side
-
-| | V1 by BioBuch | Ours |
-| --- | :---: | :---: |
-| Longest clip | 5 min | 30 min |
-| Trim and cut | ✅ | ✅ |
-| Add text and music to a clip | ❌ | ✅ |
-| Slow motion and speed up | ❌ | ✅ |
-| Put several clips into one video | ❌ | ✅ |
-| Save an edit and finish it later | ❌ | ✅ |
-| Trash for deleted clips | ❌ | ✅ |
-| Game icons without any setup | ❌ | ✅ |
-| Different settings for each game | ❌ | ✅ |
-| Removes background noise from your mic | ❌ | ✅ |
-| Push to talk | ❌ | ✅ |
-| Screenshots with a photo editor | ❌ | ✅ |
-| Automatic backups | ❌ | ✅ |
-| Keeps your recording after a crash | ❌ | ✅ |
-
-</details>
-
-</div>
-
-## FAQ
-
-<details>
-<summary><b>Is it a good alternative to Medal, ShadowPlay or Outplayed?</b></summary>
-<br />
-
-Yes, if you want your clips on your own PC. Rewarp is a free and open source
-instant replay app for Windows 11. Medal is the better choice if you want a
-social feed and online hosting.
-
-</details>
-
-<details>
-<summary><b>Can I get banned for using it?</b></summary>
-<br />
-
-Rewarp only records the picture Windows shows and never touches the game. Every
-anti-cheat makes its own decisions though, so nobody can promise it for every game.
-
-</details>
-
-<details>
-<summary><b>Will it slow down my game?</b></summary>
-<br />
-
-Your graphics card has its own part for making videos, and Rewarp uses that. When
-you close the window, only a small recorder keeps running.
-
-</details>
-
-<details>
-<summary><b>Where are my clips?</b></summary>
-<br />
-
-In a normal folder on your PC, as normal video files. You choose the folder.
-
-</details>
-
-<details>
-<summary><b>Can I build it myself?</b></summary>
-<br />
-
-Yes, [here is how](CONTRIBUTING.md#build-it).
-
-</details>
-
-## Engineered with AI
-
-[reqonn](https://github.com/reqonn) designs Rewarp, decides what goes in and tests
-it in real games. Most of the code is written with AI, and every change goes
-through automated tests and code review.
-
-<div align="center">
-<br />
-
-Like Rewarp? A ⭐ helps others find it.
-
-<a href="https://discord.gg/jTRsPrsqxh"><img src="https://img.shields.io/badge/Discord-1c1c1f?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" height="30" /></a>
-<a href="docs/PRIVACY.md"><img src="https://img.shields.io/badge/Privacy-1c1c1f?style=for-the-badge" alt="Privacy" height="30" /></a>
-<a href="docs/CODE_SIGNING.md"><img src="https://img.shields.io/badge/Code%20signing-1c1c1f?style=for-the-badge" alt="Code signing" height="30" /></a>
-
-<sub>Open source under the <a href="LICENSE">GPL v3</a> with <a href="NOTICE.md">extra terms</a>: keep the credit, use your own name and logo. Inspired by <a href="https://github.com/BioBuch/Rewind">BioBuch's Rewind</a>.<br />The games in the pictures belong to their makers. Kart pictures: STK dev team, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Veloren picture: Antimundo.</sub>
-
-</div>
+[GPL v3](LICENSE) with the [extra terms](NOTICE.md) of Rewarp: keep the credit, say that it is
+changed, use your own name and logo.

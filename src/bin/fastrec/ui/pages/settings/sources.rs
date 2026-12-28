@@ -24,7 +24,7 @@ const MENU_H: f32 = 340.0;
 
 fn is_fastrec(exe: &str) -> bool {
     let name = app_name(exe).to_ascii_lowercase();
-    name.starts_with("fastrec") || name.starts_with("rewind")
+    name.starts_with("fastrec") || name.starts_with("rewarp") || name.starts_with("rewind")
 }
 
 /// One line of the list.

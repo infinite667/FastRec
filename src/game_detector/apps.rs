@@ -55,8 +55,10 @@ fn described(file: &Path) -> Option<String> {
 }
 
 /// Parts of Windows, drivers and launchers, and FastRec itself.
-const NOT_OFFERED: [&str; 18] = [
+const NOT_OFFERED: [&str; 20] = [
     "fastrec.exe",
+    "rewarp.exe",
+    "rewarp-recorder.exe",
     "rewind.exe",
     crate::ipc::RECORDER_EXE,
     "textinputhost.exe",

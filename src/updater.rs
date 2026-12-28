@@ -84,6 +84,22 @@ pub fn check_latest_release() -> Result<Option<ReleaseInfo>, String> {
     Ok(release.filter(|release| is_newer_version(&release.tag, CURRENT_VERSION)))
 }
 
+/// The version that was installed last. If it is still offered, installing it did
+/// not work, and it must not start over whenever the window opens.
+fn tried_file() -> PathBuf {
+    AppConfig::app_data_dir().join("update_tried")
+}
+
+pub fn was_tried(version: &str) -> bool {
+    fs::read_to_string(tried_file()).is_ok_and(|tried| tried.trim() == version)
+}
+
+pub fn note_tried(version: &str) {
+    if let Err(why) = fs::write(tried_file(), version) {
+        log::warn("updater", &format!("the version is not noted: {why}"));
+    }
+}
+
 /// Deletes installers of earlier updates. One that still runs can't be deleted
 /// and stays until the next time.
 pub fn remove_old_downloads() {

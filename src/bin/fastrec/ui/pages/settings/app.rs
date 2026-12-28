@@ -228,6 +228,11 @@ pub(in crate::ui::pages) fn language_dropdown(ui: &mut Ui, id: &str, width: f32,
     });
 }
 
+/// Whether FastRec, or the user, has a program at Discord to show the status with.
+pub(super) fn has_discord(state: &FastRecUiState) -> bool {
+    !fastrec::config::DEFAULT_DISCORD_APP_ID.is_empty() || !state.snapshot.config.app.discord_id.trim().is_empty()
+}
+
 pub(super) fn discord_row(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
     row(ui, "Show activity on Discord", tr_ui("Shows the game you're playing."), |ui| {
         if ui.add(Toggle::new(&mut state.snapshot.config.app.discord, color::ACCENT_DEFAULT)).changed() {
@@ -307,8 +312,10 @@ pub(super) fn general(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
                 }
             },
         );
-        divider(ui);
-        discord_row(ui, state, now);
+        if has_discord(state) {
+            divider(ui);
+            discord_row(ui, state, now);
+        }
     });
 }
 

@@ -58,7 +58,27 @@ pub(in crate::ui) fn open_clip_menu(ctx: &egui::Context, state: &mut FastRecUiSt
 }
 
 /// Puts the clip's file on the clipboard and says so.
+/// Copies the clip, or a version of it that fits Discord if it is too big for that.
 pub(in crate::ui) fn copy_clip(state: &mut FastRecUiState, clip: &ClipRecord, now_secs: f64) {
+    if copy_that_fits(state, clip, None, now_secs) {
+        return;
+    }
+    copy_original(state, clip, now_secs);
+}
+
+/// False when the clip is small enough as it is, or is to be copied whole.
+pub(in crate::ui) fn copy_that_fits(state: &mut FastRecUiState, clip: &ClipRecord, trim: Option<(f32, f32)>, now_secs: f64) -> bool {
+    let sharing = &state.snapshot.config.sharing;
+    let secs = trim.map_or(clip.secs, |(from, to)| to - from);
+    if !sharing.fit_copies || crate::ui::size_now_mb(clip, secs) < f64::from(sharing.mb) {
+        return false;
+    }
+    let options = crate::ui::compress_options(state, sharing.mb);
+    state.start_compress(clip, options, trim, now_secs);
+    true
+}
+
+pub(in crate::ui) fn copy_original(state: &mut FastRecUiState, clip: &ClipRecord, now_secs: f64) {
     let ok = fastrec::win_ffi::copy_file_to_clipboard(&clip.file);
     let msg = if ok { "Clip copied. Paste it anywhere with Ctrl+V" } else { "Couldn't copy the clip" };
     state.banner = Some((tr_ui(msg).to_owned(), now_secs));
@@ -103,6 +123,7 @@ pub(in crate::ui) fn render_clip_menu(ctx: &egui::Context, state: &mut FastRecUi
         Montage,
         Rename,
         Copy,
+        CopyWhole,
         Reveal,
         Compress(u32),
         Details,
@@ -139,6 +160,11 @@ pub(in crate::ui) fn render_clip_menu(ctx: &egui::Context, state: &mut FastRecUi
             menu_divider(ui);
             if menu_item(ui, "Copy to clipboard", ItemKind::Normal, None) {
                 act = Some(Act::Copy);
+            }
+            let sharing = &state.snapshot.config.sharing;
+            let too_big = sharing.fit_copies && crate::ui::size_now_mb(&clip, clip.secs) >= f64::from(sharing.mb);
+            if too_big && menu_item(ui, "Copy in full quality", ItemKind::Normal, None) {
+                act = Some(Act::CopyWhole);
             }
             exp_at = menu_submenu(ui, "export", "Compress");
         }
@@ -201,6 +227,7 @@ pub(in crate::ui) fn render_clip_menu(ctx: &egui::Context, state: &mut FastRecUi
                 state.rename.just_opened = true;
             }
             Act::Copy => copy_clip(state, &clip, now_secs),
+            Act::CopyWhole => copy_original(state, &clip, now_secs),
             Act::Edit => crate::ui::editor::open(ctx, state, &clip),
             Act::Montage => {
                 let clips = chosen(state, &targets).cloned().collect();

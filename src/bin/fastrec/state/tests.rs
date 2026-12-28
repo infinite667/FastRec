@@ -712,6 +712,7 @@ fn copies_are_told() {
 fn update_check_results() {
     use UpdateStatus::*;
     let (mut state, _recorder) = test_state();
+    state.snapshot.config.app.auto_update = false;
     let info = ReleaseInfo::default();
     let expected = [
         (Ok(Some(info.clone())), false, Available(info)),
@@ -734,6 +735,25 @@ fn update_check_results() {
         assert_eq!(state.settings.update, status);
     }
     assert!(!state.update_check_due());
+}
+
+#[test]
+fn an_update_installs_itself_when_nothing_is_open() {
+    let (mut state, _recorder) = test_state();
+    let ready = |state: &mut FastRecUiState| {
+        let start: Starter = Box::new(|| Ok(()));
+        state.updates.ready = Some((ReleaseInfo::default(), start));
+    };
+    state.updates.by_itself = true;
+    ready(&mut state);
+    state.snapshot.capture.game = Some("Elden Ring".into());
+    assert!(!state.start_ready_update() && state.update_waits_for().is_some(), "not in a game");
+    // Somebody who asked for it does not want to wait.
+    state.updates.by_itself = false;
+    assert!(state.update_waits_for().is_none());
+    state.updates.by_itself = true;
+    state.snapshot.capture.game = None;
+    assert!(state.start_ready_update());
 }
 
 #[test]

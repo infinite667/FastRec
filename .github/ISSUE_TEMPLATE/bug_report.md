@@ -17,7 +17,7 @@ A clear description of what went wrong.
 What you expected to happen.
 
 **Environment**
-- FastRec version: (e.g. v1.1.1)
+- FastRec version: (e.g. v1.0.0)
 - Windows version: (e.g. Windows 11 24H2)
 - GPU: (e.g. RTX 4070 / RX 7800 XT / Intel Arc)
 - Game / App: (if applicable)

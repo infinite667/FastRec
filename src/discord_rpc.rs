@@ -33,7 +33,7 @@ const BUTTONS: [(&str, &str); 2] = [
         "Download FastRec",
         "https://github.com/infinite667/FastRec/releases/latest",
     ),
-    ("Website", "https://fastrec.app"),
+    ("Source code", "https://github.com/infinite667/FastRec"),
 ];
 
 /// What the status says.

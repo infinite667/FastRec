@@ -278,7 +278,7 @@ pub(super) fn probe_audio_track_specs(path: &Path, cancel: &AtomicBool) -> Vec<T
 /// What to call a track: its name in the file, if that says something.
 fn label(name: Option<&String>, place: usize, only: bool) -> String {
     match name.map(|n| n.trim()) {
-        Some(name) if !name.is_empty() && !["FastRec Audio", "Rewind Audio"].iter().any(|n| name.eq_ignore_ascii_case(n)) => name.to_owned(),
+        Some(name) if !name.is_empty() && !["FastRec Audio", "Rewarp Audio", "Rewind Audio"].iter().any(|n| name.eq_ignore_ascii_case(n)) => name.to_owned(),
         _ if only => "Audio".to_owned(),
         _ => ["Game Audio", "Mic"].get(place).map_or_else(|| format!("Audio {}", place + 1), |n| (*n).to_owned()),
     }

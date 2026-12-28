@@ -36,7 +36,7 @@ fn kind_of(class: &str) -> Option<Kind> {
 /// Apps that can fill the screen or use a game's window class. `title` is in
 /// small letters.
 fn is_app_title(title: &str) -> bool {
-    let is_whole = matches!(title, "steam" | "fastrec" | "fastrec setup" | "rewind" | "rewind setup");
+    let is_whole = matches!(title, "steam" | "fastrec" | "fastrec setup" | "rewarp" | "rewarp setup" | "rewind" | "rewind setup");
     let has_part = [
         // Launchers and what starts Roblox.
         "riot client", "epic games launcher", "bloxstrap", "fishstrap",
@@ -121,7 +121,7 @@ pub(super) fn judge_program(
         Verdict::Game(look) => Some(look),
     };
     let Some(exe) = exe else { return by_look };
-    let is_ours = ["fastrec.exe", crate::ipc::RECORDER_EXE].iter().any(|own| exe.eq_ignore_ascii_case(own));
+    let is_ours = ["fastrec.exe", crate::ipc::RECORDER_EXE, "rewarp.exe", "rewarp-recorder.exe"].iter().any(|own| exe.eq_ignore_ascii_case(own));
     if is_ours || is_browser(exe) || ignored.iter().any(|entry| entry_matches(entry, exe)) {
         return None;
     }

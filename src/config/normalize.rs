@@ -12,8 +12,9 @@ const COMPRESS_MB_RANGE: RangeInclusive<u32> = 5..=1000;
 const LIMIT_MB_RANGE: RangeInclusive<u32> = 64..=65_536;
 /// With less, almost every new clip would push out an older one.
 const SMALLEST_STORAGE_GB: u32 = 10;
-/// The Discord application of the app's former name.
-const FORMER_DISCORD_APP_ID: &str = "1574498981218746409";
+/// Discord applications of Rewarp, which FastRec comes from. They are not ours
+/// to use, and come along with settings from there.
+const FORMER_DISCORD_APP_IDS: [&str; 2] = ["1574498981218746409", "1584129210803298368"];
 
 /// Brings loaded settings into the ranges the app works with. Doing it twice
 /// changes nothing more.
@@ -52,7 +53,7 @@ pub(super) fn allowed_post_buffer(secs: u32) -> u32 {
 
 fn current_discord_id(id: &str) -> String {
     match id.trim() {
-        "" | FORMER_DISCORD_APP_ID => DEFAULT_DISCORD_APP_ID.to_owned(),
+        id if id.is_empty() || FORMER_DISCORD_APP_IDS.contains(&id) => DEFAULT_DISCORD_APP_ID.to_owned(),
         own => own.to_owned(),
     }
 }
@@ -151,7 +152,7 @@ mod tests {
 
     #[test]
     fn only_the_former_discord_id_is_replaced() {
-        for id in ["", "  ", " 1574498981218746409 "] {
+        for id in ["", "  ", " 1574498981218746409 ", "1584129210803298368"] {
             let cfg = normalized(|c| c.app.discord_id = id.into());
             assert_eq!(cfg.app.discord_id, DEFAULT_DISCORD_APP_ID);
         }

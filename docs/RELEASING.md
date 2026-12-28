@@ -6,7 +6,8 @@
 3. Run `tools/check.ps1`.
 4. Run the workflow "Build & Publish Release" on the branch, with a tag such as
    `v2.1.0`. It makes Setup, puts it into a draft release with its checksums,
-   and has VirusTotal scan it and the programs it installs. Do not push the tag
+   and, if the repo has a key for it (secret `VT_API_KEY`), VirusTotal scans it
+   and the programs it installs. Do not push the tag
    yourself: publishing the draft makes it.
 5. Look at the summary of that workflow run: it has a result for Setup,
    `fastrec.exe`, `fastrec-recorder.exe` and `unins000.exe`, which removes FastRec.
@@ -16,8 +17,8 @@
    build again with the number of the earlier run: it takes the programs of that
    one, so the scanners still know them. A build that was never published can be
    replaced under the same version number, a published one cannot.
-6. Publish the draft on GitHub, but only once a scan is done and you have seen
-   its result. A run that failed has not scanned it. The published file is the
+6. Publish the draft on GitHub. With a key, only once a scan is done and you have
+   seen its result. A run that failed has not scanned it. The published file is the
    one that was scanned.
 7. Check that `releases/latest/download/FastRec-Setup-x64.exe` can be
    downloaded. The app looks there for updates, which needs a public repo.
@@ -42,5 +43,4 @@ Short and plain, like the patch notes of any other app.
 - Use the words people search for: "False positives on VirusTotal".
 - At most about five points in each part. Small things go into one that
   says where: "UI improvements in Audio and Games settings".
-- Keep the line starting with `**To install`. The Discord bot posts all that is
-  above it.
+- Keep the line starting with `**To install`.

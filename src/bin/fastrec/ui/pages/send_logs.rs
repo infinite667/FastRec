@@ -1,5 +1,5 @@
-//! "Send logs": the log goes to the FastRec team, only when somebody asks for
-//! it. Also offered once after the app crashed.
+//! "Report a problem": saves the log and opens a new issue on GitHub, only when
+//! somebody asks for it. Also offered once after the app crashed.
 
 use std::sync::mpsc::{channel, Receiver};
 
@@ -18,8 +18,6 @@ pub struct SendLogs {
     note: String,
     sending: Option<Receiver<Result<(), String>>>,
     failed: Option<String>,
-    /// What the report is known by. Read once, being in a file.
-    code: std::sync::OnceLock<String>,
 }
 
 impl SendLogs {
@@ -33,10 +31,10 @@ impl SendLogs {
     }
 }
 
-/// Opens the log as it would be sent, in Notepad.
-fn show_what_is_sent() {
+/// Opens the log as it would be saved, in Notepad.
+fn show_the_log() {
     std::thread::spawn(|| {
-        let file = std::env::temp_dir().join("fastrec-log-to-send.txt");
+        let file = std::env::temp_dir().join("fastrec-log.txt");
         if std::fs::write(&file, fastrec::report::prepare().log).is_ok() {
             let _ = std::process::Command::new(fastrec::win_ffi::system_exe("notepad.exe")).arg(&file).spawn();
         }
@@ -49,7 +47,7 @@ pub(in crate::ui) fn render(ctx: &egui::Context, state: &mut FastRecUiState, now
         match rx.try_recv() {
             Ok(Ok(())) => {
                 state.pages.send_logs = None;
-                state.banner = Some((tr_ui("Sent. Thanks for helping!").to_owned(), now));
+                state.banner = Some((tr_ui("Add the log to the page that opened. Thanks for helping!").to_owned(), now));
                 return;
             }
             Ok(Err(why)) => {
@@ -64,9 +62,9 @@ pub(in crate::ui) fn render(ctx: &egui::Context, state: &mut FastRecUiState, now
     let (close, dismissed) = fastrec::ui_kit::modal(ctx, Id::new("send_logs"), 440.0, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let (title, under, icon) = if dialog.crash {
-            ("FastRec closed unexpectedly", "Sorry about that. Your log can help us fix it.", icons::WARNING)
+            ("FastRec closed unexpectedly", "Sorry about that. Your log can help fix it.", icons::WARNING)
         } else {
-            ("Report a problem", "Tell us what went wrong and we'll take a look.", icons::CHAT)
+            ("Report a problem", "Opens a report on GitHub and saves your log beside it.", icons::CHAT)
         };
         head(ui, icon, tr_ui(title), tr_ui(under));
         ui.add_space(space::LG);
@@ -86,7 +84,7 @@ pub(in crate::ui) fn render(ctx: &egui::Context, state: &mut FastRecUiState, now
         });
         ui.add_space(space::MD);
 
-        // What goes with it, and a look at it.
+        // What is in the log, and a look at it.
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = space::SM;
             let (tick, _) = ui.allocate_exact_size(Vec2::new(16.0, 28.0), Sense::hover());
@@ -95,16 +93,9 @@ pub(in crate::ui) fn render(ctx: &egui::Context, state: &mut FastRecUiState, now
             ui.label(RichText::new(tr_ui(gone)).font(text::caption()).color(color::TEXT_MUTED));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui.add(Button::secondary(tr_ui("View log")).small()).clicked() {
-                    show_what_is_sent();
+                    show_the_log();
                 }
             });
-        });
-        let code = dialog.code.get_or_init(fastrec::report::sender_code);
-        let known_by = format!("{} {code}", tr_ui("Your report code:"));
-        ui.horizontal(|ui| {
-            ui.add_space(16.0 + space::SM);
-            ui.label(RichText::new(known_by).font(text::caption()).color(color::TEXT_MUTED))
-                .on_hover_text(tr_ui("A random code, so we know which report is yours if you ask about it."));
         });
         if let Some(why) = &dialog.failed {
             ui.add_space(space::SM);
@@ -112,12 +103,16 @@ pub(in crate::ui) fn render(ctx: &egui::Context, state: &mut FastRecUiState, now
         }
         ui.add_space(space::LG);
 
-        let send = if busy { "Sending…" } else { "Send" };
+        let send = if busy { "Saving…" } else { "Continue on GitHub" };
         if ui.add(Button::accent(tr_ui(send)).full_width().enabled(!busy)).clicked() {
             let (tx, rx) = channel();
             let (note, crash) = (dialog.note.clone(), dialog.crash);
             std::thread::spawn(move || {
-                let _ = tx.send(fastrec::report::send(&fastrec::report::prepare(), &note, crash));
+                let saved = fastrec::report::save(&note, crash).map(|(file, page)| {
+                    fastrec::win_ffi::reveal_in_explorer(&file.to_string_lossy());
+                    fastrec::updater::open_url(&page);
+                });
+                let _ = tx.send(saved);
             });
             dialog.sending = Some(rx);
             dialog.failed = None;
@@ -126,7 +121,7 @@ pub(in crate::ui) fn render(ctx: &egui::Context, state: &mut FastRecUiState, now
         let cancel = if dialog.crash { "Not now" } else { "Cancel" };
         ui.add(Button::secondary(tr_ui(cancel)).full_width()).clicked()
     });
-    // A send already on its way finishes in the background.
+    // One already on its way finishes in the background.
     if close || (dismissed && !busy) {
         state.pages.send_logs = None;
     }

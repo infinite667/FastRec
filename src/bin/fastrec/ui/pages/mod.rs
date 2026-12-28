@@ -31,6 +31,7 @@ pub(crate) mod widgets;
 
 pub(super) use settings::settings_slider;
 pub(super) use shell::{render_shell, title_line};
+pub(super) use library::copy_that_fits;
 pub(super) use setup::render as render_setup;
 pub(super) use selection::render as render_selection_bar;
 pub(super) use clip_audio::{push_edit_state, track_ticks as audio_track_ticks, ticks_width as audio_ticks_width};

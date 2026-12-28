@@ -42,7 +42,7 @@ pub(crate) use video_nals::{annex_b_nals, av1_sequence_header};
 pub const MIX_TRACK_NAME: &str = "FastRec Mix";
 
 /// Every name the mix ever had. Old clips keep theirs for good.
-const MIX_NAMES: [&str; 3] = [MIX_TRACK_NAME, "Rewind Mix", "Master Mix"];
+const MIX_NAMES: [&str; 4] = [MIX_TRACK_NAME, "Rewarp Mix", "Rewind Mix", "Master Mix"];
 
 const TOO_LONG: &str = "path too long — choose a shorter clips folder";
 /// From this length on, a failure is most likely caused by the length itself.

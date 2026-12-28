@@ -427,6 +427,19 @@ pub(super) fn full_recording(ui: &mut Ui, state: &mut FastRecUiState, now: f64) 
     });
 }
 
+/// What "Copy" makes of a clip that is too big to send.
+pub(super) fn sharing(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
+    card(ui, "Sharing", |ui| {
+        let limit = state.snapshot.config.sharing.mb;
+        let about = format!("{} {limit} MB. {}", tr_ui("Copy makes a smaller version of a clip over"), tr_ui("The clip itself stays."));
+        row(ui, "Copied clips fit Discord", &about, |ui| {
+            if ui.add(Toggle::new(&mut state.snapshot.config.sharing.fit_copies, color::ACCENT_DEFAULT)).changed() {
+                commit(state, now);
+            }
+        });
+    });
+}
+
 pub(super) fn player(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
     card(ui, "Playback", |ui| {
         row(ui, "Play clips when opened", tr_ui("When off, clips open paused."), |ui| {

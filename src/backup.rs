@@ -34,9 +34,10 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// Also when its name is from when this app was called Rewind.
+    /// Also when it comes from Rewarp or Rewind, which FastRec is made from.
     fn names(self, file: &str) -> bool {
-        file.starts_with(self.prefix()) || file.strip_prefix("rewind").is_some_and(|rest| self.prefix().strip_prefix("fastrec").is_some_and(|p| rest.starts_with(p)))
+        let what = self.prefix().trim_start_matches("fastrec");
+        ["fastrec", "rewarp", "rewind"].iter().any(|app| file.strip_prefix(app).is_some_and(|rest| rest.starts_with(what)))
     }
 
     const fn prefix(self) -> &'static str {

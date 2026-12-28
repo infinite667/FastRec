@@ -348,6 +348,7 @@ fn page_body(ui: &mut Ui, state: &mut FastRecUiState, cat: SettingsCategory, tab
         (C::Clipping, _) => {
             recording::clips(ui, state, now);
             recording::full_recording(ui, state, now);
+            recording::sharing(ui, state, now);
             recording::player(ui, state, now);
         }
         (C::Audio, 0) => sources::sources(ui, state, now),

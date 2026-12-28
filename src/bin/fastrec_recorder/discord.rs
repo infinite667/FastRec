@@ -19,7 +19,8 @@ pub(super) fn run_discord_rpc_loop(core: &Arc<Mutex<DaemonCore>>, stop: &AtomicB
             let own_id = g.config.app.discord_id.trim();
             let app_id = if own_id.is_empty() { fastrec::config::DEFAULT_DISCORD_APP_ID } else { own_id };
             let now = g.source_name().map(str::to_owned);
-            (g.config.app.discord, app_id.to_owned(), now, g.config.replay.on)
+            // Without a program of its own at Discord there is no status.
+            (g.config.app.discord && !app_id.is_empty(), app_id.to_owned(), now, g.config.replay.on)
         });
         let on = matches!(wanted, Some((true, ..)));
         if let Some((true, app_id, now, replay_on)) = wanted {

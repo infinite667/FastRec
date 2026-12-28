@@ -32,6 +32,8 @@ pub(super) struct Updates {
     pub(super) last_check: Instant,
     /// The user asked, so also tell them when there is nothing new.
     pub(super) manual: bool,
+    /// It installs itself, so it also waits until the user does nothing with a clip.
+    pub(super) by_itself: bool,
     pub(super) check: Option<Receiver<Result<Option<ReleaseInfo>, String>>>,
     /// The download that is running.
     pub(super) install: Option<(ReleaseInfo, Receiver<Result<Starter, String>>)>,
@@ -44,6 +46,7 @@ impl Updates {
         Self {
             last_check: Instant::now(),
             manual: false,
+            by_itself: false,
             check: None,
             install: None,
             ready: None,
@@ -81,14 +84,24 @@ impl FastRecUiState {
     }
 
     pub fn start_update_install(&mut self, info: ReleaseInfo) {
+        // Who asks for it does not wait for it.
+        self.updates.by_itself = false;
+        self.install_update(info, false);
+    }
+
+    fn install_update(&mut self, info: ReleaseInfo, by_itself: bool) {
         if self.updates.install.is_some() || self.updates.ready.is_some() {
             return;
         }
+        self.updates.by_itself = by_itself;
         let (tx, rx) = channel();
         let (wanted, waker) = (info.clone(), self.waker.clone());
         thread::spawn(move || {
             let checked = fastrec::updater::download_installer(&wanted);
-            let _ = tx.send(checked.map(|installer| -> Starter { Box::new(move || installer.start()) }));
+            let _ = tx.send(checked.map(|installer| -> Starter { Box::new(move || {
+                fastrec::updater::note_tried(&wanted.version);
+                installer.start()
+            }) }));
             waker.wake();
         });
         self.updates.install = Some((info.clone(), rx));
@@ -124,6 +137,10 @@ impl FastRecUiState {
             return;
         }
         self.settings.update = match result {
+            Ok(Some(info)) if !self.updates.manual && self.snapshot.config.app.auto_update && !fastrec::updater::was_tried(&info.version) => {
+                self.install_update(info, true);
+                return;
+            }
             Ok(Some(info)) => UpdateStatus::Available(info),
             _ if !self.updates.manual => UpdateStatus::Idle,
             Ok(None) => UpdateStatus::UpToDate,
@@ -165,6 +182,10 @@ impl FastRecUiState {
         let recording = &self.snapshot.recording;
         if recording.on || recording.countdown > 0 {
             return Some("Waits until your recording is stopped.");
+        }
+        let in_use = self.snapshot.capture.game.is_some() || self.editor.is_some() || self.viewer.clip.is_some();
+        if self.updates.by_itself && in_use {
+            return Some("Waits until your game and the clip are closed.");
         }
         let changed = self.photo.as_ref().is_some_and(|photo| photo.is_changed());
         (changed || photo_window_is_open()).then_some("Waits until the screenshot editor is closed. Keep FastRec open.")

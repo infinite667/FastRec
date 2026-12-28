@@ -1,7 +1,8 @@
 //! The About page: version, updates, where to find us and who made it.
 
 use egui::Ui;
-use fastrec::ui_kit::Button;
+use fastrec::ui_kit::theme::color;
+use fastrec::ui_kit::{Button, Toggle};
 use fastrec::updater::{open_url, CURRENT_VERSION, HOME_PAGE_URL};
 
 use super::kit::{card, divider, row};
@@ -9,7 +10,9 @@ use crate::state::{FastRecUiState, UpdateStatus};
 use crate::ui::pages::whats_new::WhatsNew;
 use crate::ui::tr_ui;
 
-const DISCORD: &str = "https://discord.gg/jTRsPrsqxh";
+/// What FastRec is made from. The license asks for this link, see NOTICE.md.
+const REWARP: &str = "https://github.com/reqonn/Rewarp";
+const REWIND: &str = "https://github.com/BioBuch/Rewind";
 
 pub(super) fn updates(ui: &mut Ui, state: &mut FastRecUiState) {
     card(ui, "Updates", |ui| {
@@ -48,6 +51,13 @@ pub(super) fn updates(ui: &mut Ui, state: &mut FastRecUiState) {
             });
         }
         divider(ui);
+        row(ui, "Install updates by itself", tr_ui("When you open FastRec and nothing is under way."), |ui| {
+            if ui.add(Toggle::new(&mut state.snapshot.config.app.auto_update, color::ACCENT_DEFAULT)).changed() {
+                let now = ui.input(|i| i.time);
+                state.push_config_update(now);
+            }
+        });
+        divider(ui);
         row(ui, "What's new", tr_ui("The latest changes."), |ui| {
             if ui.add(Button::secondary(tr_ui("Open"))).clicked() {
                 state.pages.whats_new = Some(WhatsNew::all());
@@ -58,7 +68,7 @@ pub(super) fn updates(ui: &mut Ui, state: &mut FastRecUiState) {
 
 pub(super) fn links(ui: &mut Ui) {
     card(ui, "Community", |ui| {
-        link(ui, "Discord", "Get help, share clips and ideas.", "Join", DISCORD);
+        link(ui, "Questions and ideas", "Ask, or say what is missing.", "Open", &format!("{HOME_PAGE_URL}/issues"));
         divider(ui);
         link(ui, "Like FastRec?", "A star helps others find it.", "Star on GitHub", HOME_PAGE_URL);
     });
@@ -68,7 +78,11 @@ pub(super) fn links(ui: &mut Ui) {
 pub(super) fn credits(ui: &mut Ui) {
     let page = |file: &str| format!("{HOME_PAGE_URL}/blob/main/{file}");
     card(ui, "Credits", |ui| {
-        link(ui, "Made by reqonn", "Inspired by Rewind by BioBuch.", "Source code", HOME_PAGE_URL);
+        link(ui, "FastRec", "A changed version of Rewarp, with its own look.", "Source code", HOME_PAGE_URL);
+        divider(ui);
+        link(ui, "Rewarp by reqonn", "FastRec is built from its code.", "Open", REWARP);
+        divider(ui);
+        link(ui, "Rewind by BioBuch", "Rewarp is inspired by it and has parts of it.", "Open", REWIND);
         divider(ui);
         link(ui, "License", "Free software under the GPL v3, without warranty.", "Open", &page("NOTICE.md"));
         divider(ui);

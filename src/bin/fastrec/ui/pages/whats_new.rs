@@ -37,206 +37,37 @@ struct Page {
 
 /// What the button for trying it out does.
 #[derive(Clone, Copy, PartialEq)]
+#[allow(dead_code)] // For the next page with a picture.
 enum Trying {
     Screenshot,
     PhotoEditor,
 }
 
-const PAGES: [Page; 2] = [
-    Page {
-        version: "2.2.1",
-        picture: include_bytes!("../../../../../assets/news/screenshots.jpg"),
-        title: "Screenshots",
-        text: "Press F7 to take an area, a window or a screen, record it, or copy its text.",
-        takes_over: true,
-        trying: Trying::Screenshot,
-    },
-    Page {
-        version: "2.2.1",
-        picture: include_bytes!("../../../../../assets/news/photo_editor.jpg"),
-        title: "A photo editor",
-        text: "Draw, blur, crop, and add text, arrows and pictures. It also draws on your videos.",
-        takes_over: false,
-        trying: Trying::PhotoEditor,
-    },
-];
+/// None yet. A picture is 960 pixels wide.
+const PAGES: [Page; 0] = [];
 
 /// Newest first. Only what somebody notices.
-const NEWS: [News; 25] = [
+const NEWS: [News; 3] = [
     News {
-        version: "2.5.6",
-        icon: icons::MIC,
-        title: "Reduce background noise",
-        text: "Sounds cleaner now. Turn it on in Audio settings.",
-        at: Some(NavTab::Settings),
-    },
-    News {
-        version: "2.5.6",
-        icon: icons::WINDOW,
-        title: "App window",
-        text: "Opens the way you left it, also maximized or in full screen.",
+        version: "1.0.0",
+        icon: icons::DESKTOP,
+        title: "Records any window",
+        text: "Leave the game, and F8 saves what is on the screen, like a call.",
         at: None,
     },
     News {
-        version: "2.5.5",
-        icon: icons::GAMES,
-        title: "Hotkeys in games",
-        text: "Keys like F8 also work while you hold Shift or Ctrl.",
-        at: Some(NavTab::Settings),
-    },
-    News {
-        version: "2.5.5",
-        icon: icons::SCREENSHOTS,
-        title: "Win + Shift + S",
-        text: "Opens FastRec only if it is your default app for screenshots in Windows.",
-        at: Some(NavTab::Settings),
-    },
-    News {
-        version: "2.5.4",
-        icon: icons::SCREENSHOTS,
-        title: "Default app for screenshots",
-        text: "Set FastRec as the default for Win + Shift + S in Screenshots settings.",
-        at: Some(NavTab::Settings),
-    },
-    News {
-        version: "2.5.4",
-        icon: icons::STORAGE,
-        title: "Storage warnings",
-        text: "FastRec tells you when your clips drive is almost full or your limit is reached.",
+        version: "1.0.0",
+        icon: icons::REPLAY,
+        title: "The dial",
+        text: "Shows the seconds a clip would have. Click it to save one.",
         at: Some(NavTab::Home),
     },
     News {
-        version: "2.5.2",
-        icon: icons::SETTINGS,
-        title: "No admin rights needed",
-        text: "Windows no longer asks before FastRec starts.",
-        at: None,
-    },
-    News {
-        version: "2.5.2",
-        icon: icons::VIDEO,
-        title: "Variable bitrate (VBR)",
-        text: "Set a bitrate and a maximum in Video settings.",
-        at: None,
-    },
-    News {
-        version: "2.5.2",
-        icon: icons::DESKTOP,
-        title: "Choose your GPU",
-        text: "Pick which graphics card records, in Video settings.",
-        at: None,
-    },
-    News {
-        version: "2.5.2",
-        icon: icons::SCREENSHOTS,
-        title: "Screen recordings are copied",
-        text: "Paste them anywhere with Ctrl + V.",
-        at: None,
-    },
-    News {
-        version: "2.4.0",
-        icon: icons::AUDIO,
-        title: "New audio settings",
-        text: "Separate tracks and volume for up to 4 apps.",
-        at: None,
-    },
-    News {
-        version: "2.3.0",
-        icon: icons::QUALITY,
-        title: "Performance settings",
-        text: "Choose how much memory and processor FastRec may use.",
-        at: None,
-    },
-    News {
-        version: "2.3.0",
-        icon: icons::RECORDING,
-        title: "Recordings end with your game",
-        text: "Saved 15 seconds after it closes, if you forget to stop.",
-        at: None,
-    },
-    News {
-        version: "2.3.0",
-        icon: icons::PROJECTS,
-        title: "Faster editors",
-        text: "Also with lots of layers, and pictures export smoothly.",
-        at: Some(NavTab::Projects),
-    },
-    News {
-        version: "2.2.1",
-        icon: icons::PROJECTS,
-        title: "A better video editor",
-        text: "Smoother, with drawings, pictures and several clips at once.",
-        at: Some(NavTab::Projects),
-    },
-    News {
-        version: "2.2.1",
-        icon: icons::AUDIO,
-        title: "Your own sounds",
-        text: "For saved clips, mute, unmute and more. In the audio settings.",
-        at: None,
-    },
-    News {
-        version: "2.2.1",
-        icon: icons::FAVORITE,
-        title: "All favorites in one place",
-        text: "Starred screenshots are beside your starred clips.",
-        at: Some(NavTab::Favorites),
-    },
-    News {
-        version: "2.1.2",
-        icon: icons::CHAT,
-        title: "Report a problem",
-        text: "Tell us what went wrong. Your log goes with it.",
-        at: None,
-    },
-    News {
-        version: "2.1.2",
-        icon: icons::RECORDING,
-        title: "Records on more PCs",
-        text: "Also on graphics cards without a video encoder.",
-        at: None,
-    },
-    News {
-        version: "2.1.2",
-        icon: icons::SETTINGS,
-        title: "A tidier setup",
-        text: "Setup checks your PC first. Logs keep a week.",
-        at: None,
-    },
-    News {
-        version: "2.1.1",
+        version: "1.0.0",
         icon: icons::RESTORE,
-        title: "Updates in one click",
-        text: "FastRec installs them and opens again by itself.",
-        at: None,
-    },
-    News {
-        version: "2.1.1",
-        icon: icons::PLAY,
-        title: "A better player",
-        text: "Quick, sharp full screen. Play and pause follow every click.",
-        at: None,
-    },
-    News {
-        version: "2.1.1",
-        icon: icons::INFO,
-        title: "An About page",
-        text: "Updates, news and our Discord in one place, in the settings.",
-        at: None,
-    },
-    News {
-        version: "2.1.0",
-        icon: icons::GAMES,
-        title: "The right game icons",
-        text: "Also for Fortnite and other games with an anti-cheat.",
-        at: None,
-    },
-    News {
-        version: "2.1.0",
-        icon: icons::FOLDER,
-        title: "Safer folders",
-        text: "You choose what happens to the clips when you delete one.",
-        at: None,
+        title: "Install updates by itself",
+        text: "Turn it off in About.",
+        at: Some(NavTab::Settings),
     },
 ];
 /// More would not be read.
@@ -502,7 +333,7 @@ mod tests {
 
     #[test]
     fn a_skipped_version_is_not_lost() {
-        assert_eq!(news_since("2.0.1").count(), MOST);
+        assert_eq!(news_since("0.9.0").count(), NEWS.len().min(MOST));
         assert_eq!(news_since("99.0.0").count(), 0);
         let shown = news_since("").map(|n| n.version).chain(pages_since("").into_iter().map(|p| p.version));
         assert!(shown.into_iter().all(|v| !is_newer_version(v, CURRENT_VERSION)), "not out yet");

@@ -102,11 +102,6 @@ pub fn download(url: &str, to: &Path, patience: Patience) -> Result<(), Fail> {
     })
 }
 
-/// Sends `body` once. Never follows a redirect, so it goes nowhere else.
-pub fn post_json(url: &str, body: &[u8], secs: u64) -> Result<(), Fail> {
-    request(url, "Content-Type: application/json", Some(body), secs, &mut |_| Ok(()))
-}
-
 fn keep_trying<T>(patience: Patience, mut attempt: impl FnMut() -> Result<T, Fail>) -> Result<T, Fail> {
     let mut left = patience.retries;
     loop {
@@ -235,7 +230,7 @@ mod tests {
 
     #[test]
     fn only_plain_https_addresses_are_used() {
-        assert_eq!(split("https://fastrec.app"), Some(("fastrec.app", "/")));
+        assert_eq!(split("https://example.com"), Some(("example.com", "/")));
         assert_eq!(split("https://github.com/a/b?c=1"), Some(("github.com", "/a/b?c=1")));
         for wrong in ["http://github.com/a", "github.com", "https://", "https://a@b.com/", "https://a.com:99/", "https://a.com/b c", "https://a.com\\@b.com/"] {
             assert_eq!(split(wrong), None, "{wrong}");

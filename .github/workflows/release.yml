@@ -6,9 +6,8 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v2.0.0)"
+        description: "Release tag (e.g. v1.0.0)"
         required: true
-        default: "v2.0.0"
       programs_from:
         description: "Number of an earlier run with the same tag, to make only Setup again from its programs"
         required: false
@@ -103,8 +102,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           draft: true
-          tag_name: ${{ github.event.inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || 'v2.0.0' }}
-          name: "FastRec ${{ github.event.inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || 'v2.0.0' }}"
+          tag_name: ${{ github.event.inputs.tag }}
+          name: "FastRec ${{ github.event.inputs.tag }}"
           body_path: RELEASE_NOTES.md
           files: |
             dist/FastRec-Setup-x64.exe
@@ -130,5 +129,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          if [ -z "$VT_API_KEY" ]; then echo "::error::No VirusTotal key, so the draft is not scanned."; exit 1; fi
+          if [ -z "$VT_API_KEY" ]; then echo "::warning::No VirusTotal key (secret VT_API_KEY), so the draft is not scanned."; exit 0; fi
           bash tools/virustotal.sh dist/FastRec-Setup-x64.exe "$TAG" dist/fastrec.exe dist/fastrec-recorder.exe dist/unins000.exe

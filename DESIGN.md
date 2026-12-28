@@ -1,37 +1,37 @@
 ---
 name: FastRec
-description: Local-only Windows 11 instant-replay clipper and gameplay recorder
+description: Local-only Windows clipper for games and the desktop
 source-of-truth: src/ui_kit/theme.rs
 colors:
-  bg: "#0a0a0b"
-  side: "#0e0e10"
-  surface: "#141416"
-  raised: "#1b1b1e"
-  hover: "#232327"
-  popover: "#19191c"
-  line: "#25252a"
-  line-soft: "#1b1b1e"
-  text: "#ececef"
-  text-muted: "#a0a0a8"
-  text-dim: "#66666e"
-  primary: "#ececef"
-  on-primary: "#0c0c0d"
-  danger: "#ff8589"
-  danger-bg: "rgba(242,85,90,0.12)"
+  bg: "#0c1b1e"
+  side: "#061114"
+  surface: "#122529"
+  raised: "#1a3136"
+  hover: "#233e43"
+  popover: "#172c31"
+  line: "#294247"
+  line-soft: "#1b3035"
+  text: "#f0ece0"
+  text-muted: "#a0b2b1"
+  text-dim: "#688081"
+  primary: "#f0ece0"
+  on-primary: "#140e08"
+  danger: "#ff4d4d"
+  danger-bg: "rgba(255,50,50,0.16)"
   success: "#3ecf8e"
   favorite: "#ffd166"
-  accent-default: "#b6f03c"
+  accent-default: "#ff8038"
 typography:
   caption: "Segoe UI 12 regular"
   body: "Segoe UI 13 regular"
   label: "Segoe UI Semibold 13"
-  title: "Segoe UI Semibold 15"
-  heading: "Segoe UI Semibold 20"
+  title: "Bahnschrift 16"
+  heading: "Bahnschrift 22, readings on a dial larger"
   section: "Segoe UI Semibold 11, uppercase"
 rounded:
   sm: "6px"
-  md: "8px"
-  lg: "12px"
+  md: "9px"
+  lg: "16px"
 spacing:
   xs: "4px"
   sm: "8px"
@@ -43,7 +43,7 @@ sizes:
   button: "34px (28px small)"
   dialog-width: "360px"
   toggle: "34x20px"
-icons: "Phosphor Fill (egui-phosphor), 18px, greyscale"
+icons: "Phosphor Fill (egui-phosphor), 18px, petrol grey"
 ---
 
 # FastRec design
@@ -51,31 +51,47 @@ icons: "Phosphor Fill (egui-phosphor), 18px, greyscale"
 The tokens above mirror `src/ui_kit/theme.rs`. If the two disagree, the code
 wins; update this file in the same change.
 
+## The idea
+
+FastRec keeps the last seconds, so it looks like the thing that measures them: a
+stopwatch. Petrol dials, bone-white marks, and **one orange hand that points at what
+counts now**. Four parts carry it, all from `ui_kit::dial`:
+
+- **The dial** on Home. A turn is the length of a clip. The hand is this moment, and
+  the marks behind it are the seconds a clip would have, the oldest ones dimmest.
+- **The ruler** along the column at the left. Its hand slides to the open page; there
+  is no other sign for it.
+- **The gauges** at the bottom of Home. The ruler above each shows a share: how
+  full the storage is, how many clips are from this week.
+- **The logo**: an F whose middle bar is the dot of "recording".
+
+Titles, times and other readings are in Bahnschrift, the letters of gauges and road
+signs, which is part of Windows. The rest is Segoe UI.
+
+Every mark means something. Do not use rulers as decoration.
+
 ## Principles
 
 1. **Tone, not outlines.** Panels are told apart by background shade
    (`bg` → `side` → `surface` → `raised`). Borders are only used on floating
    layers: dialogs, menus, popovers.
-2. **Greyscale chrome, colourful content.** Navigation, buttons and icons are
-   grey or white. Colour comes from clip thumbnails and game art.
-3. **One accent, used sparingly.** Lime green (`#b6f03c`, Medal-like) marks
+2. **Petrol chrome, colourful content.** Navigation, buttons and icons are
+   petrol or bone. Colour comes from clip thumbnails and game art.
+3. **One accent, used sparingly.** Orange (`#ff8038`) is the hand: it marks
    what is on or chosen (switches, ticks, the picked tile or filter, the open
    tool) and the main action of a screen. Sliders and handles are white, other
    buttons white or grey. The editor's tracks have a hue each, see
    `theme::track`. Red only for record and delete, gold for favourites.
-4. **Weight for hierarchy.** Titles and labels use Segoe UI Semibold; body text
+4. **Weight for hierarchy.** Titles use Bahnschrift, labels Segoe UI Semibold; body text
    is regular and muted. No all-caps except the small side-panel section labels.
 5. **One spacing scale.** 4 / 8 / 12 / 16 / 20 / 24. No other gaps.
 6. **Filled icons.** Phosphor Fill only, 18 px, through `ui_kit::icons` names.
 
 ## Layout
 
-- **Icon rail** (left, icons only): Home, Clips, Folders, Storage at the
-  bottom, Settings. The active item is a rounded square on `raised`.
-- **Library panel** (beside the rail, collapsible): All clips, Favorites,
-  then Folders (user-created, right-click empty space → New folder) and Games
-  (automatic folders, one per detected game), then Trash.
-- **Top bar**: current game banner and status, hotkeys shown as keycaps.
+- **Column** (left): Home, Library, Screenshots, Projects, Favorites, Trash; at the
+  bottom reports, Storage and Settings. With names from 1180 px on, only icons below.
+- **Top bar**: what is recorded, hotkeys shown as keycaps, quality, microphone, search.
 - **Clip grid**: thumbnail with the info below it (title, game, length, age).
 - **Opening a clip**: a pop-up over the library with the player, the audio
   tracks (tick to include) above the trim strip, and an "Edit" button.

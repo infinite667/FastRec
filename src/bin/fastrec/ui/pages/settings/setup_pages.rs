@@ -109,8 +109,10 @@ pub(in crate::ui::pages) fn finish(ui: &mut Ui, state: &mut FastRecUiState, now:
         app::start_with_windows_row(ui, state, now);
         divider(ui);
         audio::sounds_row(ui, state, now);
-        divider(ui);
-        app::discord_row(ui, state, now);
+        if app::has_discord(state) {
+            divider(ui);
+            app::discord_row(ui, state, now);
+        }
     });
     ui.add_space(space::MD);
     let cfg = &state.snapshot.config;

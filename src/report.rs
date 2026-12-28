@@ -1,26 +1,15 @@
-//! Sends the log to the FastRec team, only when somebody presses Send. It goes
-//! to fastrec.app, which passes it on to the FastRec Discord bot. That posts it in a
-//! private channel.
-//!
-//! The code is open, so nothing here is secret. The bot only takes real logs
-//! that cost their sender about a second of work (see `proof`), and only a
-//! few per hour.
+//! Reports a problem, only when somebody asks for it: the log is saved as a
+//! file, and a new issue opens in the browser with what is known about the PC.
+//! Nothing is sent by FastRec. The user adds the file, or leaves it out.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use serde_json::json;
-
-use crate::https::Fail;
-
-const REPORT_URL: &str = "https://fastrec.app/report";
-/// Leading zero bits of the proof; the bot asks for the same.
-const DIFFICULTY: u32 = 20;
-/// What is sent at most: the newest part of the last week of logs. The bot
-/// takes up to 7 MB.
+const NEW_ISSUE_URL: &str = "https://github.com/infinite667/FastRec/issues/new";
+/// What is saved at most: the newest part of the last week of logs.
 const MOST_LOG: usize = 6_500_000;
 pub const MOST_NOTE: usize = 1_000;
 
-/// The log as it would be sent, with what it says about this PC.
+/// The log as it is saved, with what it says about this PC.
 #[derive(Debug, Clone)]
 pub struct Prepared {
     pub log: String,
@@ -75,7 +64,6 @@ fn summary(windows: &str, graphics: &str, log: &str) -> String {
     let problems = log.lines().filter(|l| l.contains(" ERROR ") || l.contains(" WARN ")).count();
     [
         format!("FastRec {} report, made {}", env!("CARGO_PKG_VERSION"), crate::log::now_text()),
-        format!("Sender: {} (a random code, the same in each report of this PC)", sender_code()),
         format!("Windows: {windows}"),
         format!("Graphics: {graphics}"),
         format!("Clips folder: on {drive}, {free} free"),
@@ -199,108 +187,42 @@ fn replace_ignoring_case(text: &str, word: &str, instead: &str) -> String {
     out
 }
 
-/// A random id made once on this PC. It says nothing about the PC or who
-/// uses it; it only lets the bot put reports from one PC in one thread.
-fn pc_id() -> String {
-    use windows::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
-    let file = crate::config::AppConfig::app_data_dir().join("report_id");
-    let known = std::fs::read_to_string(&file).unwrap_or_default().trim().to_owned();
-    if known.len() == 32 && known.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return known;
-    }
-    let mut bytes = [0_u8; 16];
-    // SAFETY: fills the buffer it is given.
-    if unsafe { BCryptGenRandom(None, &mut bytes, BCRYPT_USE_SYSTEM_PREFERRED_RNG) }.is_err() {
-        return String::new();
-    }
-    let id = hex(&bytes);
-    let _ = std::fs::write(&file, &id);
-    id
+/// Saves the log and gives the address of a new issue that is filled in already.
+/// Reads and writes files; call it off the UI thread.
+pub fn save(note: &str, crash: bool) -> Result<(PathBuf, String), String> {
+    let report = prepare();
+    let file = crate::config::AppConfig::app_data_dir().join("fastrec-report.txt");
+    std::fs::write(&file, &report.log).map_err(|why| {
+        crate::log::warn("report", &format!("log not saved: {why}"));
+        "Couldn't save the log.".to_owned()
+    })?;
+    crate::log::info("report", "log saved for a report");
+    Ok((file, issue_url(&report, note, crash)))
 }
 
-/// A short code for this PC that goes with every report, so that reports of
-/// one person can be told apart from others. Made from a random number, so it
-/// says nothing about who they are. The bot works it out in the same way.
-pub fn sender_code() -> String {
-    code_of(&pc_id())
+fn issue_url(report: &Prepared, note: &str, crash: bool) -> String {
+    let note: String = scrub(note.trim(), &private_words()).chars().take(MOST_NOTE).collect();
+    let first = note.lines().next().unwrap_or_default();
+    let title: String = if first.is_empty() { "What went wrong?" } else { first }.chars().take(70).collect();
+    let kind = if crash { "Crash" } else { "Bug" };
+    let body = format!(
+        "{note}\n\n- FastRec {}\n- {}\n- {}\n\nDrag `fastrec-report.txt` in here: its folder is open.\n",
+        env!("CARGO_PKG_VERSION"), report.windows, report.graphics,
+    );
+    format!("{NEW_ISSUE_URL}?title={}&body={}", encoded(&format!("[{kind}]: {title}")), encoded(&body))
 }
 
-fn code_of(id: &str) -> String {
-    if id.is_empty() {
-        return "?".to_owned();
-    }
-    hex(&sha256(format!("code:{id}").as_bytes()))[..6].to_uppercase()
-}
-
-fn sha256(data: &[u8]) -> [u8; 32] {
-    use windows::Win32::Security::Cryptography::{BCryptHash, BCRYPT_SHA256_ALG_HANDLE};
-    let mut hash = [0_u8; 32];
-    // SAFETY: a fixed algorithm and buffers of the right size.
-    let _ = unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, data, &mut hash) };
-    hash
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
-}
-
-fn zero_bits(hash: &[u8]) -> u32 {
-    let mut bits = 0;
-    for b in hash {
-        if *b == 0 {
-            bits += 8;
+/// For the part of an address after the question mark.
+fn encoded(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() * 3);
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+            out.push(char::from(b));
         } else {
-            return bits + b.leading_zeros();
+            out.push_str(&format!("%{b:02X}"));
         }
     }
-    bits
-}
-
-/// The counter that makes the hash of the report start with enough zero
-/// bits: about a million tries, a second or so.
-pub fn proof(stamp: i64, log: &str, note: &str) -> u64 {
-    let digest = hex(&sha256(format!("{log}\n{note}").as_bytes()));
-    let mut input = String::with_capacity(96);
-    (0..)
-        .find(|nonce| {
-            use std::fmt::Write;
-            input.clear();
-            let _ = write!(input, "{stamp}:{nonce}:{digest}");
-            zero_bits(&sha256(input.as_bytes())) >= DIFFICULTY
-        })
-        .unwrap_or(0)
-}
-
-/// Sends it. Takes a second or two; call it off the UI thread.
-pub fn send(report: &Prepared, note: &str, crash: bool) -> Result<(), String> {
-    let note: String = note.trim().chars().take(MOST_NOTE).collect();
-    let stamp = crate::win_ffi::unix_now_secs();
-    let nonce = proof(stamp, &report.log, &note);
-    let body = json!({
-        "version": env!("CARGO_PKG_VERSION"),
-        "windows": report.windows.chars().take(100).collect::<String>(),
-        "graphics": report.graphics.chars().take(120).collect::<String>(),
-        "crash": crash,
-        "note": note,
-        "log": report.log,
-        "stamp": stamp,
-        "nonce": nonce.to_string(),
-        "pc": pc_id(),
-    });
-    let sent = post(body.to_string().as_bytes());
-    match &sent {
-        Ok(()) => crate::log::info("report", "log sent"),
-        Err((_, why)) => crate::log::warn("report", &format!("log not sent: {why}")),
-    }
-    sent.map_err(|(said, _)| said)
-}
-
-/// On failure: what to tell, and what went wrong.
-fn post(body: &[u8]) -> Result<(), (String, String)> {
-    crate::https::post_json(REPORT_URL, body, 40).map_err(|fail| {
-        let said = if fail == Fail::Status(429) { "Too many reports right now. Try again later." } else { "Couldn't send. Check your internet connection." };
-        (said.to_owned(), fail.to_string())
-    })
+    out
 }
 
 #[cfg(test)]
@@ -327,44 +249,23 @@ mod tests {
         assert_eq!(tail(log, 100), log);
     }
 
-    /// The bot has the same test.
     #[test]
-    fn the_code_of_a_pc_is_the_one_the_bot_shows() {
-        assert_eq!(code_of("0123456789abcdef0123456789abcdef"), "AF08AA");
-        assert_eq!(code_of(""), "?");
+    fn the_new_issue_is_filled_in() {
+        let report = Prepared { log: String::new(), windows: "Windows 11".into(), graphics: "RTX 4070".into() };
+        let url = issue_url(&report, "No sound & \u{e4}\nin my last clip", false);
+        assert!(url.starts_with("https://github.com/infinite667/FastRec/issues/new?title=%5BBug%5D%3A%20No%20sound%20%26%20%C3%A4&body=No%20sound"), "{url}");
+        assert!(url.contains("RTX%204070") && !url.contains(' '));
+        assert!(issue_url(&report, "", true).contains("%5BCrash%5D%3A%20What%20went%20wrong%3F"));
     }
 
-    #[test]
-    fn the_proof_matches_what_the_bot_checks() {
-        let nonce = proof(1_800_000_000, "log", "note");
-        let digest = hex(&sha256(b"log\nnote"));
-        let hash = sha256(format!("1800000000:{nonce}:{digest}").as_bytes());
-        assert!(zero_bits(&hash) >= DIFFICULTY);
-        assert_eq!(zero_bits(&[0, 0x1f]), 11);
-    }
-
-    /// What this PC would send: the start, its size, and nothing private.
+    /// What this PC would save: the start, its size, and nothing private.
     #[test]
     #[ignore]
-    fn what_this_pc_sends() {
+    fn what_this_pc_saves() {
         let report = prepare();
         report.log.lines().take(7).for_each(|l| println!("{}", &l[..l.len().min(400)]));
         println!("{} lines, {} KB; graphics: {}", report.log.lines().count(), report.log.len() / 1024, report.graphics);
         let name = std::env::var("USERNAME").unwrap().to_lowercase();
         assert!(!report.log.to_lowercase().contains(&name));
-    }
-
-    /// Sends what this PC would send, as a test.
-    #[test]
-    #[ignore]
-    fn the_bot_takes_a_report() {
-        let mut report = prepare();
-        // A test has no log of its own, and the bot takes nothing without one.
-        report.log.push_str("\n2026-01-01 00:00:00 INFO  app      [report] a test\n");
-        let t = std::time::Instant::now();
-        let sent = send(&report, "Testing reports from one PC going into one thread.", false);
-        let said = std::fs::read_to_string(std::env::temp_dir().join("fastrec.log")).unwrap_or_default();
-        let last = said.lines().rev().find(|l| l.contains("[report]")).unwrap_or("").to_owned();
-        println!("{sent:?} in {:?}; {last}", t.elapsed());
     }
 }

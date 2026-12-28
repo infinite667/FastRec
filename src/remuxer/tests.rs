@@ -257,10 +257,10 @@ fn a_panic_leaves_no_temporary_file() {
 
 #[test]
 fn names_of_the_mix() {
-    for name in ["Master Mix", "rewind mix", "FASTREC MIX", MIX_TRACK_NAME] {
+    for name in ["Master Mix", "rewind mix", "Rewarp Mix", "FASTREC MIX", MIX_TRACK_NAME] {
         assert!(is_mix_track_name(name));
     }
-    for name in ["Rewind Audio", "FastRec Audio", "Mix", ""] {
+    for name in ["Rewind Audio", "Rewarp Audio", "FastRec Audio", "Mix", ""] {
         assert!(!is_mix_track_name(name));
     }
 }

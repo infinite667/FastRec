@@ -3,16 +3,16 @@
 
 const
   { The colours of the app (src/ui_kit/theme.rs), as $BBGGRR. }
-  ColorBack = $0C0B0B;
-  ColorCard = $151414;
-  ColorLine = $1E1B1B;
-  ColorButton = $353030;
-  ColorText = $EFECEC;
-  ColorMuted = $A8A0A0;
-  ColorAccent = $3CF0B6;
-  ColorOnAccent = $0D0C0C;
-  ColorOff = $292626;
-  ColorOffKnob = $928A8A;
+  ColorBack = $1E1B0C;
+  ColorCard = $292512;
+  ColorLine = $35301B;
+  ColorButton = $4B452A;
+  ColorText = $E0ECF0;
+  ColorMuted = $B1B2A0;
+  ColorAccent = $3880FF;
+  ColorOnAccent = $080E14;
+  ColorOff = $433E23;
+  ColorOffKnob = $B1B2A0;
 
   { The switches, from top to bottom. }
   DesktopSwitch = 0;
