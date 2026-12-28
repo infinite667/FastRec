@@ -144,7 +144,7 @@ pub fn parse_hotkey_combo(combo: &str) -> Option<(u32, u32)> {
 const WIN: &str = "Win";
 
 /// Keys Windows and nearly every program use for something, which would no
-/// longer work while Rewarp has them. All with the Windows key belong to it.
+/// longer work while FastRec has them. All with the Windows key belong to it.
 pub fn is_windows_shortcut(combo: &str) -> bool {
     if split_combo(combo).iter().any(|part| part.eq_ignore_ascii_case(WIN)) {
         return true;

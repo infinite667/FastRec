@@ -2,14 +2,14 @@
 
 1. Raise `version` in `Cargo.toml`.
 2. Write `RELEASE_NOTES.md` as described below, and what people will notice in
-   `NEWS` in `src/bin/rewarp/ui/pages/whats_new.rs` (shown once after the update).
+   `NEWS` in `src/bin/fastrec/ui/pages/whats_new.rs` (shown once after the update).
 3. Run `tools/check.ps1`.
 4. Run the workflow "Build & Publish Release" on the branch, with a tag such as
    `v2.1.0`. It makes Setup, puts it into a draft release with its checksums,
    and has VirusTotal scan it and the programs it installs. Do not push the tag
    yourself: publishing the draft makes it.
 5. Look at the summary of that workflow run: it has a result for Setup,
-   `rewarp.exe`, `rewarp-recorder.exe` and `unins000.exe`, which removes Rewarp.
+   `fastrec.exe`, `fastrec-recorder.exe` and `unins000.exe`, which removes FastRec.
    If VirusTotal found something, scan it again with the workflow "Scan a
    release with VirusTotal". If only Microsoft flags a file, report it as below
    and scan the same file again after its answer. To change only Setup, run the
@@ -19,7 +19,7 @@
 6. Publish the draft on GitHub, but only once a scan is done and you have seen
    its result. A run that failed has not scanned it. The published file is the
    one that was scanned.
-7. Check that `releases/latest/download/Rewarp-Setup-x64.exe` can be
+7. Check that `releases/latest/download/FastRec-Setup-x64.exe` can be
    downloaded. The app looks there for updates, which needs a public repo.
 
 ## False positives

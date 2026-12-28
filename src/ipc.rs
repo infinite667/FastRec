@@ -19,10 +19,10 @@ use serde::{Deserialize, Serialize};
 use crate::config::{AppConfig, WindowSettings};
 use crate::library::ExternalClipSource;
 
-pub const RECORDER_EXE: &str = "rewarp-recorder.exe";
+pub const RECORDER_EXE: &str = "fastrec-recorder.exe";
 
-const LIVE_PIPE: &str = r"\\.\pipe\RewarpCaptureDaemonPipe";
-const DEV_PIPE: &str = r"\\.\pipe\RewarpCaptureDaemonPipe-Dev";
+const LIVE_PIPE: &str = r"\\.\pipe\FastRecCaptureDaemonPipe";
+const DEV_PIPE: &str = r"\\.\pipe\FastRecCaptureDaemonPipe-Dev";
 
 /// The pipe of the installed recorder, or a separate one for a scripted run
 /// so that it never talks to the user's own recorder.

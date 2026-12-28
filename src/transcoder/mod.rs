@@ -156,7 +156,7 @@ mod tests {
 
     #[test]
     fn only_the_newest_videos_stay() {
-        let folder = std::env::temp_dir().join(format!("rewarp-exports-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("fastrec-exports-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let start = SystemTime::now() - Duration::from_secs(1_000);
         for i in 0..11u64 {

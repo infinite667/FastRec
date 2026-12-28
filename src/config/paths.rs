@@ -11,7 +11,7 @@ impl AppConfig {
         let program = std::env::current_exe().ok();
         let program_dir = program.as_deref().and_then(Path::parent);
         if cfg!(test) || program.as_deref().is_some_and(is_of_tests) {
-            return std::env::temp_dir().join("rewarp-tests");
+            return std::env::temp_dir().join("fastrec-tests");
         }
         data_dir(program_dir, std::env::var_os("APPDATA"))
     }
@@ -32,8 +32,8 @@ fn data_dir(program_dir: Option<&Path>, app_data: Option<OsString>) -> PathBuf {
         return dir.join("data");
     }
     match app_data {
-        Some(base) => Path::new(&base).join("Rewarp"),
-        None => PathBuf::from(".rewarp"),
+        Some(base) => Path::new(&base).join("FastRec"),
+        None => PathBuf::from(".fastrec"),
     }
 }
 
@@ -45,10 +45,10 @@ fn clips_folder_in(profile: Option<OsString>) -> String {
     match profile {
         Some(home) => Path::new(&home)
             .join("Videos")
-            .join("Rewarp")
+            .join("FastRec")
             .to_string_lossy()
             .into_owned(),
-        None => "RewarpClips".to_owned(),
+        None => "FastRecClips".to_owned(),
     }
 }
 
@@ -61,7 +61,7 @@ mod tests {
     fn tests_have_a_folder_of_their_own() {
         assert!(AppConfig::app_data_dir().starts_with(std::env::temp_dir()));
         assert!(is_of_tests(&std::env::current_exe().unwrap()));
-        assert!(!is_of_tests(Path::new(r"C:\Programs\Rewarp\rewarp-recorder.exe")));
+        assert!(!is_of_tests(Path::new(r"C:\Programs\FastRec\fastrec-recorder.exe")));
     }
 
     #[test]
@@ -70,7 +70,7 @@ mod tests {
         let roaming = || Some(OsString::from(r"C:\Roaming"));
         assert_eq!(
             data_dir(Some(&dir), roaming()),
-            PathBuf::from(r"C:\Roaming\Rewarp")
+            PathBuf::from(r"C:\Roaming\FastRec")
         );
         std::fs::write(dir.join("portable.flag"), "").unwrap();
         assert_eq!(data_dir(Some(&dir), roaming()), dir.join("data"));
@@ -79,11 +79,11 @@ mod tests {
 
     #[test]
     fn missing_variables_give_relative_folders() {
-        assert_eq!(data_dir(None, None), PathBuf::from(".rewarp"));
-        assert_eq!(clips_folder_in(None), "RewarpClips");
+        assert_eq!(data_dir(None, None), PathBuf::from(".fastrec"));
+        assert_eq!(clips_folder_in(None), "FastRecClips");
         assert_eq!(
             clips_folder_in(Some(r"C:\Users\x".into())),
-            r"C:\Users\x\Videos\Rewarp"
+            r"C:\Users\x\Videos\FastRec"
         );
     }
 }

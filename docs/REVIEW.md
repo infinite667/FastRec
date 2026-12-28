@@ -16,7 +16,7 @@ who did not write it. Every point comes from a real bug or a rule of the app.
 - Load settings from the last release, also with keys missing. Clips must look
   and sound the same after the update.
 - Update with the window open, while something is saved, and while recording.
-- An update that fails half way leaves a Rewarp that works.
+- An update that fails half way leaves a FastRec that works.
 
 ## Recording and sound
 

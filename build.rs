@@ -9,7 +9,7 @@ const COPYRIGHT: &str = "Copyright 2026 reqonn and contributors. Parts by BioBuc
 const COMMENTS: &str = "Open-source game clipper (GPL-3.0)";
 
 /// Each binary with the description Windows shows for it.
-const BINARIES: [(&str, &str); 2] = [("rewarp", "Rewarp"), ("rewarp-recorder", "Rewarp Recorder")];
+const BINARIES: [(&str, &str); 2] = [("fastrec", "FastRec"), ("fastrec-recorder", "FastRec Recorder")];
 
 const DEFAULT_PROGRAM_FILES: &str = r"C:\Program Files (x86)";
 
@@ -111,8 +111,8 @@ fn manifest_xml(version: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="reqonn.Rewarp" version="{version}"/>
-  <description>Rewarp</description>
+  <assemblyIdentity type="win32" name="reqonn.FastRec" version="{version}"/>
+  <description>FastRec</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>
@@ -161,7 +161,7 @@ fn version_info(binary: &str, description: &str, version: &str) -> String {
     let numbers = version.replace('.', ",");
     let values: String = [
         ("CompanyName", "reqonn"),
-        ("ProductName", "Rewarp"),
+        ("ProductName", "FastRec"),
         ("FileDescription", description),
         ("FileVersion", version),
         ("ProductVersion", version),

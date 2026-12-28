@@ -57,7 +57,7 @@ impl Drop for StopOnDrop {
 }
 
 fn find_clip() -> Option<PathBuf> {
-    let folder = PathBuf::from(std::env::var_os("USERPROFILE")?).join("Videos/Rewarp/Desktop");
+    let folder = PathBuf::from(std::env::var_os("USERPROFILE")?).join("Videos/FastRec/Desktop");
     std::fs::read_dir(folder)
         .ok()?
         .flatten()
@@ -145,7 +145,7 @@ fn play(player: &VideoDecoder) -> Pace {
 #[test]
 #[ignore = "records the screen; needs a real card and a recorded clip"]
 fn playing_does_not_disturb_recording() {
-    let clip = find_clip().expect("an .mp4 of at least 10 MB in Videos/Rewarp/Desktop");
+    let clip = find_clip().expect("an .mp4 of at least 10 MB in Videos/FastRec/Desktop");
     let measure = Arc::new(AtomicBool::new(false));
     let stop = Arc::new(AtomicBool::new(false));
     let stopper = StopOnDrop(stop.clone());

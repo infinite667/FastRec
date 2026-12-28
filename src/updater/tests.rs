@@ -3,13 +3,13 @@
 use super::*;
 use serde_json::json;
 
-const GOOD_URL: &str = "https://github.com/reqonn/Rewarp/releases/download/v3/Rewarp-Setup-x64.exe";
+const GOOD_URL: &str = "https://github.com/infinite667/FastRec/releases/download/v3/FastRec-Setup-x64.exe";
 
 struct TempFolder(PathBuf);
 
 impl TempFolder {
     fn new(name: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("rewarp-update-{}-{name}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fastrec-update-{}-{name}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         Self(dir)
     }
@@ -91,13 +91,13 @@ fn only_githubs_addresses_are_trusted() {
 
 #[test]
 fn a_release_is_read() {
-    let mut setup = asset("Rewarp-Setup-x64.exe", "github.com");
+    let mut setup = asset("FastRec-Setup-x64.exe", "github.com");
     setup["digest"] = format!("SHA256:{}", "AB".repeat(32)).into();
     let release = parsed(json!({ "tag_name": "v3.0.0", "assets": [
         asset("checksums.txt", "github.com"),
         setup,
-        asset("Rewarp-Setup-x64.exe.sha256", "github.com"),
-        asset("Rewarp-Portable.exe", "github.com"),
+        asset("FastRec-Setup-x64.exe.sha256", "github.com"),
+        asset("FastRec-Portable.exe", "github.com"),
     ]}));
     assert_eq!(
         (release.tag.as_str(), release.version.as_str()),
@@ -105,9 +105,9 @@ fn a_release_is_read() {
     );
     assert_eq!(release.page, RELEASES_PAGE_URL);
     let installer = Installer {
-        url: "https://github.com/Rewarp-Setup-x64.exe".to_owned(),
+        url: "https://github.com/FastRec-Setup-x64.exe".to_owned(),
         sha256: Some("ab".repeat(32)),
-        checksums: Some("https://github.com/Rewarp-Setup-x64.exe.sha256".to_owned()),
+        checksums: Some("https://github.com/FastRec-Setup-x64.exe.sha256".to_owned()),
     };
     assert_eq!(release.installer, Some(installer));
 }
@@ -116,12 +116,12 @@ fn a_release_is_read() {
 fn strange_releases_do_no_harm() {
     let release = parsed(
         json!({ "tag_name": "v3", "html_url": "https://evil.example/", "assets": [
-            asset("Rewarp-Setup-x64.exe", "github.com.evil.example"), 5, {},
+            asset("FastRec-Setup-x64.exe", "github.com.evil.example"), 5, {},
         ]}),
     );
     assert_eq!(release.page, RELEASES_PAGE_URL);
     assert_eq!(release.installer, None);
-    let assets = json!([asset("a.exe", "github.com"), asset("Rewarp-Setup-x64.exe.exe", "github.com")]);
+    let assets = json!([asset("a.exe", "github.com"), asset("FastRec-Setup-x64.exe.exe", "github.com")]);
     let release = parsed(json!({ "tag_name": "v3", "assets": assets }));
     assert_eq!(release.installer, None, "only the Setup itself");
     assert_eq!(parse_release(b"{}"), Ok(None));
@@ -135,10 +135,10 @@ fn strange_releases_do_no_harm() {
 fn checksum_lists_are_read() {
     let (a, b) = ("a".repeat(64), "b".repeat(64));
     let list = format!(
-        "# sums\n\n{a}  other.exe\r\n{} *Rewarp-Setup-x64.exe\r\n",
+        "# sums\n\n{a}  other.exe\r\n{} *FastRec-Setup-x64.exe\r\n",
         b.to_uppercase()
     );
-    assert_eq!(checksum_in_list(&list, "rewarp-setup-x64.exe"), Some(b));
+    assert_eq!(checksum_in_list(&list, "fastrec-setup-x64.exe"), Some(b));
     assert_eq!(checksum_in_list(&list, "missing.exe"), None);
     assert_eq!(
         checksum_in_list(&format!("\u{feff}{a}\n"), "x.exe"),
@@ -178,7 +178,7 @@ fn a_download_is_checked() {
     );
     let other = format!("{} other.exe", "a".repeat(64));
     assert!(check(&info, Some(other)).starts_with("No matching SHA-256 entry"));
-    let wrong = format!("{} Rewarp-Setup-x64.exe", "a".repeat(64));
+    let wrong = format!("{} FastRec-Setup-x64.exe", "a".repeat(64));
     assert!(check(&info, Some(wrong)).starts_with("Installer SHA-256 verification failed"));
 
     info.sha256 = Some(sha256(&data).unwrap());
@@ -217,15 +217,15 @@ fn only_downloaded_installers_are_removed() {
     let name = download_name("3.0/..\\é");
     assert_eq!(
         name,
-        format!("Rewarp-Setup-3.0_..__-{}.exe", std::process::id())
+        format!("FastRec-Setup-3.0_..__-{}.exe", std::process::id())
     );
     fs::write(dir.0.join(&name), "").unwrap();
     fs::write(dir.0.join("notes.txt"), "").unwrap();
-    fs::create_dir(dir.0.join("Rewarp-Setup-folder")).unwrap();
+    fs::create_dir(dir.0.join("FastRec-Setup-folder")).unwrap();
     remove_downloads_in(&dir.0);
     remove_downloads_in(&dir.0.join("missing"));
     assert!(!dir.0.join(&name).exists());
-    assert!(dir.0.join("notes.txt").exists() && dir.0.join("Rewarp-Setup-folder").exists());
+    assert!(dir.0.join("notes.txt").exists() && dir.0.join("FastRec-Setup-folder").exists());
 }
 
 #[test]

@@ -39,7 +39,7 @@ pub(crate) use mp4_stream::{Mp4Writer, AAC_FRAME};
 pub(crate) use video_nals::{annex_b_nals, av1_sequence_header};
 
 /// Name of the track that holds all sounds together.
-pub const MIX_TRACK_NAME: &str = "Rewarp Mix";
+pub const MIX_TRACK_NAME: &str = "FastRec Mix";
 
 /// Every name the mix ever had. Old clips keep theirs for good.
 const MIX_NAMES: [&str; 3] = [MIX_TRACK_NAME, "Rewind Mix", "Master Mix"];

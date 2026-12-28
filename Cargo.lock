@@ -1094,6 +1094,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
+name = "fastrec"
+version = "1.0.0"
+dependencies = [
+ "ab_glyph",
+ "eframe",
+ "egui",
+ "egui-phosphor",
+ "image",
+ "nnnoiseless",
+ "rten",
+ "rten-tensor",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "toml",
+ "windows 0.58.0",
+ "windows-core 0.58.0",
+ "winit",
+]
+
+[[package]]
 name = "fdeflate"
 version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2699,27 +2720,6 @@ name = "renderdoc-sys"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
-
-[[package]]
-name = "rewarp"
-version = "2.5.6"
-dependencies = [
- "ab_glyph",
- "eframe",
- "egui",
- "egui-phosphor",
- "image",
- "nnnoiseless",
- "rten",
- "rten-tensor",
- "rusqlite",
- "serde",
- "serde_json",
- "toml",
- "windows 0.58.0",
- "windows-core 0.58.0",
- "winit",
-]
 
 [[package]]
 name = "rsqlite-vfs"

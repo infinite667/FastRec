@@ -27,15 +27,15 @@ const DAY_SEARCH_BYTES: u64 = 256 * 1024;
 /// The highest number tried when the name for a finished log is taken.
 const MAX_SAME_DAY: u32 = 99;
 
-const LOG_NAME: &str = "rewarp.log";
+const LOG_NAME: &str = "fastrec.log";
 const CRASH_MARK: &str = "crashed";
 /// Label of a finished log whose day can't be told.
 const UNKNOWN_DAY: &str = "old";
 
 /// Files that earlier versions left directly in the data folder.
 const LEFTOVERS: [&str; 7] = [
-    "rewarp.log",
-    "rewarp.log.old",
+    "fastrec.log",
+    "fastrec.log.old",
     "rewind.log",
     "rewind.log.old",
     "audio_diag.log",
@@ -114,7 +114,7 @@ pub fn warn_once(target: &str, msg: &str) {
 pub fn starting() {
     let version = env!("CARGO_PKG_VERSION");
     let text = format!(
-        "Rewarp {version} {} starting on {}",
+        "FastRec {version} {} starting on {}",
         program_name(),
         windows_name()
     );
@@ -179,7 +179,7 @@ pub fn old_logs(dir: &Path) -> Vec<(PathBuf, SystemTime, u64)> {
 }
 
 fn is_finished_log(name: &str) -> bool {
-    name.starts_with("rewarp-") && name.ends_with(".log")
+    name.starts_with("fastrec-") && name.ends_with(".log")
 }
 
 fn leave_crash_mark() {
@@ -417,7 +417,7 @@ fn day_of_log(path: &Path) -> io::Result<Option<String>> {
         .map(str::to_owned))
 }
 
-/// Renames a finished log to `rewarp-<label>.log` next to it, or a numbered
+/// Renames a finished log to `fastrec-<label>.log` next to it, or a numbered
 /// name if that is taken, and then removes logs that are too old or too many.
 fn put_away(path: &Path, label: &str) {
     let Some(dir) = path.parent() else {
@@ -439,8 +439,8 @@ fn put_away(path: &Path, label: &str) {
 fn reserve_name(dir: &Path, label: &str) -> Option<PathBuf> {
     for number in 1..=MAX_SAME_DAY {
         let name = match number {
-            1 => format!("rewarp-{label}.log"),
-            _ => format!("rewarp-{label}-{number}.log"),
+            1 => format!("fastrec-{label}.log"),
+            _ => format!("fastrec-{label}-{number}.log"),
         };
         let path = dir.join(name);
         match File::create_new(&path) {
@@ -478,7 +478,7 @@ fn tidy(data: &Path) {
     if !current.exists() {
         let _ = fs::rename(data.join(LOG_NAME), &current);
     }
-    let previous = logs.join("rewarp.old.log");
+    let previous = logs.join("fastrec.old.log");
     if previous.is_file() {
         put_away(&previous, &label_for(day_of_log(&previous)));
     }

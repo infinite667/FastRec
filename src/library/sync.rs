@@ -101,7 +101,7 @@ impl ClipLibrary {
         }
     }
 
-    /// Enters a file that was not made by this Rewarp.
+    /// Enters a file that was not made by this FastRec.
     fn add_found(&self, file: &Path, root: &Path) -> Result<(), String> {
         let on_disk = fs::metadata(file).ok();
         let meta = probe_mp4_metadata(file).unwrap_or_else(|e| {
@@ -115,7 +115,7 @@ impl ClipLibrary {
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map_or_else(unix_now_secs, |d| d.as_secs() as i64);
         let clip = self.register_clip(file, root, title, &infer_game_from_path(file, root), &meta, made)?;
-        // One Rewarp knew before (reinstall, or moved outside Rewarp) brings
+        // One FastRec knew before (reinstall, or moved outside FastRec) brings
         // its game, name, folder and star along.
         if let Some(tag) = crate::clip_tag::read(file) {
             let _ = self.apply_tag(clip.id, &tag);

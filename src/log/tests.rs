@@ -6,7 +6,7 @@ struct TempFolder(PathBuf);
 
 impl TempFolder {
     fn new(name: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("rewarp-log-{}-{name}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fastrec-log-{}-{name}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         Self(dir)
     }
@@ -39,11 +39,11 @@ fn a_log_of_another_day_is_put_away() {
     opened(&path, "2026-12-19");
     assert!(old_logs(&dir.0).is_empty());
     opened(&path, "2026-12-20");
-    assert!(dir.has("rewarp-2026-12-19.log"));
+    assert!(dir.has("fastrec-2026-12-19.log"));
     assert_eq!(fs::metadata(&path).unwrap().len(), 0);
     dir.put(LOG_NAME, "2026-12-19 11:00:00 INFO  app      [x] z\n");
     opened(&path, "2026-12-20");
-    assert!(dir.has("rewarp-2026-12-19-2.log"));
+    assert!(dir.has("fastrec-2026-12-19-2.log"));
     assert_eq!(old_logs(&dir.0).len(), 2);
 }
 
@@ -53,10 +53,10 @@ fn undated_lines_are_skipped() {
     let old = "[1797780671][INFO][daemon] x\n";
     let path = dir.put(LOG_NAME, &format!("{old}2026-12-20 10:00:00 INFO\n"));
     opened(&path, "2026-12-21");
-    assert!(dir.has("rewarp-2026-12-20.log"));
+    assert!(dir.has("fastrec-2026-12-20.log"));
     dir.put(LOG_NAME, old);
     opened(&path, "2026-12-21");
-    assert!(dir.has("rewarp-old.log"));
+    assert!(dir.has("fastrec-old.log"));
 }
 
 #[test]
@@ -71,7 +71,7 @@ fn entries_keep_their_format_and_the_day_may_change() {
                    2026-12-21 17:00:39 ERROR app      [hardware] c\n";
     assert_eq!(fs::read_to_string(&path).unwrap(), day_one);
     journal.add("2026-12-22 00:00:00", Level::Warn, "x", "d");
-    let put_away = fs::read_to_string(dir.0.join("rewarp-2026-12-21.log")).unwrap();
+    let put_away = fs::read_to_string(dir.0.join("fastrec-2026-12-21.log")).unwrap();
     assert_eq!(put_away, day_one);
     let day_two = "2026-12-22 00:00:00 WARN  app      [x] d\n";
     assert_eq!(fs::read_to_string(&path).unwrap(), day_two);
@@ -83,9 +83,9 @@ fn a_full_log_is_put_away_or_kept_if_no_name_is_free() {
     let text = format!("2026-12-21 {}", "x".repeat(MAX_LOG_BYTES as usize));
     let path = dir.put(LOG_NAME, &text);
     assert_eq!(opened(&path, "2026-12-21").size, 0);
-    assert!(dir.has("rewarp-2026-12-21.log"));
+    assert!(dir.has("fastrec-2026-12-21.log"));
     while reserve_name(&dir.0, "2026-12-21").is_some() {}
-    assert!(dir.has("rewarp-2026-12-21-99.log"));
+    assert!(dir.has("fastrec-2026-12-21-99.log"));
     dir.put(LOG_NAME, &text);
     assert_eq!(opened(&path, "2026-12-21").size, 0);
     assert_eq!(fs::metadata(&path).unwrap().len(), text.len() as u64);
@@ -96,7 +96,7 @@ fn old_and_excess_logs_are_removed() {
     let dir = TempFolder::new("excess");
     let now = SystemTime::now();
     for (name, days, size) in [("a", 8, 1), ("b", 3, 30), ("c", 2, 20), ("d", 1, 20)] {
-        let file = File::create(dir.0.join(format!("rewarp-{name}.log"))).unwrap();
+        let file = File::create(dir.0.join(format!("fastrec-{name}.log"))).unwrap();
         file.set_len(size * 1024 * 1024).unwrap();
         file.set_modified(now - Duration::from_secs(days * 86_400))
             .unwrap();
@@ -105,7 +105,7 @@ fn old_and_excess_logs_are_removed() {
     let left: Vec<_> = old_logs(&dir.0).into_iter().map(|log| log.0).collect();
     assert_eq!(
         left,
-        [dir.0.join("rewarp-c.log"), dir.0.join("rewarp-d.log")]
+        [dir.0.join("fastrec-c.log"), dir.0.join("fastrec-d.log")]
     );
     assert!(old_logs(&dir.0.join("missing")).is_empty());
 }
@@ -119,9 +119,9 @@ fn tidying_moves_and_deletes_old_files() {
     dir.put("settings.json", "{}");
     fs::create_dir_all(dir.0.join("kws")).unwrap();
     fs::create_dir_all(dir.0.join("logs")).unwrap();
-    dir.put("logs/rewarp.old.log", "2026-12-17 1\n");
+    dir.put("logs/fastrec.old.log", "2026-12-17 1\n");
     tidy(&dir.0);
-    assert!(dir.has("logs/rewarp.log") && dir.has("logs/rewarp-2026-12-17.log"));
+    assert!(dir.has("logs/fastrec.log") && dir.has("logs/fastrec-2026-12-17.log"));
     assert!(dir.has("settings.json") && !dir.has("kws"));
     assert!(LEFTOVERS.iter().all(|name| !dir.has(name)));
 }
@@ -129,11 +129,11 @@ fn tidying_moves_and_deletes_old_files() {
 #[test]
 fn programs_are_told_apart() {
     assert!(is_test_program());
-    assert!(!is_cargo_test_stem("rewarp-0123456789abcde"));
-    assert!(!is_cargo_test_stem("Rewarp"));
-    assert_eq!(program_from_stem("Rewarp-Recorder"), "recorder");
-    assert_eq!(program_from_stem("Rewarp-SETUP-x64"), "installer");
-    assert_eq!(program_from_stem("Rewarp"), "app");
+    assert!(!is_cargo_test_stem("fastrec-0123456789abcde"));
+    assert!(!is_cargo_test_stem("FastRec"));
+    assert_eq!(program_from_stem("FastRec-Recorder"), "recorder");
+    assert_eq!(program_from_stem("FastRec-SETUP-x64"), "installer");
+    assert_eq!(program_from_stem("FastRec"), "app");
 }
 
 #[test]

@@ -11,7 +11,7 @@ use crate::config::VideoCodec;
 pub(super) const SOUND_RATE: u32 = 48_000;
 const MOVIE_TIMESCALE: u32 = 1000;
 const AAC_BITRATE: u32 = 192_000;
-const VIDEO_HANDLER: &str = "Rewarp Video";
+const VIDEO_HANDLER: &str = "FastRec Video";
 /// Length of a picture's sample entry before its child boxes.
 const VISUAL_ENTRY: usize = 78;
 /// `free` and the header of `mdat`.

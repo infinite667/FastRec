@@ -80,7 +80,7 @@ mod tests {
 
     #[test]
     fn they_wait_and_come_back() {
-        let dir = std::env::temp_dir().join(format!("rewarp-shot-trash-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fastrec-shot-trash-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let file = dir.join("Quake.png");
         fs::write(&file, b"one").unwrap();

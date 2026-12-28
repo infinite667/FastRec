@@ -1,7 +1,7 @@
 //! How close a recording comes to the real picture, and how large it gets,
 //! measured on real frames
 //! (written by `dump_frames`):
-//! `REWARP_FRAMES=<dir of 1080p png> cargo test --lib encoder_listens -- --ignored --nocapture`
+//! `FASTREC_FRAMES=<dir of 1080p png> cargo test --lib encoder_listens -- --ignored --nocapture`
 
 use super::worker::{EncodeJob, EncodeThread, Quality};
 use super::*;
@@ -11,7 +11,7 @@ use windows::Win32::Graphics::Direct3D11::*;
 #[test]
 #[ignore]
 fn encoder_listens() {
-    let Ok(dir) = std::env::var("REWARP_FRAMES") else { return };
+    let Ok(dir) = std::env::var("FASTREC_FRAMES") else { return };
     let mut files: Vec<_> = std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()).collect();
     files.sort();
     unsafe {
@@ -74,7 +74,7 @@ fn encoder_listens() {
         ];
         let runs = codecs.into_iter().flat_map(|codec| modes.map(|mode| (codec, mode)));
         for ((name, codec), (rate_control, mbps, max_mbps)) in runs {
-            if std::env::var("REWARP_MODE").is_ok_and(|only| rate_control.label() != only) {
+            if std::env::var("FASTREC_MODE").is_ok_and(|only| rate_control.label() != only) {
                 continue;
             }
             let name = format!("{name} {} {mbps}/{max_mbps}", rate_control.label());
@@ -134,10 +134,10 @@ fn encoder_listens() {
             // Once it has settled.
             let last: usize = all.iter().rev().take(60).map(|p| p.data.len()).sum();
             println!("{name:20} last second {} Mbit/s", last * 8 / 1_000_000);
-            if std::env::var_os("REWARP_MODE").is_some() {
+            if std::env::var_os("FASTREC_MODE").is_some() {
                 continue;
             }
-            let path = std::env::temp_dir().join("rewarp-quality.mp4");
+            let path = std::env::temp_dir().join("fastrec-quality.mp4");
             crate::remuxer::save_packets(&path, &all, crate::ring_buffer::StreamFormat {
                 width: 1920,
                 height: 1080,

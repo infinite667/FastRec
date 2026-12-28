@@ -13,13 +13,13 @@ pub struct InstalledName {
 
 /// What a store installs beside its games.
 const NOT_GAMES: [&str; 5] =
-    ["redistributable", "dedicated server", "steam linux runtime", "proton ", "rewarp"];
+    ["redistributable", "dedicated server", "steam linux runtime", "proton ", "fastrec"];
 
 /// Parts of programs that nobody means when they type a game. Not for what a
 /// store calls a game: there is "Bus Driver Simulator".
 const NOT_MEANT: [&str; 13] = [
     "redistributable", "runtime", "dedicated server", "sdk", "driver", "proton ", "uninstall",
-    "visual c++", "update for", "hotfix", ".net ", " service", "rewarp",
+    "visual c++", "update for", "hotfix", ".net ", " service", "fastrec",
 ];
 
 /// Everything installed, games first, by name. Reads the disk and the registry,

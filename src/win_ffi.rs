@@ -1,4 +1,4 @@
-//! Everything Rewarp asks of Windows directly.
+//! Everything FastRec asks of Windows directly.
 //!
 //! The rest of the program calls `win_ffi::name` and never needs to know which
 //! file a helper lives in. This file holds the small process-wide helpers; the

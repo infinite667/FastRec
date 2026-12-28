@@ -13,7 +13,7 @@ pub const ARG: &str = "--read-text";
 
 /// All text in a picture, read by `app`. `None` when there is none.
 pub fn ask(app: &Path, picture: &RawFrame) -> Option<String> {
-    let file = unique_screenshot_path(&std::env::temp_dir().join("Rewarp"), "text.png");
+    let file = unique_screenshot_path(&std::env::temp_dir().join("FastRec"), "text.png");
     let RawFrame { width, height, bgra } = picture;
     let read = save_png(&file, RawFrame { width: *width, height: *height, bgra: bgra.clone() })
         .and_then(|()| Command::new(app).arg(ARG).arg(&file).stdout(Stdio::piped()).output().map_err(|e| e.to_string()));

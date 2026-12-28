@@ -1,4 +1,4 @@
-//! Shows what Rewarp is doing as the user's Discord status, over Discord's
+//! Shows what FastRec is doing as the user's Discord status, over Discord's
 //! local pipe.
 
 use std::fs::{File, OpenOptions};
@@ -26,14 +26,14 @@ const MAX_ANSWER: usize = 256 * 1024;
 /// Discord refuses the whole status if one text is longer.
 const MAX_TEXT: usize = 128;
 
-const PICTURE: &str = "https://raw.githubusercontent.com/reqonn/Rewarp/main/assets/icon.png";
-const PICTURE_TEXT: &str = "Rewarp · free game clipper";
+const PICTURE: &str = "https://raw.githubusercontent.com/infinite667/FastRec/main/assets/icon.png";
+const PICTURE_TEXT: &str = "FastRec · free game clipper";
 const BUTTONS: [(&str, &str); 2] = [
     (
-        "Download Rewarp",
-        "https://github.com/reqonn/Rewarp/releases/latest",
+        "Download FastRec",
+        "https://github.com/infinite667/FastRec/releases/latest",
     ),
-    ("Website", "https://rewarp.app"),
+    ("Website", "https://fastrec.app"),
 ];
 
 /// What the status says.
@@ -52,8 +52,8 @@ impl Activity {
             .map(str::trim)
             .filter(|name| !name.is_empty() && !name.eq_ignore_ascii_case("desktop"));
         let (title, details) = match game {
-            Some(name) => (format!("{name} with Rewarp"), format!("Clipping {name}")),
-            None => ("Rewarp".to_owned(), "Ready to clip".to_owned()),
+            Some(name) => (format!("{name} with FastRec"), format!("Clipping {name}")),
+            None => ("FastRec".to_owned(), "Ready to clip".to_owned()),
         };
         let state = if replay_on {
             "Instant replay on"
@@ -130,7 +130,7 @@ impl DiscordRpcClient {
         let message = json!({
             "cmd": "SET_ACTIVITY",
             "args": args,
-            "nonce": format!("rewarp-{}", self.sent),
+            "nonce": format!("fastrec-{}", self.sent),
         });
         let accepted = link
             .ask(KIND_MESSAGE, &message)
@@ -293,13 +293,13 @@ mod tests {
     #[test]
     fn texts_name_the_game() {
         let playing = Activity::of(Some("Hades"), true, 7);
-        assert_eq!(playing.title, "Hades with Rewarp");
+        assert_eq!(playing.title, "Hades with FastRec");
         assert_eq!(playing.details, "Clipping Hades");
         assert_eq!(playing.state, "Instant replay on");
         assert_eq!(playing.since, 7);
         for nothing in [None, Some("Desktop")] {
             let idle = Activity::of(nothing, false, 0);
-            assert_eq!(idle.title, "Rewarp");
+            assert_eq!(idle.title, "FastRec");
             assert_eq!(idle.details, "Ready to clip");
             assert_eq!(idle.state, "Instant replay paused");
         }
@@ -315,7 +315,7 @@ mod tests {
             assert!(button["label"].as_str().unwrap().chars().count() <= 32);
         }
         assert_eq!(json["timestamps"]["start"], 7);
-        assert_eq!(json["name"], "Hades with Rewarp");
+        assert_eq!(json["name"], "Hades with FastRec");
     }
 
     #[test]
@@ -373,7 +373,7 @@ mod tests {
     }
 
     fn test_prefix(name: &str) -> String {
-        format!(r"\\.\pipe\rewarp-test-{}-{name}-", std::process::id())
+        format!(r"\\.\pipe\fastrec-test-{}-{name}-", std::process::id())
     }
 
     #[test]
@@ -392,8 +392,8 @@ mod tests {
         let got = discord.join().unwrap();
         assert_eq!(got[0], json!({ "v": 1, "client_id": "42" }));
         assert_eq!(got[1]["cmd"], "SET_ACTIVITY");
-        assert_eq!(got[1]["nonce"], "rewarp-1");
-        assert_eq!(got[2]["nonce"], "rewarp-2");
+        assert_eq!(got[1]["nonce"], "fastrec-1");
+        assert_eq!(got[2]["nonce"], "fastrec-2");
         assert!(got[2]["args"].get("activity").is_none());
     }
 

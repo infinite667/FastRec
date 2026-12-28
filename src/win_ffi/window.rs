@@ -25,7 +25,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_EX_TOOLWINDOW, WS_MAXIMIZE,
 };
 
-const MAIN_TITLE: &str = "Rewarp";
+const MAIN_TITLE: &str = "FastRec";
 
 /// Stand-ins for "maximised" and "restored" in scripted checks.
 const SCRIPTED_MAXIMIZED: (i32, i32) = (1920, 1032);

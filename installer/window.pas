@@ -158,11 +158,11 @@ procedure ShowStart;
 begin
   Stopped := False;
   if Updates then begin
-    Heading.Caption := 'Update Rewarp';
+    Heading.Caption := 'Update FastRec';
     Detail.Caption := 'Version {#Version}' + #13#10 + 'Your clips and settings stay.';
     DrawButton(Go, 'Update', ColorAccent, ColorOnAccent, ColorBack);
   end else begin
-    Heading.Caption := 'Install Rewarp';
+    Heading.Caption := 'Install FastRec';
     Detail.Caption := 'Version {#Version}';
     DrawButton(Go, 'Install', ColorAccent, ColorOnAccent, ColorBack);
   end;
@@ -180,9 +180,9 @@ end;
 procedure ShowWork(Text: String);
 begin
   if Updates then
-    Heading.Caption := 'Updating Rewarp'
+    Heading.Caption := 'Updating FastRec'
   else
-    Heading.Caption := 'Installing Rewarp';
+    Heading.Caption := 'Installing FastRec';
   Detail.Caption := Text;
   SwitchCard.Enabled := False;
   Change.Visible := False;
@@ -202,9 +202,9 @@ procedure ShowProblem(Reason: String);
 begin
   Stopped := True;
   if Updates then
-    Heading.Caption := 'Rewarp can''t be updated yet'
+    Heading.Caption := 'FastRec can''t be updated yet'
   else
-    Heading.Caption := 'Rewarp can''t be installed yet';
+    Heading.Caption := 'FastRec can''t be installed yet';
   Detail.Caption := Reason;
   FolderCard.Visible := False;
   SwitchCard.Visible := False;
@@ -232,9 +232,9 @@ begin
   Folder := WizardDirValue;
   while not DirExists(Folder) and (ExtractFileDir(Folder) <> Folder) do
     Folder := ExtractFileDir(Folder);
-  if BrowseForFolder('Choose a folder for Rewarp', Folder, True) then begin
-    if CompareText(ExtractFileName(Folder), 'Rewarp') <> 0 then
-      Folder := AddBackslash(Folder) + 'Rewarp';
+  if BrowseForFolder('Choose a folder for FastRec', Folder, True) then begin
+    if CompareText(ExtractFileName(Folder), 'FastRec') <> 0 then
+      Folder := AddBackslash(Folder) + 'FastRec';
     WizardForm.DirEdit.Text := Folder;
     ShowFolder;
   end;

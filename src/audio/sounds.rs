@@ -1,4 +1,4 @@
-//! Rewarp's own little sounds, such as the one when a clip is saved. They are
+//! FastRec's own little sounds, such as the one when a clip is saved. They are
 //! made here from a few notes, once each.
 
 use std::f32::consts::{PI, TAU};
@@ -225,11 +225,11 @@ mod tests {
         assert!(sound[4_800..].iter().all(|s| s[0].abs() < loudest * 0.05));
     }
 
-    /// Dev aid: sounds to choose from, as files in `REWARP_DUMP_DIR`.
+    /// Dev aid: sounds to choose from, as files in `FASTREC_DUMP_DIR`.
     #[test]
-    #[ignore = "needs REWARP_DUMP_DIR"]
+    #[ignore = "needs FASTREC_DUMP_DIR"]
     fn sounds_to_listen_to() {
-        let dir = std::path::PathBuf::from(std::env::var("REWARP_DUMP_DIR").unwrap());
+        let dir = std::path::PathBuf::from(std::env::var("FASTREC_DUMP_DIR").unwrap());
         let pop: Vec<Ring> = vec![[0.0, 520.0, 0.030, 0.75], [0.0, 1040.0, 0.012, 0.25]];
         let glass: Vec<Ring> = vec![[0.0, 2093.0, 0.060, 0.32], [0.0, 3136.0, 0.040, 0.16], [0.0, 1046.5, 0.030, 0.22]];
         let wood: Vec<Ring> = vec![[0.0, 900.0, 0.012, 0.5], [0.0, 1510.0, 0.007, 0.25], [0.055, 1320.0, 0.016, 0.55], [0.055, 2210.0, 0.008, 0.25]];

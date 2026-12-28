@@ -454,7 +454,7 @@ mod tests {
     use super::*;
 
     fn test_name(name: &str) -> String {
-        format!(r"\\.\pipe\rewarp-test-{}-{name}", std::process::id())
+        format!(r"\\.\pipe\fastrec-test-{}-{name}", std::process::id())
     }
 
     /// Both ends of one connection: server, client.

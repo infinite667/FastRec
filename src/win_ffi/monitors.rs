@@ -107,6 +107,19 @@ pub fn screen_or_main(name: &str) -> Option<isize> {
     screens.iter().find(|m| m.name == name).or(screens.first()).map(|m| m.handle)
 }
 
+/// Windows' name for the screen that shows most of a window.
+pub fn screen_name_of(window: isize) -> Option<String> {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONEAREST};
+    // SAFETY: takes any handle value.
+    let screen = unsafe { MonitorFromWindow(HWND(window as *mut std::ffi::c_void), MONITOR_DEFAULTTONEAREST) };
+    let mut info = MONITORINFOEXW::default();
+    info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
+    // SAFETY: `info` says how large it is and outlives the call.
+    let known = unsafe { GetMonitorInfoW(screen, &mut info.monitorInfo) }.as_bool();
+    known.then(|| String::from_utf16_lossy(&info.szDevice).trim_end_matches('\0').to_owned())
+}
+
 /// The screen called `name`; `None` when it is not connected.
 pub fn find_monitor(name: &str) -> Option<Monitor> {
     if name.is_empty() {

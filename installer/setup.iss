@@ -1,10 +1,10 @@
-; Rewarp Setup, made with Inno Setup 7 (https://jrsoftware.org/isinfo.php):
+; FastRec Setup, made with Inno Setup 7 (https://jrsoftware.org/isinfo.php):
 ;   ISCC.exe /DVersion=2.5.6 installer\setup.iss
-; Takes the two programs from dist and writes dist\Rewarp-Setup-x64.exe.
+; Takes the two programs from dist and writes dist\FastRec-Setup-x64.exe.
 ;
-; Rewarp updates itself with
-;   Rewarp-Setup-x64.exe /SILENT /NOCANCEL --dir "<its folder>"
-; and up to 2.5.5 with --dir alone. Then there is nothing to choose, and Rewarp
+; FastRec updates itself with
+;   FastRec-Setup-x64.exe /SILENT /NOCANCEL --dir "<its folder>"
+; and up to 2.5.5 with --dir alone. Then there is nothing to choose, and FastRec
 ; opens again when it is done.
 
 #ifndef Version
@@ -12,42 +12,42 @@
 #endif
 
 [Setup]
-AppId=Rewarp
-AppName=Rewarp
+AppId=FastRec
+AppName=FastRec
 AppVersion={#Version}
-AppVerName=Rewarp {#Version}
+AppVerName=FastRec {#Version}
 AppPublisher=reqonn
-AppPublisherURL=https://rewarp.app
-AppSupportURL=https://github.com/reqonn/Rewarp/issues
-AppUpdatesURL=https://github.com/reqonn/Rewarp/releases
+AppPublisherURL=https://fastrec.app
+AppSupportURL=https://github.com/infinite667/FastRec/issues
+AppUpdatesURL=https://github.com/infinite667/FastRec/releases
 VersionInfoVersion={#Version}
-VersionInfoDescription=Rewarp Setup
+VersionInfoDescription=FastRec Setup
 VersionInfoCopyright=Copyright 2026 reqonn and contributors. Parts by BioBuch. GPL-3.0-only
-VersionInfoOriginalFileName=Rewarp-Setup-x64.exe
+VersionInfoOriginalFileName=FastRec-Setup-x64.exe
 SourceDir=..
 OutputDir=dist
-OutputBaseFilename=Rewarp-Setup-x64
+OutputBaseFilename=FastRec-Setup-x64
 Compression=lzma2/max
 SolidCompression=yes
 SetupLogging=yes
 
 ; Only for this user, so Windows never asks for an administrator.
 PrivilegesRequired=lowest
-; It guards an administrator's Setup. Rewarp would have it too when Setup starts
+; It guards an administrator's Setup. FastRec would have it too when Setup starts
 ; it, and not get into a clips folder behind a link.
 RedirectionGuard=no
-; For 64-bit Windows like Rewarp.
+; For 64-bit Windows like FastRec.
 SetupArchitecture=x64
 MinVersion=10.0.19041
 
 DefaultDirName={code:ProgramFolder}
 UsePreviousAppDir=no
 DirExistsWarning=no
-; It closes Rewarp itself, and nothing else.
+; It closes FastRec itself, and nothing else.
 CloseApplications=no
 Uninstallable=not IsPortable
-UninstallDisplayName=Rewarp
-UninstallDisplayIcon={app}\Rewarp.exe
+UninstallDisplayName=FastRec
+UninstallDisplayIcon={app}\FastRec.exe
 
 ; One page before it starts and none after it, see installer\window.pas.
 DisableDirPage=no
@@ -62,65 +62,65 @@ WizardSmallImageFile=assets\icon.png
 SetupIconFile=assets\icon.ico
 
 [Messages]
-SetupAppTitle=Rewarp Setup
-SetupWindowTitle=Rewarp Setup
-ErrorTitle=Rewarp Setup
-ExitSetupMessage=Rewarp is not installed yet. Exit Setup?
-UninstallAppTitle=Rewarp
-UninstallAppFullTitle=Remove Rewarp
-ConfirmUninstall=Remove Rewarp? Your clips stay on this PC.
-WizardUninstalling=Removing Rewarp
+SetupAppTitle=FastRec Setup
+SetupWindowTitle=FastRec Setup
+ErrorTitle=FastRec Setup
+ExitSetupMessage=FastRec is not installed yet. Exit Setup?
+UninstallAppTitle=FastRec
+UninstallAppFullTitle=Remove FastRec
+ConfirmUninstall=Remove FastRec? Your clips stay on this PC.
+WizardUninstalling=Removing FastRec
 UninstallStatusLabel=This takes a few seconds.
-StatusUninstalling=Removing Rewarp
-UninstalledAll=Rewarp is removed. Your clips are still there.
+StatusUninstalling=Removing FastRec
+UninstalledAll=FastRec is removed. Your clips are still there.
 
 [Files]
 ; The app last. Until then it is the old one, which offers the update again.
-Source: "dist\rewarp-recorder.exe"; DestDir: "{app}"; DestName: "Rewarp-Recorder.exe"; Flags: ignoreversion
-Source: "dist\rewarp.exe"; DestDir: "{app}"; DestName: "Rewarp.exe"; Flags: ignoreversion
+Source: "dist\fastrec-recorder.exe"; DestDir: "{app}"; DestName: "FastRec-Recorder.exe"; Flags: ignoreversion
+Source: "dist\fastrec.exe"; DestDir: "{app}"; DestName: "FastRec.exe"; Flags: ignoreversion
 
 [Icons]
-Name: "{autodesktop}\Rewarp"; Filename: "{app}\Rewarp.exe"; WorkingDir: "{app}"; Check: OnDesktop
-Name: "{autoprograms}\Rewarp\Rewarp"; Filename: "{app}\Rewarp.exe"; WorkingDir: "{app}"; Check: InStartMenu
+Name: "{autodesktop}\FastRec"; Filename: "{app}\FastRec.exe"; WorkingDir: "{app}"; Check: OnDesktop
+Name: "{autoprograms}\FastRec\FastRec"; Filename: "{app}\FastRec.exe"; WorkingDir: "{app}"; Check: InStartMenu
 
 [Registry]
-; The same entry as the switch in Rewarp's settings makes.
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "RewarpCaptureDaemon"; ValueData: """{app}\Rewarp-Recorder.exe"""; Check: StartsWithWindows
+; The same entry as the switch in FastRec's settings makes.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "FastRecCaptureDaemon"; ValueData: """{app}\FastRec-Recorder.exe"""; Check: StartsWithWindows
 
 [Run]
-Filename: "{app}\Rewarp-Recorder.exe"; Flags: nowait; Check: CanStart
-Filename: "{app}\Rewarp.exe"; Flags: nowait; Check: CanStart and OpensRewarp
+Filename: "{app}\FastRec-Recorder.exe"; Flags: nowait; Check: CanStart
+Filename: "{app}\FastRec.exe"; Flags: nowait; Check: CanStart and OpensFastRec
 
 [UninstallDelete]
 ; The icon of the shortcuts up to 2.5.5.
-Type: files; Name: "{app}\rewarp.ico"
+Type: files; Name: "{app}\fastrec.ico"
 Type: dirifempty; Name: "{app}"
-Type: dirifempty; Name: "{autoprograms}\Rewarp"
+Type: dirifempty; Name: "{autoprograms}\FastRec"
 
 [Code]
 const
   { The window and the recorder hold these while they run. }
-  WindowRuns = 'Local\RewarpUiSingleInstance';
-  RecorderRuns = 'Local\RewarpCaptureDaemonSingleton';
+  WindowRuns = 'Local\FastRecUiSingleInstance';
+  RecorderRuns = 'Local\FastRecCaptureDaemonSingleton';
   { Up to 2.5.5 a hidden window as well, which goes after 20 seconds. }
-  HiddenWindowRuns = 'Local\RewarpUiShow';
+  HiddenWindowRuns = 'Local\FastRecUiShow';
   { The entry that starts the recorder with Windows, and the task up to 2.5.1. }
-  StartName = 'RewarpCaptureDaemon';
+  StartName = 'FastRecCaptureDaemon';
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
   AppsKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\';
   { Setup starts itself with this and the folder to remove that task. }
   RemovesTask = '--remove-task';
-  SetupRuns = 'Local\RewarpSetup';
+  SetupRuns = 'Local\FastRecSetup';
 
   EditorIsOpen = 'The screenshot editor is open. Close it first.';
-  StillRuns = 'Rewarp is still running. Right-click its icon in the taskbar and choose Quit Rewarp first.';
+  StillRuns = 'FastRec is still running. Right-click its icon in the taskbar and choose Quit FastRec first.';
 
   EVENT_MODIFY_STATE = 2;
   WM_CLOSE = $0010;
   WM_COMMAND = $0111;
 
 var
-  { Rewarp is there already. }
+  { FastRec is there already. }
   Updates: Boolean;
   { Why it can't go on. }
   Problem: String;
@@ -138,14 +138,14 @@ function SetEvent(Event: THandle): Boolean;
 function CloseHandle(Handle: THandle): Boolean;
   external 'CloseHandle@kernel32.dll stdcall';
 
-{ ---- Which Rewarp it is about ---- }
+{ ---- Which FastRec it is about ---- }
 
-function HasRewarp(Folder: String): Boolean;
+function HasFastRec(Folder: String): Boolean;
 begin
-  Result := (Folder <> '') and FileExists(AddBackslash(Folder) + 'Rewarp.exe');
+  Result := (Folder <> '') and FileExists(AddBackslash(Folder) + 'FastRec.exe');
 end;
 
-{ The folder of the Rewarp that started this Setup, to be updated. }
+{ The folder of the FastRec that started this Setup, to be updated. }
 function AskedFor: String;
 var
   I: Integer;
@@ -164,17 +164,17 @@ begin
     Result := RemoveBackslashUnlessRoot(Result);
 end;
 
-{ Of the Rewarp that is there, or the usual place. The one that asks may have
+{ Of the FastRec that is there, or the usual place. The one that asks may have
   lost its programs to a virus scanner. }
 function ProgramFolder(Param: String): String;
 begin
   Result := AskedFor;
   if not DirExists(Result) then
-    Result := Registered('Rewarp_is1');
+    Result := Registered('FastRec_is1');
   if not DirExists(Result) then
-    Result := Registered('Rewarp');
+    Result := Registered('FastRec');
   if not DirExists(Result) then
-    Result := ExpandConstant('{autopf}\Rewarp');
+    Result := ExpandConstant('{autopf}\FastRec');
 end;
 
 { Keeps its settings in its own folder and leaves nothing in Windows. }
@@ -198,12 +198,12 @@ end;
 
 function OnDesktop: Boolean;
 begin
-  Result := GetsShortcut(DesktopSwitch, '{autodesktop}\Rewarp.lnk');
+  Result := GetsShortcut(DesktopSwitch, '{autodesktop}\FastRec.lnk');
 end;
 
 function InStartMenu: Boolean;
 begin
-  Result := GetsShortcut(StartMenuSwitch, '{autoprograms}\Rewarp\Rewarp.lnk');
+  Result := GetsShortcut(StartMenuSwitch, '{autoprograms}\FastRec\FastRec.lnk');
 end;
 
 { An update leaves the entry as it is. }
@@ -212,12 +212,12 @@ begin
   Result := not IsPortable and not Updates and IsOn[StartupSwitch];
 end;
 
-function OpensRewarp: Boolean;
+function OpensFastRec: Boolean;
 begin
   Result := not WizardSilent or (AskedFor <> '');
 end;
 
-{ Rewarp must not run as administrator only because Setup does. Where Windows
+{ FastRec must not run as administrator only because Setup does. Where Windows
   never asks for permission, everything does. }
 function CanStart: Boolean;
 var
@@ -227,7 +227,7 @@ begin
     (RegQueryDWordValue(HKLM, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System', 'EnableLUA', Asks) and (Asks = 0));
 end;
 
-{ ---- Closing the Rewarp that runs ---- }
+{ ---- Closing the FastRec that runs ---- }
 
 { Whether a program holds the mutex or the event with this name. }
 function IsHeld(Name: String): Boolean;
@@ -262,14 +262,14 @@ var
   Recorder: HWND;
 begin
   if Mutex = WindowRuns then begin
-    Quit := OpenEvent(EVENT_MODIFY_STATE, False, 'Local\RewarpUiQuit');
+    Quit := OpenEvent(EVENT_MODIFY_STATE, False, 'Local\FastRecUiQuit');
     Result := Quit <> 0;
     if Result then begin
       SetEvent(Quit);
       CloseHandle(Quit);
     end;
   end else begin
-    Recorder := FindWindowByClassName('RewarpTrayHostWnd');
+    Recorder := FindWindowByClassName('FastRecTrayHostWnd');
     Result := (Recorder <> 0) and PostMessage(Recorder, WM_CLOSE, 0, 0);
   end;
 end;
@@ -293,7 +293,7 @@ end;
 
 { The window goes first, as it would start a new recorder. The recorder saves
   what it works on. }
-function CloseRewarp: Boolean;
+function CloseFastRec: Boolean;
 begin
   Result := CloseOne(WindowRuns, 10);
   if Result then
@@ -304,7 +304,7 @@ end;
 
 { ---- The task up to 2.5.1 ---- }
 
-{ It started Rewarp as administrator. Only an administrator can close that one
+{ It started FastRec as administrator. Only an administrator can close that one
   and remove the task. }
 
 { Whether the program this command starts is right in the folder. }
@@ -340,7 +340,7 @@ end;
 
 procedure RemoveTask(Folder: String);
 begin
-  if HasTask(Folder) and CloseRewarp then
+  if HasTask(Folder) and CloseFastRec then
     try
       AllTasks.DeleteTask(StartName, 0);
     except
@@ -356,14 +356,14 @@ begin
   if IsAdmin then
     RemoveTask(Folder)
   else begin
-    SuppressibleMsgBox('Your version of Rewarp starts through a Windows task. The new one does not need it.' + #13#10#13#10 +
+    SuppressibleMsgBox('Your version of FastRec starts through a Windows task. The new one does not need it.' + #13#10#13#10 +
       'Windows will now ask for permission to remove the task.', mbInformation, MB_OK, IDOK);
     if not ShellExec('runas', ExpandConstant('{srcexe}'), RemovesTask + ' "' + Folder + '" /REDIRECTIONGUARD', '', SW_SHOW, ewWaitUntilTerminated, Code) then
       Log('No permission to remove the task: ' + SysErrorMessage(Code));
   end;
 end;
 
-{ The usual entry takes its place. It comes first, so that Rewarp starts with
+{ The usual entry takes its place. It comes first, so that FastRec starts with
   Windows whatever goes wrong. }
 procedure ReplaceTask(Folder: String);
 var
@@ -371,7 +371,7 @@ var
 begin
   if not RegQueryStringValue(HKCU, RunKey, StartName, Before) then
     Before := '';
-  if RegWriteStringValue(HKCU, RunKey, StartName, '"' + AddBackslash(Folder) + 'Rewarp-Recorder.exe"') then begin
+  if RegWriteStringValue(HKCU, RunKey, StartName, '"' + AddBackslash(Folder) + 'FastRec-Recorder.exe"') then begin
     RemoveTaskAsAdmin(Folder);
     if HasTask(Folder) then begin
       if Before = '' then
@@ -390,7 +390,7 @@ begin
   if ParamStr(1) = RemovesTask then
     RemoveTask(ParamStr(2))
   else if CheckForMutexes(SetupRuns) then
-    SuppressibleMsgBox('Rewarp Setup is already open.', mbInformation, MB_OK, IDOK)
+    SuppressibleMsgBox('FastRec Setup is already open.', mbInformation, MB_OK, IDOK)
   else if not FileExists(ExpandConstant('{sys}\mfplat.dll')) or not FileExists(ExpandConstant('{sys}\mfreadwrite.dll')) then
     SuppressibleMsgBox('Windows media features are missing on this PC.' + #13#10#13#10 +
       'Add the Media Feature Pack in the Windows settings under Optional features, then start Setup again.',
@@ -403,7 +403,7 @@ end;
 
 procedure InitializeWizard;
 begin
-  Updates := HasRewarp(WizardDirValue) or (CompareText(WizardDirValue, AskedFor) = 0);
+  Updates := HasFastRec(WizardDirValue) or (CompareText(WizardDirValue, AskedFor) = 0);
   Closing := CreateOutputMarqueeProgressPage('', '');
   MakeWindow;
 end;
@@ -421,14 +421,14 @@ begin
     wpSelectDir, wpReady: begin
       Problem := '';
       ShowStart;
-      { Rewarp asked for it, so nobody has to click. This is what a click on
+      { FastRec asked for it, so nobody has to click. This is what a click on
         Next sends. }
       if (AskedFor <> '') and Updates and not WizardSilent then
         PostMessage(WizardForm.NextButton.Parent.Handle, WM_COMMAND, 0, WizardForm.NextButton.Handle);
     end;
     wpPreparing:
       if Problem = '' then
-        ShowWork('Closing Rewarp')
+        ShowWork('Closing FastRec')
       else
         ShowProblem(Problem);
     wpInstalling:
@@ -464,7 +464,7 @@ end;
   not be saved. }
 function EditsPicture: Boolean;
 begin
-  Result := FindWindowByWindowName('Rewarp Photo') <> 0;
+  Result := FindWindowByWindowName('FastRec Photo') <> 0;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -479,7 +479,7 @@ begin
     try
       if HasTask(WizardDirValue) then
         ReplaceTask(WizardDirValue);
-      if not CloseRewarp then
+      if not CloseFastRec then
         Result := StillRuns;
     finally
       Closing.Hide;
@@ -491,38 +491,38 @@ end;
 { What the Setup of 2.5.5 and before left. }
 procedure RemoveOldSetup;
 begin
-  if CompareText(Registered('Rewarp'), ExpandConstant('{app}')) = 0 then
-    RegDeleteKeyIncludingSubkeys(HKCU, AppsKey + 'Rewarp');
-  DeleteFile(ExpandConstant('{app}\Rewarp-Uninstall.exe'));
-  DelTree(ExpandConstant('{app}\rewarp*.exe.*.replaced'), False, True, False);
+  if CompareText(Registered('FastRec'), ExpandConstant('{app}')) = 0 then
+    RegDeleteKeyIncludingSubkeys(HKCU, AppsKey + 'FastRec');
+  DeleteFile(ExpandConstant('{app}\FastRec-Uninstall.exe'));
+  DelTree(ExpandConstant('{app}\fastrec*.exe.*.replaced'), False, True, False);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
     RemoveOldSetup;
-  if (CurStep = ssDone) and OpensRewarp and not CanStart then
-    SuppressibleMsgBox('Rewarp is installed. You can open it now.', mbInformation, MB_OK, IDOK);
+  if (CurStep = ssDone) and OpensFastRec and not CanStart then
+    SuppressibleMsgBox('FastRec is installed. You can open it now.', mbInformation, MB_OK, IDOK);
 end;
 
-{ ---- Removing Rewarp ---- }
+{ ---- Removing FastRec ---- }
 
 function IsOurs(Command: String): Boolean;
 begin
   Result := IsIn(ExpandConstant('{app}'), Command);
 end;
 
-{ What Rewarp itself put into Windows, if it was the one in this folder. }
+{ What FastRec itself put into Windows, if it was the one in this folder. }
 procedure ForgetInWindows;
 var
   Command: String;
 begin
   if RegQueryStringValue(HKCU, RunKey, StartName, Command) and IsOurs(Command) then
     RegDeleteValue(HKCU, RunKey, StartName);
-  if RegQueryStringValue(HKCU, 'Software\Classes\Rewarp.Screenshot\shell\open\command', '', Command) and IsOurs(Command) then begin
-    RegDeleteValue(HKCU, 'Software\RegisteredApplications', 'Rewarp');
-    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Rewarp');
-    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Rewarp.Screenshot');
+  if RegQueryStringValue(HKCU, 'Software\Classes\FastRec.Screenshot\shell\open\command', '', Command) and IsOurs(Command) then begin
+    RegDeleteValue(HKCU, 'Software\RegisteredApplications', 'FastRec');
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\FastRec');
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\FastRec.Screenshot');
   end;
 end;
 
@@ -542,14 +542,14 @@ begin
     end;
 end;
 
-{ Only what Rewarp made. }
+{ Only what FastRec made. }
 procedure ForgetSettings;
 var
   Data: String;
   Names: TArrayOfString;
   I: Integer;
 begin
-  Data := ExpandConstant('{userappdata}\Rewarp\');
+  Data := ExpandConstant('{userappdata}\FastRec\');
   if HoldsClips(Data) then
     exit;
   Names := StringSplit('edits|game_icons|logs|replay|small|sounds|text|updates', ['|'], stExcludeEmpty);
@@ -569,7 +569,7 @@ begin
   if CurUninstallStep = usUninstall then begin
     if EditsPicture then
       Problem := EditorIsOpen
-    else if not CloseRewarp then
+    else if not CloseFastRec then
       Problem := StillRuns;
     if Problem <> '' then begin
       SuppressibleMsgBox(Problem, mbError, MB_OK, IDOK);

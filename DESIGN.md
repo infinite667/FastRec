@@ -1,5 +1,5 @@
 ---
-name: Rewarp
+name: FastRec
 description: Local-only Windows 11 instant-replay clipper and gameplay recorder
 source-of-truth: src/ui_kit/theme.rs
 colors:
@@ -46,7 +46,7 @@ sizes:
 icons: "Phosphor Fill (egui-phosphor), 18px, greyscale"
 ---
 
-# Rewarp design
+# FastRec design
 
 The tokens above mirror `src/ui_kit/theme.rs`. If the two disagree, the code
 wins; update this file in the same change.

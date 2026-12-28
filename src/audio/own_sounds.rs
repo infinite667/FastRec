@@ -1,4 +1,4 @@
-//! Sounds of the user in place of Rewarp's own. A copy is kept with the
+//! Sounds of the user in place of FastRec's own. A copy is kept with the
 //! settings, short, at an even loudness and ready to be played, so the file it
 //! came from can go.
 
@@ -12,7 +12,7 @@ type Frame = [f32; 2];
 const RATE: usize = 48_000;
 /// Longer ones fade out here.
 pub const MOST_SECS: usize = 5;
-/// The loudest it gets. Rewarp's own are quieter still; most files are made to
+/// The loudest it gets. FastRec's own are quieter still; most files are made to
 /// be as loud as possible.
 const PEAK: f32 = 0.35;
 
@@ -131,7 +131,7 @@ mod tests {
 
     #[test]
     fn a_file_becomes_a_short_and_even_sound() {
-        let dir = std::env::temp_dir().join(format!("rewarp-own-sounds-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fastrec-own-sounds-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         for (secs, long) in [(0.5, 0.4..0.55), (8.0, 4.9..5.01)] {
             let file = dir.join("My horn.wav");

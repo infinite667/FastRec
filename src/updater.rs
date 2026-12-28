@@ -21,27 +21,27 @@ use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 /// The version of this program.
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The project's page.
-pub const HOME_PAGE_URL: &str = "https://github.com/reqonn/Rewarp";
+pub const HOME_PAGE_URL: &str = "https://github.com/infinite667/FastRec";
 /// The page with all versions, for downloading by hand.
-pub const RELEASES_PAGE_URL: &str = "https://github.com/reqonn/Rewarp/releases";
+pub const RELEASES_PAGE_URL: &str = "https://github.com/infinite667/FastRec/releases";
 
-const LATEST_RELEASE_API: &str = "https://api.github.com/repos/reqonn/Rewarp/releases/latest";
+const LATEST_RELEASE_API: &str = "https://api.github.com/repos/infinite667/FastRec/releases/latest";
 const TRUSTED_HOSTS: [&str; 4] = [
     "github.com",
     "api.github.com",
     "objects.githubusercontent.com",
     "release-assets.githubusercontent.com",
 ];
-const INSTALLER_NAME: &str = "Rewarp-Setup-x64.exe";
+const INSTALLER_NAME: &str = "FastRec-Setup-x64.exe";
 /// How the names of all downloaded installers begin.
-const DOWNLOAD_PREFIX: &str = "Rewarp-Setup-";
+const DOWNLOAD_PREFIX: &str = "FastRec-Setup-";
 /// Anything smaller is an error page or a broken download.
 const MIN_INSTALLER_BYTES: usize = 100_000;
 /// Others may read an open file, but not write, rename or delete it.
 const FILE_SHARE_READ: u32 = 1;
 
 const NO_INSTALLER: &str = "this version has no Setup";
-const NEEDS_ADMIN: &str = "Rewarp is in a folder that needs administrator rights. Run the new Setup as administrator.";
+const NEEDS_ADMIN: &str = "FastRec is in a folder that needs administrator rights. Run the new Setup as administrator.";
 
 /// A published version and where to get it.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -106,7 +106,7 @@ impl PartialEq for CheckedInstaller {
 }
 
 impl CheckedInstaller {
-    /// Starts it. It then closes and reopens Rewarp by itself, so nothing may
+    /// Starts it. It then closes and reopens FastRec by itself, so nothing may
     /// be under way that would be lost.
     pub fn start(self) -> Result<(), String> {
         let Self { path, file } = self;
@@ -120,7 +120,7 @@ impl CheckedInstaller {
 }
 
 /// Downloads the installer of `info` and checks it. Blocks until that is done.
-/// Where Rewarp can't update by itself, it opens the page with the versions.
+/// Where FastRec can't update by itself, it opens the page with the versions.
 pub fn download_installer(info: &ReleaseInfo) -> Result<CheckedInstaller, String> {
     let by_hand = match &info.installer {
         None => Some(NO_INSTALLER),
@@ -510,7 +510,7 @@ fn launch(path: &Path, checked: File) -> Result<(), String> {
 /// Program Files.
 fn needs_admin(folder: &Path) -> bool {
     const DELETE_ON_CLOSE: u32 = 0x0400_0000;
-    let probe = folder.join(format!("rewarp-{}.tmp", std::process::id()));
+    let probe = folder.join(format!("fastrec-{}.tmp", std::process::id()));
     let made = OpenOptions::new().write(true).create_new(true).custom_flags(DELETE_ON_CLOSE).open(probe);
     made.is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied)
 }

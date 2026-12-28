@@ -101,7 +101,7 @@ pub fn remove_spool(spool: &Path) {
 
 /// Hidden: nothing in here is of use before it is finished.
 pub(crate) fn recording_folder(clips_root: &Path) -> PathBuf {
-    clips_root.join(".rewarp").join("recording")
+    clips_root.join(".fastrec").join("recording")
 }
 
 /// The folder for new spools, created if needed.

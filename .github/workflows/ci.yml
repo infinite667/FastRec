@@ -59,7 +59,7 @@ jobs:
         run: |
           cargo build --locked
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item target/debug/rewarp.exe, target/debug/rewarp-recorder.exe dist
+          Copy-Item target/debug/fastrec.exe, target/debug/fastrec-recorder.exe dist
           ./tools/get-inno-setup.ps1
           if ($LASTEXITCODE) { exit 1 }
           ./tools/setup.ps1

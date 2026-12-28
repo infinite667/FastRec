@@ -208,6 +208,55 @@ pub fn detect_foreground_game(custom: &[String], ignored: &[String]) -> Option<D
     Window::read(hwnd).as_game(custom, ignored, true)
 }
 
+/// The window the user is at, seen from the game that is recorded.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InUse {
+    /// The game itself, or another window of its program.
+    Game,
+    /// Something else, and the name of the screen it is on.
+    Other { screen: Option<String> },
+    /// No window, a part of Windows that is only passed through, or our own.
+    Unclear,
+}
+
+/// Parts of Windows that come to the front for a moment: the taskbar, the Start
+/// menu and the view for switching windows.
+fn is_passing(class: &str) -> bool {
+    [
+        "Shell_TrayWnd",
+        "Shell_SecondaryTrayWnd",
+        "NotifyIconOverflowWindow",
+        "TopLevelWindowForOverflowXamlIsland",
+        "XamlExplorerHostIslandWindow",
+        "MultitaskingViewFrame",
+        "TaskSwitcherWnd",
+        "ForegroundStaging",
+        "Windows.UI.Core.CoreWindow",
+    ]
+    .iter()
+    .any(|passing| class.eq_ignore_ascii_case(passing))
+}
+
+/// Only asks Windows for the window in front, its program and its screen.
+pub fn window_in_use(game: Option<isize>) -> InUse {
+    // SAFETY: takes nothing; may return no window.
+    let hwnd = unsafe { GetForegroundWindow() };
+    if hwnd.is_invalid() || is_passing(&class_of(hwnd)) {
+        return InUse::Unclear;
+    }
+    let front = hwnd.0 as isize;
+    let pid = window_pid(front);
+    let of_game = |game: isize| game == front || pid.is_some() && pid == window_pid(game);
+    if game.is_some_and(of_game) {
+        return InUse::Game;
+    }
+    let is_ours = |exe: String| ["fastrec.exe", crate::ipc::RECORDER_EXE].iter().any(|own| exe.eq_ignore_ascii_case(own));
+    if pid.and_then(resolve_pid_exe_name).is_some_and(is_ours) {
+        return InUse::Unclear;
+    }
+    InUse::Other { screen: crate::win_ffi::screen_name_of(front) }
+}
+
 /// All open games, each name once.
 pub fn enumerate_running_games(custom: &[String], ignored: &[String]) -> Vec<DetectedGame> {
     let mut games: Vec<DetectedGame> = Vec::new();

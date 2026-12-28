@@ -25,7 +25,7 @@ macro_rules! choices {
 pub(super) use choices;
 
 choices! {
-    /// The moments Rewarp can play a sound for.
+    /// The moments FastRec can play a sound for.
     UiSound {
         Clip = "Clip saved",
         Screenshot = "Screenshot taken",

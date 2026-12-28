@@ -588,7 +588,7 @@ mod unit {
 
     #[test]
     fn the_tables_of_long_recordings_are_read() {
-        let path = std::env::temp_dir().join(format!("rewarp_moov_{}.mp4", std::process::id()));
+        let path = std::env::temp_dir().join(format!("fastrec_moov_{}.mp4", std::process::id()));
         let moov_of = |size: u32| {
             std::fs::write(&path, [&size.to_be_bytes()[..], b"moov"].concat()).unwrap();
             // Only makes the file longer, which takes no time.

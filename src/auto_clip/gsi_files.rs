@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use super::gsi::PORT;
 use super::AutoGame;
 
-pub const FILE_NAME: &str = "gamestate_integration_rewarp.cfg";
+pub const FILE_NAME: &str = "gamestate_integration_fastrec.cfg";
 
 /// The game's folder under `steamapps/common`, and its cfg folder in there.
 fn folders(game: AutoGame) -> Option<(&'static str, &'static [&'static str])> {
@@ -42,7 +42,7 @@ pub fn cfg_text(game: AutoGame, token: &str) -> String {
         _ => "\t\t\"provider\" \"1\"\n\t\t\"map\" \"1\"\n\t\t\"round\" \"1\"\n\t\t\"player_id\" \"1\"\n\t\t\"player_state\" \"1\"\n\t\t\"player_match_stats\" \"1\"\n",
     };
     format!(
-        "\"Rewarp automatic clips\"\n{{\n\t\"uri\" \"http://127.0.0.1:{PORT}/\"\n\t\"timeout\" \"1.0\"\n\t\"buffer\" \"0.1\"\n\t\"throttle\" \"0.2\"\n\t\"heartbeat\" \"30.0\"\n\t\"auth\"\n\t{{\n\t\t\"token\" \"{token}\"\n\t}}\n\t\"data\"\n\t{{\n{data}\t}}\n}}\n"
+        "\"FastRec automatic clips\"\n{{\n\t\"uri\" \"http://127.0.0.1:{PORT}/\"\n\t\"timeout\" \"1.0\"\n\t\"buffer\" \"0.1\"\n\t\"throttle\" \"0.2\"\n\t\"heartbeat\" \"30.0\"\n\t\"auth\"\n\t{{\n\t\t\"token\" \"{token}\"\n\t}}\n\t\"data\"\n\t{{\n{data}\t}}\n}}\n"
     )
 }
 

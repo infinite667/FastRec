@@ -11,7 +11,7 @@ use super::{
 };
 use serde::{Deserialize, Serialize};
 
-/// Rewarp's own application at Discord, shown as "playing" there.
+/// FastRec's own application at Discord, shown as "playing" there.
 pub const DEFAULT_DISCORD_APP_ID: &str = "1584129210803298368";
 pub(super) const DEFAULT_VOICE_APP: &str = "Discord.exe";
 pub(super) const DEFAULT_MUSIC_APP: &str = "Spotify.exe";
@@ -78,7 +78,7 @@ group! {
         /// Stretches other shapes to 16:9.
         fill_wide: bool = false,
         pointer: bool = true,
-        /// Empty = the main screen, otherwise a name like `\\.\DISPLAY1`.
+        /// Empty = the screen in use, otherwise a name like `\\.\DISPLAY1`.
         screen: String = String::new(),
     }
 }
@@ -90,9 +90,10 @@ group! {
         length: ClipLength = ClipLength::Sec30,
         /// Seconds kept after the key press.
         after_secs: u32 = 0,
-        /// The desktop too, while no game runs.
-        desktop: bool = false,
-        follow_games: bool = false,
+        /// The desktop too, while no game is played.
+        desktop: bool = true,
+        /// A game takes the place of the desktop for as long as it is played.
+        follow_games: bool = true,
         bookmark_lead_secs: u32 = 3,
         /// Before a full recording starts.
         countdown_secs: u32 = 3,
@@ -276,7 +277,7 @@ group! {
 }
 
 group! {
-    /// How much of the PC Rewarp may use.
+    /// How much of the PC FastRec may use.
     LimitSettings {
         /// Megabytes of memory for the replay; the rest is on the drive.
         /// 0 = goes by the PC.

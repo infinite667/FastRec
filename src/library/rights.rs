@@ -1,9 +1,9 @@
-//! What to do when Windows does not let Rewarp change a clip.
+//! What to do when Windows does not let FastRec change a clip.
 
 use std::time::{Duration, Instant};
 
 /// What the user is told when Windows says no.
-pub const REFUSED: &str = "Windows does not let Rewarp change this clip";
+pub const REFUSED: &str = "Windows does not let FastRec change this clip";
 
 /// Whether Windows refused it for want of rights.
 pub fn is_refusal(e: &std::io::Error) -> bool {

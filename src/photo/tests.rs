@@ -311,12 +311,12 @@ fn hand_drawn_lines_lose_their_corners() {
     assert!(!line.contains(&[10.0, 0.0]));
 }
 
-/// Dev aid: `REWARP_PICTURE=<png> REWARP_DUMP_DIR=<dir>` saves the picture with
+/// Dev aid: `FASTREC_PICTURE=<png> FASTREC_DUMP_DIR=<dir>` saves the picture with
 /// one of everything on it.
 #[test]
-#[ignore = "needs REWARP_PICTURE and REWARP_DUMP_DIR"]
+#[ignore = "needs FASTREC_PICTURE and FASTREC_DUMP_DIR"]
 fn looks() {
-    let base = image::open(std::env::var("REWARP_PICTURE").unwrap()).unwrap().into_rgba8();
+    let base = image::open(std::env::var("FASTREC_PICTURE").unwrap()).unwrap().into_rgba8();
     let mut photo = Photo::new(base.dimensions());
     let mut add = |kind, points: &[Point], width, color, text: &str| {
         photo.marks.push(Mark { color, text: text.into(), ..mark(kind, points, width) });
@@ -343,7 +343,7 @@ fn looks() {
     let start = std::time::Instant::now();
     let done = finish(&photo, &base);
     println!("drawn in {:?}", start.elapsed());
-    done.save(std::path::Path::new(&std::env::var("REWARP_DUMP_DIR").unwrap()).join("photo_looks.png")).unwrap();
+    done.save(std::path::Path::new(&std::env::var("FASTREC_DUMP_DIR").unwrap()).join("photo_looks.png")).unwrap();
 }
 
 /// Dev aid: how long the steps of drawing take on a large picture.

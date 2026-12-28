@@ -1,4 +1,4 @@
-//! The one Rewarp window: whether it is open, bringing it to the front, and
+//! The one FastRec window: whether it is open, bringing it to the front, and
 //! closing it.
 
 use windows::Win32::Foundation::{GetLastError, ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS};
@@ -12,12 +12,12 @@ use windows::core::w;
 use super::*;
 
 /// Held by the window as long as it is open.
-const WINDOW_OPEN: PCWSTR = w!("Local\\RewarpUiSingleInstance");
+const WINDOW_OPEN: PCWSTR = w!("Local\\FastRecUiSingleInstance");
 /// Set when the whole app is to end.
-const QUIT: PCWSTR = w!("Local\\RewarpUiQuit");
+const QUIT: PCWSTR = w!("Local\\FastRecUiQuit");
 
 /// Whether the window is open.
-pub fn is_rewarp_ui_open() -> bool {
+pub fn is_fastrec_ui_open() -> bool {
     unsafe {
         match OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, WINDOW_OPEN) {
             Ok(h) => CloseHandle(h).is_ok(),
@@ -52,16 +52,16 @@ pub fn allow_foreground(pid: u32) {
     let _ = unsafe { AllowSetForegroundWindow(pid) };
 }
 
-/// The tray and snipping tools can also have the title "Rewarp".
+/// The tray and snipping tools can also have the title "FastRec".
 pub fn show_existing_window() -> bool {
     // SAFETY: Windows checks the handles. A refused focus request must not
     // cause a second window to be launched.
     unsafe {
         let mut after = HWND::default();
-        while let Ok(other) = FindWindowExW(None, after, PCWSTR::null(), w!("Rewarp")) {
+        while let Ok(other) = FindWindowExW(None, after, PCWSTR::null(), w!("FastRec")) {
             after = other;
             let Some(pid) = window_pid(other.0 as isize) else { continue };
-            if crate::game_detector::resolve_pid_exe_name(pid).is_some_and(|s| s.eq_ignore_ascii_case("rewarp.exe")) {
+            if crate::game_detector::resolve_pid_exe_name(pid).is_some_and(|s| s.eq_ignore_ascii_case("fastrec.exe")) {
                 allow_foreground(pid);
                 if IsIconic(other).as_bool() {
                     let _ = ShowWindow(other, SW_RESTORE);

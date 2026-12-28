@@ -61,7 +61,7 @@ fn is_general_folder(name: &str) -> bool {
     let recorder = matches!(
         name,
         "medal" | "nvidia" | "outplayed" | "steelseries" | "obs" | "obs studio"
-            | "rewarp" | "rewarpclips" | "rewind" | "rewindclips"
+            | "fastrec" | "fastrecclips" | "rewind" | "rewindclips"
     );
     let sorting = matches!(
         name,
@@ -130,8 +130,8 @@ fn preview(file: &Path, source: &Path) -> ExternalClipPreview {
 
 /// Looks for clips where the well-known recorders keep them. Slow: call it on
 /// a background thread.
-pub fn scan_external_clip_sources(rewarp_clips_root: &Path) -> Vec<ExternalClipSource> {
-    inspect_places(known_places(), rewarp_clips_root)
+pub fn scan_external_clip_sources(fastrec_clips_root: &Path) -> Vec<ExternalClipSource> {
+    inspect_places(known_places(), fastrec_clips_root)
 }
 
 /// Inspects each place once, even if several recorders share it, and leaves
@@ -318,7 +318,7 @@ impl KnownClips {
     }
 }
 
-/// Whether the first `len` bytes of two files are equal. What Rewarp appended
+/// Whether the first `len` bytes of two files are equal. What FastRec appended
 /// to a clip lies behind them.
 fn same_start(a: &Path, b: &Path, len: u64) -> io::Result<bool> {
     let (mut a, mut b) = (File::open(a)?, File::open(b)?);

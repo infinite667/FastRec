@@ -1,5 +1,5 @@
-//! Sends the log to the Rewarp team, only when somebody presses Send. It goes
-//! to rewarp.app, which passes it on to the Rewarp Discord bot. That posts it in a
+//! Sends the log to the FastRec team, only when somebody presses Send. It goes
+//! to fastrec.app, which passes it on to the FastRec Discord bot. That posts it in a
 //! private channel.
 //!
 //! The code is open, so nothing here is secret. The bot only takes real logs
@@ -12,7 +12,7 @@ use serde_json::json;
 
 use crate::https::Fail;
 
-const REPORT_URL: &str = "https://rewarp.app/report";
+const REPORT_URL: &str = "https://fastrec.app/report";
 /// Leading zero bits of the proof; the bot asks for the same.
 const DIFFICULTY: u32 = 20;
 /// What is sent at most: the newest part of the last week of logs. The bot
@@ -74,7 +74,7 @@ fn summary(windows: &str, graphics: &str, log: &str) -> String {
     let crashes = log.lines().filter(|l| l.contains("PANIC")).count();
     let problems = log.lines().filter(|l| l.contains(" ERROR ") || l.contains(" WARN ")).count();
     [
-        format!("Rewarp {} report, made {}", env!("CARGO_PKG_VERSION"), crate::log::now_text()),
+        format!("FastRec {} report, made {}", env!("CARGO_PKG_VERSION"), crate::log::now_text()),
         format!("Sender: {} (a random code, the same in each report of this PC)", sender_code()),
         format!("Windows: {windows}"),
         format!("Graphics: {graphics}"),
@@ -312,7 +312,7 @@ mod tests {
         let private = vec![(r"C:\Users\Deltu".to_owned(), "%USERPROFILE%"), ("deltu".to_owned(), "<user>")];
         let log = "2026-12-21 17:00:38 WARN  recorder [library] all clips are missing in c:\\users\\DELTU\\Desktop\\vid\n\
                    2026-12-21 17:00:39 INFO  recorder [event] Saved clip: deltu's ace on Bind\n\
-                   2026-12-21 17:00:40 INFO  app      [start] Rewarp 2.1.2 app starting\n";
+                   2026-12-21 17:00:40 INFO  app      [start] FastRec 2.1.2 app starting\n";
         let clean = scrub(log, &private);
         assert!(clean.contains(r"missing in %USERPROFILE%\Desktop\vid"), "{clean}");
         assert!(clean.contains("Saved clip: <name>\n"), "{clean}");
@@ -363,7 +363,7 @@ mod tests {
         report.log.push_str("\n2026-01-01 00:00:00 INFO  app      [report] a test\n");
         let t = std::time::Instant::now();
         let sent = send(&report, "Testing reports from one PC going into one thread.", false);
-        let said = std::fs::read_to_string(std::env::temp_dir().join("rewarp.log")).unwrap_or_default();
+        let said = std::fs::read_to_string(std::env::temp_dir().join("fastrec.log")).unwrap_or_default();
         let last = said.lines().rev().find(|l| l.contains("[report]")).unwrap_or("").to_owned();
         println!("{sent:?} in {:?}; {last}", t.elapsed());
     }

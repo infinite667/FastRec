@@ -425,7 +425,7 @@ mod tests {
     impl TempFolder {
         fn new(name: &str) -> Self {
             let folder =
-                std::env::temp_dir().join(format!("rewarp-files-{name}-{}", std::process::id()));
+                std::env::temp_dir().join(format!("fastrec-files-{name}-{}", std::process::id()));
             std::fs::create_dir_all(&folder).expect("temp folder");
             Self(folder)
         }
@@ -484,8 +484,8 @@ mod tests {
     #[test]
     fn nothing_is_opened_for_paths_without_a_folder() {
         assert!(!reveal_in_explorer(""));
-        assert!(!reveal_in_explorer(r"C:\no such folder rewarp\x\a.mp4"));
-        assert!(!copy_file_to_clipboard(r"C:\no such folder rewarp\a.mp4"));
+        assert!(!reveal_in_explorer(r"C:\no such folder fastrec\x\a.mp4"));
+        assert!(!copy_file_to_clipboard(r"C:\no such folder fastrec\a.mp4"));
     }
 
     #[test]

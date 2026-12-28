@@ -1,4 +1,4 @@
-//! How much of the PC Rewarp may use. Set from the settings, asked by whoever
+//! How much of the PC FastRec may use. Set from the settings, asked by whoever
 //! is about to use a lot.
 
 use crate::config::LimitSettings;
@@ -115,7 +115,7 @@ mod tests {
             });
             seen.into_inner().unwrap().len()
         };
-        if std::env::var_os("REWARP_TEST_CHILD").is_some() {
+        if std::env::var_os("FASTREC_TEST_CHILD").is_some() {
             println!("child {}", used());
             return;
         }
@@ -125,7 +125,7 @@ mod tests {
         let me = std::env::current_exe().unwrap();
         let child = std::process::Command::new(me)
             .args(["limits::tests::a_limit_holds", "--ignored", "--nocapture"])
-            .env("REWARP_TEST_CHILD", "1")
+            .env("FASTREC_TEST_CHILD", "1")
             .output()
             .unwrap();
         println!("all {all}, limited {few}, {}", String::from_utf8_lossy(&child.stdout));

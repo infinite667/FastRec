@@ -11,7 +11,7 @@ fn add_span(row: &mut [f32], left: f32, right: f32) {
     }
 }
 
-// Cross sections of assets/logo/rewarp-mark.svg in its 64-unit viewBox.
+// Cross sections of assets/logo/fastrec-mark.svg in its 64-unit viewBox.
 fn add_mark(row: &mut [f32], y: f32) {
     if !(12.0..52.0).contains(&y) {
         return;

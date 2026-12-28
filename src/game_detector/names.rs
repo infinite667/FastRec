@@ -36,7 +36,7 @@ fn kind_of(class: &str) -> Option<Kind> {
 /// Apps that can fill the screen or use a game's window class. `title` is in
 /// small letters.
 fn is_app_title(title: &str) -> bool {
-    let is_whole = matches!(title, "steam" | "rewarp" | "rewarp setup" | "rewind" | "rewind setup");
+    let is_whole = matches!(title, "steam" | "fastrec" | "fastrec setup" | "rewind" | "rewind setup");
     let has_part = [
         // Launchers and what starts Roblox.
         "riot client", "epic games launcher", "bloxstrap", "fishstrap",
@@ -121,7 +121,7 @@ pub(super) fn judge_program(
         Verdict::Game(look) => Some(look),
     };
     let Some(exe) = exe else { return by_look };
-    let is_ours = ["rewarp.exe", crate::ipc::RECORDER_EXE].iter().any(|own| exe.eq_ignore_ascii_case(own));
+    let is_ours = ["fastrec.exe", crate::ipc::RECORDER_EXE].iter().any(|own| exe.eq_ignore_ascii_case(own));
     if is_ours || is_browser(exe) || ignored.iter().any(|entry| entry_matches(entry, exe)) {
         return None;
     }
@@ -237,7 +237,7 @@ mod tests {
         assert_eq!(shown("Roblox", "ApplicationFrameWindow", false).as_deref(), Some("Roblox"));
         assert_eq!(shown("Notes", "Notepad", false), None);
         assert_eq!(shown("Minecraft Wiki - Brave", "Chrome_WidgetWin_1", true), None);
-        assert_eq!(shown("Rewarp", "x", true), None);
+        assert_eq!(shown("FastRec", "x", true), None);
         assert_eq!(shown("Steam", "SDL_app", false), None);
         assert_eq!(shown("OBS Studio 31", "x", true), None);
     }
@@ -270,9 +270,9 @@ mod tests {
     }
 
     #[test]
-    fn rewarp_is_no_game() {
-        for own in ["rewarp.exe", "Rewarp.exe", crate::ipc::RECORDER_EXE] {
-            let look = judge_look("Rewarp Photo", "Window Class", true, &[], &[]);
+    fn fastrec_is_no_game() {
+        for own in ["fastrec.exe", "FastRec.exe", crate::ipc::RECORDER_EXE] {
+            let look = judge_look("FastRec Photo", "Window Class", true, &[], &[]);
             assert_eq!(judge_program(look, Some(own), &[], &[]), None);
         }
     }
