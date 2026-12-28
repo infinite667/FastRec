@@ -10,9 +10,9 @@ use windows::Win32::UI::WindowsAndMessaging::{DestroyWindow, WNDPROC};
 
 use super::sheet::{self, Motion, Sheet};
 
-const BACK: Rgb = [36, 36, 40];
-const HOVER: Rgb = [58, 58, 64];
-const TEXT: Rgb = [236, 236, 239];
+const BACK: Rgb = [23, 44, 49];
+const HOVER: Rgb = [54, 84, 90];
+const TEXT: Rgb = [240, 236, 224];
 const RED: Rgb = [255, 92, 92];
 
 const ROW_H: f32 = 34.0;

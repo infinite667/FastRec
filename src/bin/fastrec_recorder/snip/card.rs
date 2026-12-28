@@ -33,11 +33,11 @@ const STAYS_AFTER: Duration = Duration::from_secs(2);
 /// The menu goes when the pointer has been away from it for this long.
 const MENU_STAYS: Duration = Duration::from_millis(700);
 
-const BACK: Rgb = [30, 30, 33];
-const INSET: Rgb = [10, 10, 11];
-const HOVER: Rgb = [60, 60, 66];
-const TEXT: Rgb = [236, 236, 239];
-const MUTED: Rgb = [160, 160, 168];
+const BACK: Rgb = [18, 37, 41];
+const INSET: Rgb = [5, 14, 17];
+const HOVER: Rgb = [54, 84, 90];
+const TEXT: Rgb = [240, 236, 224];
+const MUTED: Rgb = [160, 178, 177];
 
 
 #[derive(Clone, Copy, PartialEq, Debug)]

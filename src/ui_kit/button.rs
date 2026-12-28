@@ -9,7 +9,7 @@ use super::theme::{color, grey_button, radius, size, space, text};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ButtonKind {
-    /// Lime, for saving your work. At most one on screen.
+    /// Orange, for saving your work. At most one on screen.
     Accent,
     /// The main action on a screen or dialog. White, at most one per view.
     Primary,
@@ -54,7 +54,7 @@ impl<'a> Button<'a> {
     pub fn primary(label: &'a str) -> Self {
         Self::new(label, ButtonKind::Primary)
     }
-    /// Lime: the one button that saves your work.
+    /// Orange: the one button that saves your work.
     pub fn accent(label: &'a str) -> Self {
         Self::new(label, ButtonKind::Accent)
     }

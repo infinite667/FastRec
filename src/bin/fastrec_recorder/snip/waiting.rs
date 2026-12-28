@@ -73,8 +73,8 @@ impl Number {
         if number != self.shown {
             self.shown = number;
             let whole = self.canvas.whole();
-            self.canvas.fill(whole, 0.0, [30, 30, 33], 1.0);
-            self.canvas.write(&number.to_string(), &self.font, whole, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX, [236, 236, 239]);
+            self.canvas.fill(whole, 0.0, [18, 37, 41], 1.0);
+            self.canvas.write(&number.to_string(), &self.font, whole, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX, [240, 236, 224]);
             self.sheet.take(&mut self.canvas);
         } else if !moves {
             return false;

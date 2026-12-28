@@ -33,9 +33,9 @@ use super::choice::{overlap, Choice, Shape};
 const DIMMED: f32 = 0.6;
 const FADE_IN: Duration = Duration::from_millis(110);
 const FRAME: [u8; 3] = [214, 214, 219];
-const LIME: [u8; 3] = [182, 240, 60];
-const PILL: [u8; 3] = [30, 30, 33];
-const TEXT: [u8; 3] = [236, 236, 239];
+const ACCENT: [u8; 3] = [255, 128, 56];
+const PILL: [u8; 3] = [18, 37, 41];
+const TEXT: [u8; 3] = [240, 236, 224];
 
 /// What was chosen.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -202,7 +202,7 @@ impl Overlay {
                 // As it is, with everything else darker.
                 self.ready.copy(&self.bright, marked);
                 let edge = self.px(2.0);
-                self.outline(marked, edge, LIME);
+                self.outline(marked, edge, ACCENT);
             }
         }
         if !self.choice.is_drawing() {

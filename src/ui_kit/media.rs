@@ -38,7 +38,7 @@ pub fn line_height(active: f32) -> f32 {
     LINE_REST + (LINE_ACTIVE - LINE_REST) * active
 }
 
-/// Edge-to-edge progress line centred on `y`: lime for the played part, see-
+/// Edge-to-edge progress line centred on `y`: orange for the played part, see-
 /// through white for the rest. `active` (0 to 1) is how hovered it is: the
 /// line thickens and a white knob grows at the playhead.
 pub fn progress_line(p: &Painter, left: f32, right: f32, y: f32, frac: f32, active: f32) {

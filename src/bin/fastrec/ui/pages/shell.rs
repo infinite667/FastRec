@@ -42,9 +42,9 @@ pub(in crate::ui) fn render_shell(
             s.spacing.scroll = sc;
             // Track and handle colours (the handle uses the widget fills).
             s.visuals.extreme_bg_color = color::RAISED;
-            s.visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(78, 78, 84);
-            s.visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(105, 105, 112);
-            s.visuals.widgets.active.bg_fill = egui::Color32::from_rgb(128, 128, 136);
+            s.visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(58, 86, 91);
+            s.visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(84, 114, 118);
+            s.visuals.widgets.active.bg_fill = egui::Color32::from_rgb(110, 140, 143);
         });
     }
     let has_some = matches!(state.pages.view, LibraryView::Trash | LibraryView::Favorites);

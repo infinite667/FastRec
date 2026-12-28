@@ -21,10 +21,10 @@ use super::super::core::{hold, Core, Phase, ScreenArea};
 use super::super::recording::toggle_recording;
 use super::sheet::{self, Motion, Sheet};
 
-const BACK: Rgb = [30, 30, 33];
-const HOVER: Rgb = [48, 48, 53];
+const BACK: Rgb = [18, 37, 41];
+const HOVER: Rgb = [42, 69, 75];
 const RED: Rgb = [235, 60, 60];
-const TEXT: Rgb = [236, 236, 239];
+const TEXT: Rgb = [240, 236, 224];
 
 /// In points.
 const WIDTH: f32 = 128.0;

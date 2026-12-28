@@ -143,7 +143,7 @@ fn trim_strip(ui: &mut Ui, state: &mut FastRecUiState, f: &ViewerFrame, l: &Moda
     for mark in state.open_clip_marks() {
         p.circle_filled(Pos2::new(x_at(mark.secs() as f32), rect.top() - 5.0), 3.0, color::TEXT);
     }
-    // The playhead: a lime line with a cap, above everything else.
+    // The playhead: an orange line with a cap, above everything else.
     p.rect_filled(
         Rect::from_center_size(Pos2::new(px, rect.center().y), Vec2::new(2.0, rect.height() + 4.0)),
         Rounding::same(1.0),
