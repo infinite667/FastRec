@@ -346,7 +346,7 @@ mod tests {
     #[test]
     fn the_icon_has_its_tooltip() {
         let data = icon_data(HWND::default());
-        assert_eq!(String::from_utf16_lossy(&data.szTip[..7]), "FastRec\0");
+        assert_eq!(String::from_utf16_lossy(&data.szTip[..8]), "FastRec\0");
         assert_eq!((data.uID, data.uCallbackMessage), (TRAY_ICON_ID, WM_APP + 1));
     }
 }
