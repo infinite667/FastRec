@@ -1,33 +1,31 @@
 # Privacy
 
-Everything Rewarp records stays on your PC. There is no account, no tracking and
+Everything FastRec records stays on your PC. There is no account, no tracking and
 no statistics, and no clip is ever uploaded.
 
-Rewarp goes online for two things. While its window is open, it asks GitHub
-whether there is a new version, and it downloads that version when you choose to
-install it. And if you choose to download more languages for Copy text, it gets the
+FastRec goes online for two things. While its window is open, it asks GitHub
+whether there is a new version, and it downloads and installs that version, unless
+you turn off "Install updates by itself" in Settings > About. And if you choose to download more languages for Copy text, it gets the
 free PaddleOCR models (about 90 MB) from [Hugging Face](https://huggingface.co/privacy) once.
 Reading text then happens on your PC; your screen is never sent anywhere. As with
 every website, both see your IP address then. See
 [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 
-Unless you turn off "Show activity on Discord", Rewarp tells the Discord app on your PC
+If you turn on "Show activity on Discord", FastRec tells the Discord app on your PC
 which game you are playing. Discord shows it on your profile.
 
-Rewarp does not read your keyboard. It registers your hotkeys with Windows, and
+FastRec does not read your keyboard. It registers your hotkeys with Windows, and
 Windows tells it when one of them is pressed. Only if you turn on push to talk
 does it check whether that one key is held down, while the microphone is recorded.
 
 ## Reports
 
-When you press **Report a problem** (or agree after a crash), Rewarp sends what
-you wrote and the last 7 days of its log to the Rewarp team. Nothing is sent
-unless you press Send, and **View log** shows exactly what goes.
+When you press **Report a problem** (or agree after a crash), FastRec saves the
+last 7 days of its log as `fastrec-report.txt` on your PC and opens a new issue on
+GitHub in your browser, with what you wrote, your version, Windows and graphics
+card filled in. FastRec sends nothing by itself: you see the page before you post
+it, and you decide whether to add the file. Issues on GitHub are public.
 
-The log says what Rewarp did: versions, your graphics card, your settings and
+The log says what FastRec did: versions, your graphics card, your settings and
 errors. Your Windows user name, your user folder and the names of your clips
-are taken out first. A random code made on your PC once is sent along, so
-reports from one PC can be kept together; it says nothing about you.
-
-Reports go through rewarp.app to the Rewarp Discord bot, which posts them in a private channel only
-the team can read. The bot keeps nothing else about them.
+are taken out first. **View log** shows all of it.
