@@ -66,7 +66,7 @@ All of them can be changed in the settings.
 
 Out of the box, FastRec keeps the last seconds of your screen in memory when no game is
 in front. Nothing is saved until you press the key. If you would rather record games only,
-choose **Settings > Clips > What to record > Games only**.
+choose **Settings > Clips > What to record > Games**.
 
 ## Where it comes from
 
