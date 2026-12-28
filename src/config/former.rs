@@ -131,8 +131,8 @@ mod tests {
     }
 
     /// Settings there never was an old key for.
-    const NEW: [&str; 37] = [
-        "app.auto_update", "sharing.fit_copies", "sharing.fit_clips", "sharing.fit_after_game",
+    const NEW: [&str; 38] = [
+        "app.auto_update", "sharing.fit_copies", "sharing.fit_clips", "sharing.fit_after_game", "sharing.last_mb",
         "sound.game", "sound.rest_volume", "sound.third.app", "sound.third.on", "sound.third.volume", "sound.fourth.app", "sound.fourth.on", "sound.fourth.volume",
         "app.own_sounds", "limits.cpu_percent", "limits.editing_mb", "limits.replay_mb",
         "library.by_game", "screenshots.bar", "screenshots.card", "screenshots.card_secs", "screenshots.copy", "screenshots.edit",

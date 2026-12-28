@@ -259,6 +259,8 @@ group! {
         fit_clips: bool = true,
         /// But not before the game is closed.
         fit_after_game: bool = false,
+        /// The size picked last to compress a single clip.
+        last_mb: u32 = 20,
         height: u32 = 0,
         fps: u32 = 0,
     }

@@ -1,64 +1,57 @@
-//! First-run setup: one short page per step, centred on a plain background,
-//! with the steps as a progress line on top. Nothing scrolls. No account or
-//! sign-in. The page bodies are in `settings::setup_pages`.
+//! First-run setup: a stopwatch on the left whose hand goes on with each page,
+//! and one page at a time on the right. The last one is the real thing: press the
+//! key and get the first clip. Nothing scrolls. No account or sign-in. What the
+//! pages hold is in `settings::setup_pages`.
 
-use egui::{Align, Align2, Id, Layout, Order, Pos2, Rect, RichText, Rounding, Sense, Ui, UiBuilder, Vec2};
+use egui::{Align, Align2, CursorIcon, Id, Layout, Order, Pos2, Rect, RichText, Rounding, Sense, Stroke, Ui, UiBuilder, Vec2};
+use fastrec::ui_kit::dial::Dial;
 use fastrec::ui_kit::theme::{color, space, text};
-use fastrec::ui_kit::Button;
+use fastrec::ui_kit::{paint_tick, Button};
 
 use super::settings::setup_pages as pages;
 use crate::state::{FastRecUiState};
 use crate::ui::tr_ui;
 
 struct Step {
-    /// Short name on the progress line.
+    /// Under the stopwatch.
     name: &'static str,
     title: &'static str,
     hint: &'static str,
     body: fn(&mut Ui, &mut FastRecUiState, f64),
 }
 
-const STEPS: [Step; 6] = [
+const STEPS: [Step; 4] = [
     Step {
-        name: "Quality",
-        title: "How should your clips look?",
-        hint: "Pick one. You can change it any time.",
-        body: pages::quality,
-    },
-    Step {
-        name: "Clips",
-        title: "How much should a clip keep?",
-        hint: "One key saves what just happened.",
+        name: "Your clips",
+        title: "What should one key press save?",
+        hint: "FastRec always remembers the last moments. You decide how many.",
         body: pages::clips,
     },
     Step {
-        name: "Audio",
-        title: "Choose your audio sources",
-        hint: "Your microphone gets its own track, so you can mute it later.",
-        body: pages::audio,
+        name: "Your sound",
+        title: "Can they hear you?",
+        hint: "Say something, then listen to how a clip would sound.",
+        body: pages::sound,
     },
     Step {
-        name: "Screenshots",
-        title: "Screenshots too?",
-        hint: "Press a key to capture your screen.",
-        body: pages::screenshots,
+        name: "Your PC",
+        title: "How sharp, and where to?",
+        hint: "The marked one suits this PC.",
+        body: pages::computer,
     },
     Step {
-        name: "Storage",
-        title: "Where should clips go?",
-        hint: "Choose a drive with room to spare.",
-        body: pages::storage,
-    },
-    Step {
-        name: "Ready",
-        title: "Ready to play",
-        hint: "FastRec runs quietly in the background while you play.",
-        body: pages::finish,
+        name: "First clip",
+        title: "Now try it",
+        hint: "FastRec is already recording. Save your first clip right here.",
+        body: pages::first_clip,
     },
 ];
 
-/// Widest the pages get, and the height the block is centred for.
-const COLUMN: Vec2 = Vec2::new(760.0, 620.0);
+const SIDE_W: f32 = 268.0;
+const DIAL_R: f32 = 84.0;
+const NAME_H: f32 = 34.0;
+/// Widest the pages get, and the height they are centred for.
+const COLUMN: Vec2 = Vec2::new(700.0, 560.0);
 
 pub(in crate::ui) fn render(ctx: &egui::Context, state: &mut FastRecUiState, now_secs: f64) {
     let step = state.first_run.step.min(STEPS.len() - 1);
@@ -77,23 +70,21 @@ pub(in crate::ui) fn render(ctx: &egui::Context, state: &mut FastRecUiState, now
             if bg.drag_started() {
                 ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
             }
-            top_corners(ui, ctx, screen, state, now_secs);
+            let side = screen.with_max_x(screen.left() + SIDE_W);
+            stopwatch(ui, state, side, step);
+            top_corners(ui, ctx, screen.with_min_x(side.right()), state, now_secs);
 
-            let avail = screen.shrink2(Vec2::new(space::XXL, 0.0));
-            let h = COLUMN.y.min(avail.height() - 72.0);
-            let top = (avail.center().y - h * 0.5).max(avail.top() + 54.0);
+            let avail = screen.with_min_x(side.right()).shrink2(Vec2::new(space::XXL + space::SM, 0.0));
+            let h = COLUMN.y.min(avail.height() - 76.0);
+            let top = (avail.center().y - h * 0.5).max(avail.top() + 52.0);
             let w = COLUMN.x.min(avail.width());
             let col = Rect::from_min_size(Pos2::new(avail.center().x - w * 0.5, top), Vec2::new(w, h));
             let mut page = ui.new_child(UiBuilder::new().max_rect(col).layout(Layout::top_down(Align::Min)));
             page.spacing_mut().item_spacing = Vec2::ZERO;
-            progress(&mut page, state, step);
-            page.add_space(space::XXL);
             let s = &STEPS[step];
-            page.vertical_centered(|ui| {
-                ui.label(RichText::new(tr_ui(s.title)).font(text::heading()).color(color::TEXT));
-                ui.add_space(space::XS + 2.0);
-                ui.label(RichText::new(tr_ui(s.hint)).font(text::body()).color(color::TEXT_MUTED));
-            });
+            page.label(RichText::new(tr_ui(s.title)).font(text::reading(28.0)).color(color::TEXT));
+            page.add_space(space::XS + 2.0);
+            page.label(RichText::new(tr_ui(s.hint)).font(text::body()).color(color::TEXT_MUTED));
             page.add_space(space::XL);
             page.push_id(step, |ui| (s.body)(ui, state, now_secs));
 
@@ -123,19 +114,35 @@ fn top_corners(ui: &mut Ui, ctx: &egui::Context, screen: Rect, state: &mut FastR
     }
 }
 
-/// One bar per step, lit up to the current one, names underneath. Steps
-/// already seen can be clicked to go back.
-fn progress(ui: &mut Ui, state: &mut FastRecUiState, step: usize) {
-    let gap = space::SM;
-    let n = STEPS.len() as f32;
-    let (row, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 30.0), Sense::hover());
-    let w = (row.width() - gap * (n - 1.0)) / n;
+/// The hand goes a quarter further with each page. Those already seen can be
+/// clicked to go back.
+fn stopwatch(ui: &mut Ui, state: &mut FastRecUiState, side: Rect, step: usize) {
+    ui.painter().rect_filled(side, Rounding::ZERO, color::SIDE);
+    ui.painter().vline(side.right(), side.y_range(), Stroke::new(1.0_f32, color::FRAME_LINE));
+    let names_h = NAME_H * STEPS.len() as f32;
+    let top = side.center().y - (DIAL_R * 2.0 + space::XXL * 1.5 + names_h) / 2.0;
+    let center = Pos2::new(side.center().x, top + DIAL_R);
+    let done = if state.first_run.has_clip(state.snapshot.library.clips.len()) { STEPS.len() } else { step };
+    let at = ui.ctx().animate_value_with_time(Id::new("setup_hand"), done as f32 / STEPS.len() as f32, 0.45);
+    ui.painter().circle_filled(center, DIAL_R, color::SURFACE);
+    let radius = DIAL_R * 0.95;
+    Dial { center, radius, at: at.fract(), lit: at, hand: color::ACCENT_DEFAULT, running: true }.paint(ui.painter());
+    let count = format!("{}/{}", step + 1, STEPS.len());
+    ui.painter().text(center, Align2::CENTER_CENTER, count, text::reading(34.0), color::TEXT_BRIGHT);
+
+    let left = side.left() + 72.0;
     for (i, s) in STEPS.iter().enumerate() {
-        let r = Rect::from_min_size(Pos2::new(row.left() + i as f32 * (w + gap), row.top()), Vec2::new(w, row.height()));
+        let y = top + DIAL_R * 2.0 + space::XXL * 1.5 + NAME_H * (i as f32 + 0.5);
+        let r = Rect::from_center_size(Pos2::new(side.center().x, y), Vec2::new(side.width() - 48.0, NAME_H));
         let resp = ui.interact(r, Id::new(("page_setup_step", i)), Sense::click());
         let back = i < step;
-        let bar = Rect::from_min_size(r.min, Vec2::new(w, 4.0));
-        ui.painter().rect_filled(bar, Rounding::same(2.0), if i <= step { color::ACCENT_DEFAULT } else { color::RAISED });
+        let mark = Pos2::new(left, y);
+        if back {
+            paint_tick(ui.painter(), mark, true);
+        } else {
+            let c = if i == step { color::ACCENT_DEFAULT } else { color::HOVER };
+            ui.painter().circle_filled(mark, if i == step { 5.0 } else { 3.5 }, c);
+        }
         let fg = if i == step || (back && resp.hovered()) {
             color::TEXT
         } else if back {
@@ -143,8 +150,8 @@ fn progress(ui: &mut Ui, state: &mut FastRecUiState, step: usize) {
         } else {
             color::TEXT_DIM
         };
-        ui.painter().text(Pos2::new(r.center().x, r.bottom()), Align2::CENTER_BOTTOM, tr_ui(s.name), text::label(), fg);
-        if back && resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+        ui.painter().text(Pos2::new(left + 22.0, y), Align2::LEFT_CENTER, tr_ui(s.name), text::label(), fg);
+        if back && resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
             go_to(state, i);
         }
     }
@@ -153,7 +160,7 @@ fn progress(ui: &mut Ui, state: &mut FastRecUiState, step: usize) {
 fn footer(ui: &mut Ui, state: &mut FastRecUiState, step: usize, now_secs: f64) {
     ui.spacing_mut().item_spacing.x = space::SM;
     let last = step + 1 == STEPS.len();
-    if ui.add(Button::primary(tr_ui(if last { "Start using FastRec" } else { "Continue" }))).clicked() {
+    if ui.add(Button::accent(tr_ui(if last { "Open FastRec" } else { "Next" }))).clicked() {
         if last {
             finish(state, now_secs);
         } else {
@@ -164,7 +171,7 @@ fn footer(ui: &mut Ui, state: &mut FastRecUiState, step: usize, now_secs: f64) {
         go_to(state, step - 1);
     }
     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-        if !last && ui.add(Button::ghost(tr_ui("Skip setup"))).clicked() {
+        if !last && ui.add(Button::ghost(tr_ui("Skip, the defaults are fine"))).clicked() {
             finish(state, now_secs);
         }
     });
@@ -174,6 +181,7 @@ fn go_to(state: &mut FastRecUiState, step: usize) {
     state.settings.rebind = None;
     state.pages.sound_check.stop();
     state.first_run.step = step;
+    state.first_run.clips_before = None;
 }
 
 fn finish(state: &mut FastRecUiState, now_secs: f64) {

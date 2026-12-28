@@ -38,7 +38,7 @@ const
   JustHappened = 12;
 
 var
-  Cover, Side, Choices, FolderLine: TPanel;
+  Cover, Side, Choices, FolderLine, Facts: TPanel;
   Watch: TBitmapImage;
   Heading, Detail, FolderPath, Change: TNewStaticText;
   Go: TBitmapButton;
@@ -271,6 +271,7 @@ procedure ShowChoices(Shown: Boolean);
 begin
   FolderLine.Visible := Shown;
   Choices.Visible := Shown;
+  Facts.Visible := False;
 end;
 
 { Before it starts. }
@@ -302,6 +303,7 @@ begin
     Heading.Caption := 'Setting up';
   Detail.Caption := Text;
   ShowChoices(False);
+  Facts.Visible := not Updates;
   Go.Visible := False;
   RunWatch(0);
 end;
@@ -364,6 +366,14 @@ end;
 
 { ---- Making it ---- }
 
+{ To read while it works. }
+procedure AddFact(Index: Integer; Name, About: String);
+begin
+  AddPanel(Facts, 0, Index * 76, RightWidth, 1, ColorLine);
+  AddText(Facts, Name, 'Segoe UI Semibold', 14, ColorText, 0, Index * 76 + 14, RightWidth, 22);
+  AddText(Facts, About, 'Segoe UI', 13, ColorMuted, 0, Index * 76 + 37, RightWidth, 22);
+end;
+
 procedure AddSwitch(Index: Integer; Name: String);
 var
   Y: Integer;
@@ -414,6 +424,11 @@ begin
   AddSwitch(DesktopSwitch, 'Put it on my desktop');
   AddSwitch(StartMenuSwitch, 'Put it in the Start menu');
   AddSwitch(StartupSwitch, 'Be ready as soon as Windows starts');
+
+  Facts := AddPanel(Cover, RightLeft, 158, RightWidth, 3 * 76, ColorBack);
+  AddFact(0, 'F8 saves what just happened', 'In a game, in a call or on the desktop.');
+  AddFact(1, 'Clips fit Discord', 'They are made small right after you save them.');
+  AddFact(2, 'Your game is left alone', 'Nothing is drawn over it, and its memory is never read.');
 
   Go := AddButton(Cover, RightLeft, 352, RightWidth, 48);
   Go.OnClick := @GoClick;

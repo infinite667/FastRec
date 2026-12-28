@@ -15,6 +15,12 @@ pub(super) fn from_big_clips(tree: &mut Tree) {
     if !saved_by_1_0 {
         return;
     }
+    // It was the size picked last for a single clip, not one for all of them.
+    if let Some(Value::Object(sharing)) = tree.get_mut("sharing") {
+        if let Some(mb) = sharing.remove("mb") {
+            sharing.insert("last_mb".to_owned(), mb);
+        }
+    }
     if let Some(Value::Object(sound)) = tree.get_mut("sound") {
         sound.insert("separate_tracks".to_owned(), json!(true));
     }
@@ -32,14 +38,14 @@ mod tests {
     #[test]
     fn settings_of_1_0_get_the_new_start_once() {
         let read = |text: &str| from_toml(text).unwrap().config;
-        let old = "[video]\nquality = 23\n[sound]\ngame = true\nseparate_tracks = false\n[sharing]\nfit_copies = true\n";
+        let old = "[video]\nquality = 23\n[sound]\ngame = true\nseparate_tracks = false\n[sharing]\nfit_copies = true\nmb = 250\n";
         let cfg = read(old);
         assert!(cfg.sharing.fit_clips && cfg.sound.separate_tracks);
-        assert_eq!(cfg.video.quality, 26);
+        assert_eq!((cfg.video.quality, cfg.sharing.mb, cfg.sharing.last_mb), (26, 20, 250));
         assert_eq!(read(&old.replace("23", "19")).video.quality, 19, "chosen by hand");
         // Saved by this version, so it is what the user wants.
         let own = read(&format!("{old}fit_clips = false\n"));
         assert!(!own.sharing.fit_clips && !own.sound.separate_tracks);
-        assert_eq!(own.video.quality, 23);
+        assert_eq!((own.video.quality, own.sharing.mb), (23, 250));
     }
 }

@@ -79,7 +79,7 @@ fn card(ctx: &egui::Context, state: &mut FastRecUiState, f: &ViewerFrame, anchor
     let clip = f.clip;
     let secs = (state.viewer.trim.to - state.viewer.trim.from).max(0.1);
     let now_mb = size_now_mb(clip, secs);
-    let saved = state.snapshot.config.sharing.mb;
+    let saved = state.snapshot.config.sharing.last_mb;
     // The last size used, unless the clip is smaller: then the next one down
     // that does something.
     let useful = SIZES.iter().rev().map(|s| s.0).find(|s| f64::from(*s) < now_mb);
@@ -136,7 +136,7 @@ fn card(ctx: &egui::Context, state: &mut FastRecUiState, f: &ViewerFrame, anchor
     if o != before {
         ctx.data_mut(|d| d.insert_temp(picked, o.max_mb));
         let c = &mut state.snapshot.config;
-        c.sharing.mb = o.max_mb;
+        c.sharing.last_mb = o.max_mb;
         c.sharing.height = o.height;
         c.sharing.fps = o.fps;
         state.push_config_update(f.now_secs);
