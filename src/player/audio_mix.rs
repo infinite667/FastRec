@@ -49,7 +49,7 @@ fn track_gain(track: usize, muted: &[usize], volumes: &[(usize, f32)]) -> f32 {
         return 0.0;
     }
     let volume = volumes.iter().find(|v| v.0 == track).map_or(1.0, |v| v.1);
-    if volume > SILENT { volume.min(2.0) } else { 0.0 }
+    if volume > SILENT { volume.min(crate::audio::loudness::MOST) } else { 0.0 }
 }
 
 /// Fades from the track's last volume. Remembers how far a piece of `frames` gets,
@@ -258,9 +258,9 @@ mod tests {
     fn muted_tracks_and_volumes() {
         let tracks = [steady(3, 1_000, 100), steady(5, 100, 100)];
         let mut mixer = playing();
-        let out = mixer.mix(&tracks, &[3], &[(5, 9.0)], 0, 400);
-        assert!(to_samples(&out).iter().all(|&s| s == 200));
-        assert_eq!(mixer.tracks, [(3, 0.0), (5, 2.0)]);
+        let out = mixer.mix(&tracks, &[3], &[(5, 90.0)], 0, 400);
+        assert!(to_samples(&out).iter().all(|&s| s == 1000));
+        assert_eq!(mixer.tracks, [(3, 0.0), (5, 10.0)]);
     }
 
     #[test]

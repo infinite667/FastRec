@@ -11,6 +11,7 @@ pub fn maximized() -> bool { false }
 pub fn window_size() -> Option<[f32; 2]> { None }
 pub fn strip_hover() -> Option<f32> { None }
 pub fn motion_at() -> Option<f32> { None }
+pub fn tracks() -> Option<Vec<fastrec::player::AudioTrackInfo>> { None }
 pub fn held_secs() -> Option<u32> { None }
 pub fn hud_pinned(_: &egui::Context) -> bool { false }
 pub fn pictures() -> impl Iterator<Item = std::path::PathBuf> { std::iter::empty() }

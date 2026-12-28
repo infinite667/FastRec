@@ -58,6 +58,9 @@ pub(super) struct PlayerShared {
     pub(super) preload_progress: f32,
     pub(super) audio_tracks: Vec<AudioTrackInfo>,
     pub(super) audio_tracks_gen: u64,
+    /// Somebody looks at how loud the tracks are.
+    levels_wanted: bool,
+    levels: Vec<(usize, f32)>,
 }
 
 /// Everything the window and the worker share.
@@ -92,6 +95,14 @@ impl Link {
     /// Runs `f` on the shared state; `None` if the lock is poisoned.
     pub(super) fn with<R>(&self, f: impl FnOnce(&mut PlayerShared) -> R) -> Option<R> {
         self.shared.lock().ok().map(|mut shared| f(&mut shared))
+    }
+
+    /// Tells the window how loud each track is right now, while it looks.
+    pub(super) fn show_levels(&self, levels: impl FnOnce() -> Vec<(usize, f32)>) {
+        if self.with(|s| std::mem::take(&mut s.levels_wanted)) == Some(true) {
+            let levels = levels();
+            self.with(|s| s.levels = levels);
+        }
     }
 
     /// Offers a new picture to the window. True if a repaint should be asked for.
@@ -235,6 +246,17 @@ impl VideoDecoder {
 
     pub fn audio_tracks(&self) -> Vec<AudioTrackInfo> {
         self.link.with(|s| s.audio_tracks.clone()).unwrap_or_default()
+    }
+
+    /// The loudest moment of each track around now, with 1.0 as the most there
+    /// is. Only worked out while somebody asks.
+    pub fn track_levels(&self) -> Vec<(usize, f32)> {
+        self.link
+            .with(|s| {
+                s.levels_wanted = true;
+                s.levels.clone()
+            })
+            .unwrap_or_default()
     }
 
     pub fn open_failed(&self) -> bool {

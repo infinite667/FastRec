@@ -2,6 +2,7 @@
 //! where it is heard, and whether the sounds can be told apart later.
 
 use egui::{Align, Align2, CursorIcon, Id, Layout, Pos2, Rect, Rounding, Sense, TextureHandle, Ui, UiBuilder, Vec2};
+use fastrec::audio::loudness;
 use fastrec::config::{app_name, same_app};
 use fastrec::ui_kit::theme::{color, radius, space, text};
 use fastrec::ui_kit::{close_button_at, icons, paint_tick, Toggle};
@@ -9,7 +10,6 @@ use fastrec::ui_kit::{close_button_at, icons, paint_tick, Toggle};
 use super::audio::output_device_row;
 use super::kit::{self, card, divider, row};
 use super::open_apps::{OpenApp, OpenApps, ICON};
-use super::recording::SLIDER_W;
 use super::{commit, commit_soon};
 use crate::state::FastRecUiState;
 use crate::ui::pages::widgets::{self, menu_divider, menu_heading};
@@ -19,6 +19,7 @@ use fastrec::ipc::Request;
 const ROW_H: f32 = 44.0;
 /// Room at the end of every line for its "x".
 const END_W: f32 = 28.0;
+const FADER_W: f32 = 230.0;
 const MENU_W: f32 = 320.0;
 const MENU_H: f32 = 340.0;
 
@@ -35,13 +36,26 @@ struct Source<'a> {
     about: &'a str,
     on: bool,
     volume: Option<&'a mut u32>,
+    /// How loud it is right now, while the test runs.
+    level: Option<f32>,
     removable: bool,
 }
 
 impl<'a> Source<'a> {
     fn new(icon: &'a str, name: &'a str, on: bool) -> Self {
-        Self { icon, picture: None, name, about: "", on, volume: None, removable: false }
+        Self { icon, picture: None, name, about: "", on, volume: None, level: None, removable: false }
     }
+}
+
+/// From right to left: the volume in decibels and its fader.
+pub(super) fn volume_fader(ui: &mut Ui, id: impl std::hash::Hash, volume: &mut u32, level: Option<f32>) -> bool {
+    let mut db = loudness::percent_to_db(*volume);
+    widgets::db_label(ui, db, kit::label_font());
+    let changed = widgets::fader(ui, id, &mut db, level, FADER_W);
+    if changed {
+        *volume = loudness::percent_from_db(db);
+    }
+    changed
 }
 
 enum Did {
@@ -83,10 +97,8 @@ fn source_row(ui: &mut Ui, s: Source) -> Did {
         if !s.on {
             end.disable();
         }
-        let mut v = *volume as f32;
-        kit::value_label(&mut end, &format!("{}%", v.round()), 48.0);
-        if kit::slider(&mut end, &format!("source_{}", s.name), &mut v, 0.0..=100.0, SLIDER_W) {
-            *volume = v.round() as u32;
+        end.spacing_mut().item_spacing.x = space::SM;
+        if volume_fader(&mut end, ("source", s.name), volume, s.level) {
             did = Did::Volume;
         }
     }
@@ -112,18 +124,23 @@ pub(super) fn sources(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
             .inner_margin(egui::Margin::symmetric(space::LG, space::XS))
             .show(ui, |ui| source_list(ui, state, now));
         ui.add_space(space::XS);
-        row(ui, "Separate tracks", tr_ui("Adjust or mute each app after recording."), |ui| {
+        row(ui, "Separate tracks", tr_ui("Game, microphone and apps stay apart, so you can change each one later."), |ui| {
             if ui.add(Toggle::new(&mut state.snapshot.config.sound.separate_tracks, color::ACCENT_DEFAULT)).changed() {
                 commit(state, now);
             }
         });
     });
-    card(ui, "", |ui| output_device_row(ui, state, now));
+    card(ui, "", |ui| {
+        super::sound_check::test_row(ui, state, now);
+        divider(ui);
+        output_device_row(ui, state, now);
+    });
 }
 
 fn source_list(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
+    let (mic_level, pc_level) = state.pages.sound_check.levels();
     let sound = &mut state.snapshot.config.sound;
-    let game = Source { volume: Some(&mut sound.output_volume), ..Source::new(icons::GAMES, tr_ui("Game"), sound.game) };
+    let game = Source { volume: Some(&mut sound.output_volume), level: pc_level, ..Source::new(icons::GAMES, tr_ui("Game"), sound.game) };
     match source_row(ui, game) {
         Did::Flip => {
             sound.game = !sound.game;
@@ -134,7 +151,7 @@ fn source_list(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
     }
     divider(ui);
     let mic = &mut state.snapshot.config.sound.mic;
-    match source_row(ui, Source { volume: Some(&mut mic.volume), ..Source::new(icons::MIC, tr_ui("Microphone"), mic.on) }) {
+    match source_row(ui, Source { volume: Some(&mut mic.volume), level: mic_level, ..Source::new(icons::MIC, tr_ui("Microphone"), mic.on) }) {
         Did::Flip => {
             let on = !mic.on;
             state.dispatch_ipc(Request::Microphone(on), now);

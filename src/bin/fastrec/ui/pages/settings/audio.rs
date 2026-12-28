@@ -3,7 +3,7 @@
 
 use fastrec::audio::{DEFAULT_INPUT, DEFAULT_OUTPUT};
 use fastrec::config::Hotkey;
-use egui::{Ui, Vec2};
+use egui::Ui;
 use fastrec::config::{OwnSound, UiSound};
 use fastrec::ui_kit::theme::color;
 use fastrec::ui_kit::{icon_button, icons, Button, Toggle};
@@ -42,7 +42,7 @@ pub(super) fn output_device_row(ui: &mut Ui, state: &mut FastRecUiState, now: f6
 
 // --- microphone --------------------------------------------------------------
 
-/// Record on/off, input device and a live level test.
+/// Record on/off, input device, volume and a test.
 pub(super) fn mic_rows(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
     row(ui, "Record microphone", tr_ui("Adds your voice to your clips."), |ui| {
         let mut on = state.snapshot.config.sound.mic.on;
@@ -58,7 +58,7 @@ pub(super) fn mic_rows(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
             for d in state.snapshot.sound.inputs.clone() {
                 if kit::option(ui, device_name(&d), state.snapshot.config.sound.mic.device == d) {
                     state.snapshot.config.sound.mic.device = d;
-                    state.pages.mic_test = None;
+                    state.pages.sound_check.stop();
                     commit(state, now);
                     picked = true;
                 }
@@ -67,32 +67,9 @@ pub(super) fn mic_rows(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
         });
     });
     divider(ui);
-    mic_test_row(ui, state);
-}
-
-/// "Test microphone": a live level bar, so people see they are heard before
-/// the first clip. The stream closes when the page does.
-fn mic_test_row(ui: &mut Ui, state: &mut FastRecUiState) {
-    const METER: Vec2 = Vec2::new(180.0, 8.0);
-    if state.pages.mic_test.as_ref().is_some_and(|m| m.stopped() && !m.failed()) {
-        state.pages.mic_test = None;
-    }
-    let failed = state.pages.mic_test.as_ref().is_some_and(|m| m.failed());
-    let desc = if failed { "This microphone could not be opened." } else { "The bar moves when you talk." };
-    row(ui, "Test microphone", tr_ui(desc), |ui| {
-        let running = state.pages.mic_test.is_some() && !failed;
-        if ui.add(Button::secondary(tr_ui(if running { "Stop" } else { "Test" }))).clicked() {
-            state.pages.mic_test = (!running).then(|| fastrec::audio::mic_meter::MicMeter::start(&state.snapshot.config.sound.mic.device));
-        }
-        let level = match &state.pages.mic_test {
-            Some(m) if running => {
-                ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
-                m.level(state.snapshot.config.sound.mic.volume)
-            }
-            _ => 0.0,
-        };
-        kit::level_bar(ui, METER, level);
-    });
+    super::sound_check::mic_volume_row(ui, state, now);
+    divider(ui);
+    super::sound_check::test_row(ui, state, now);
 }
 
 pub(super) fn microphone(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {

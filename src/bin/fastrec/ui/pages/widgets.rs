@@ -1,8 +1,10 @@
 //! Small widgets that several pages share. Anything generic enough for
 //! the installer too belongs in `fastrec::ui_kit` instead.
 
+mod fader;
 mod menu;
 
+pub(in crate::ui) use fader::*;
 pub(crate) use menu::*;
 
 use egui::{

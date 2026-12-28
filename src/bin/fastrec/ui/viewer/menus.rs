@@ -44,6 +44,7 @@ pub(super) fn close(ctx: &egui::Context, state: &FastRecUiState) {
 
 pub(super) fn any_open(ctx: &egui::Context, state: &FastRecUiState) -> bool {
     state.viewer.compress_open
+        || state.viewer.mixer_open
         || is_open(ctx, state, ViewerMenu::Speed)
         || (!state.viewer.fullscreen && is_open(ctx, state, ViewerMenu::More))
 }

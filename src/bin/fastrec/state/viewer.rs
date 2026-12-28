@@ -2,9 +2,11 @@
 
 use std::sync::Arc;
 
+use fastrec::audio::loudness;
 use fastrec::library::{ClipRecord, Mark};
 use fastrec::player::AudioTrackInfo;
 
+use super::parts::Viewer;
 use super::FastRecUiState;
 
 /// The decoder's track list. It holds waveforms, so it is copied only when
@@ -13,6 +15,28 @@ pub(super) struct AudioTracks {
     clip_id: i64,
     generation: u64,
     list: Arc<Vec<AudioTrackInfo>>,
+}
+
+impl Viewer {
+    pub fn clear_sound(&mut self) {
+        self.muted_tracks.clear();
+        self.track_db.clear();
+    }
+
+    pub fn sound_is_edited(&self) -> bool {
+        !self.muted_tracks.is_empty() || !self.track_db.is_empty()
+    }
+
+    pub fn db_of(&self, track: usize) -> f32 {
+        self.track_db.iter().find(|(t, _)| *t == track).map_or(0.0, |(_, db)| *db)
+    }
+
+    pub fn set_db(&mut self, track: usize, db: f32) {
+        self.track_db.retain(|(t, _)| *t != track);
+        if db != 0.0 {
+            self.track_db.push((track, db));
+        }
+    }
 }
 
 impl FastRecUiState {
@@ -42,7 +66,8 @@ impl FastRecUiState {
 
         self.viewer.trim.from = 0.0;
         self.viewer.trim.to = clip.secs.max(0.5);
-        self.viewer.muted_tracks.clear();
+        self.viewer.clear_sound();
+        self.viewer.mixer_open = false;
         self.audio_tracks = None;
         self.viewer.scrub.clear();
 
@@ -64,6 +89,7 @@ impl FastRecUiState {
         self.audio_tracks = None;
         self.pages.clip_menu = None;
         self.viewer.compress_open = false;
+        self.viewer.mixer_open = false;
         self.viewer.fullscreen = false;
         self.forget_backdrop();
         fastrec::player::free_frames();
@@ -83,10 +109,12 @@ impl FastRecUiState {
             .collect()
     }
 
-    /// The same tracks as volumes: a muted one plays at 0.
+    /// Every track that is not as it was recorded; a muted one plays at 0.
     pub fn active_stem_gains_vec(&self, track_count: usize) -> Vec<(usize, f32)> {
         let muted = self.effective_muted_tracks(track_count);
-        muted.into_iter().map(|track| (track, 0.0)).collect()
+        let louder = self.viewer.track_db.iter().filter(|(track, _)| *track < track_count && !muted.contains(track));
+        let louder: Vec<_> = louder.map(|&(track, db)| (track, loudness::from_db(db))).collect();
+        muted.iter().map(|&track| (track, 0.0)).chain(louder).collect()
     }
 
     pub fn audio_tracks_cached(&mut self, clip_id: i64) -> Arc<Vec<AudioTrackInfo>> {
@@ -99,7 +127,7 @@ impl FastRecUiState {
                 held.list.clone()
             }
             _ => {
-                let list = Arc::new(decoder.audio_tracks());
+                let list = Arc::new(crate::dev::tracks().unwrap_or_else(|| decoder.audio_tracks()));
                 self.audio_tracks = Some(AudioTracks {
                     clip_id,
                     generation,

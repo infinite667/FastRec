@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use super::aac::silent_aac_packet;
+use super::aac::{silent_aac_packet, BEST_BYTES_PER_SEC};
 use super::edit::ClipEditSpec;
 use super::mp4_boxes::SOUND_RATE;
 use super::mp4_parse::{boxes, present_samples, seconds, start_times, ParsedTrack};
@@ -57,7 +57,7 @@ impl<'a> SoundPlan<'a> {
         let found = self.spec.track_volumes.iter().find(|(track, _)| *track == index);
         match found {
             Some((_, volume)) if *volume <= 0.001 => 0.0,
-            Some((_, volume)) if !volume.is_nan() => f64::from(volume.min(2.0)),
+            Some((_, volume)) if !volume.is_nan() => f64::from(volume.min(crate::audio::loudness::MOST)),
             _ => 1.0,
         }
     }
@@ -73,9 +73,10 @@ impl<'a> SoundPlan<'a> {
         })
     }
 
-    /// Without a mix, a volume can only change the track itself, and only if it is alone.
-    fn only_track_changes(&self) -> bool {
-        self.mix.is_none() && self.separate.len() == 1 && self.has_volume(0) && !self.is_muted(0)
+    /// A track with another volume is made again too, or the clip would sound as
+    /// before wherever its tracks are played one by one, as in FastRec.
+    fn track_changes(&self, index: usize) -> bool {
+        self.has_volume(index) && !self.is_muted(index)
     }
 
     pub fn copies(
@@ -85,27 +86,33 @@ impl<'a> SoundPlan<'a> {
     ) -> Result<Vec<SoundCopy<'a>>, String> {
         let mut copies = Vec::new();
         if let Some(mix) = self.mix.filter(|_| !self.mix_changes()) {
-            copies.push(SoundCopy::new(mix, &[], pieces, source_len)?);
+            copies.push(SoundCopy::new(0, mix, &[], pieces, source_len)?);
         }
-        if !self.only_track_changes() {
-            for (index, track) in self.separate.iter().enumerate() {
-                if !self.is_muted(index) {
-                    let muted = self.muted_parts(index);
-                    copies.push(SoundCopy::new(track, &muted, pieces, source_len)?);
-                }
+        for (index, track) in self.separate.iter().enumerate() {
+            if !self.is_muted(index) && !self.track_changes(index) {
+                let muted = self.muted_parts(index);
+                copies.push(SoundCopy::new(index + 1, track, &muted, pieces, source_len)?);
             }
         }
         copies.retain(|copy| !copy.packets.is_empty());
         Ok(copies)
     }
 
-    /// The track that has to be made again, if any. Its sound is read while it is written.
-    pub fn remake(&self, src: &Path, pieces: &[(f64, f64)]) -> Result<Option<RemadeSound>, String> {
-        let name = match self.mix {
-            Some(_) if self.mix_changes() && !self.all_muted() => MIX_TRACK_NAME,
-            None if self.only_track_changes() => shown_name(self.separate[0]),
-            _ => return Ok(None),
-        };
+    /// The tracks that have to be made again. Their sound is read while they are written.
+    pub fn remake(&self, src: &Path, pieces: &[(f64, f64)]) -> Result<Vec<RemadeSound>, String> {
+        let mut remade = Vec::new();
+        if let Some(mix) = self.mix.filter(|_| self.mix_changes() && !self.all_muted()) {
+            let all: Vec<usize> = (0..self.separate.len()).collect();
+            remade.push(self.remake_from(src, pieces, &all, (0, MIX_TRACK_NAME, mix))?);
+        }
+        for (index, track) in self.separate.iter().enumerate().filter(|(index, _)| self.track_changes(*index)) {
+            remade.push(self.remake_from(src, pieces, &[index], (index + 1, shown_name(track), track))?);
+        }
+        Ok(remade)
+    }
+
+    /// One track out of these, in the place, with the name and about as big as the one before.
+    fn remake_from(&self, src: &Path, pieces: &[(f64, f64)], from: &[usize], (place, name, like): (usize, &str, &ParsedTrack)) -> Result<RemadeSound, String> {
         let mut sounds = TrackSound::open_all(src);
         let begin = pieces.first().map_or(0.0, |(from, _)| *from);
         let begin = (begin * f64::from(SOUND_RATE)) as usize;
@@ -115,7 +122,7 @@ impl<'a> SoundPlan<'a> {
         }
         let sounds = self.match_tracks(sounds)?;
         // Every track may be turned off; then the new one is silent.
-        let heard = |index: usize| !self.is_muted(index) && self.volume(index) > 0.0;
+        let heard = |index: usize| from.contains(&index) && !self.is_muted(index) && self.volume(index) > 0.0;
         let missing = |index: &usize| heard(*index) && !sounds.iter().any(|(there, _)| there == index);
         if (0..self.separate.len()).any(|index| missing(&index)) {
             return Err(NO_SOUND.into());
@@ -124,7 +131,9 @@ impl<'a> SoundPlan<'a> {
             let volume = self.volume(index);
             heard(index).then(|| Layer::new(sound, volume, &self.muted_parts(index)))
         });
-        Ok(Some(RemadeSound::new(name.to_string(), layers.collect(), pieces)))
+        let mut remade = RemadeSound::new(name.to_string(), layers.collect(), pieces);
+        (remade.place, remade.bytes_per_sec) = (place, rate_like(like));
+        Ok(remade)
     }
 
     /// Finds out which track each sound belongs to. A track that cannot be read is left
@@ -142,8 +151,19 @@ impl<'a> SoundPlan<'a> {
     }
 }
 
+/// The encoder's rate that is closest to that of this track, and not below it.
+/// A clip that was made small has to stay small.
+fn rate_like(track: &ParsedTrack) -> u32 {
+    let bytes: u64 = track.samples.iter().map(|s| u64::from(s.size)).sum();
+    let secs = seconds(track.samples.iter().map(|s| u64::from(s.duration_ticks)).sum(), track.timescale);
+    let rate = bytes as f64 / secs.max(0.001) * 0.97;
+    [12_000, 16_000, 20_000].into_iter().find(|step| f64::from(*step) >= rate).unwrap_or(BEST_BYTES_PER_SEC)
+}
+
 /// A sound track whose packets are copied, some of them as silence.
 pub(super) struct SoundCopy<'a> {
+    /// Among the sounds of the new clip; the mix is first.
+    pub place: usize,
     pub track: &'a ParsedTrack,
     pub packets: Vec<CopiedPacket>,
     /// Known if any packet is muted.
@@ -157,6 +177,7 @@ pub(super) struct CopiedPacket {
 
 impl<'a> SoundCopy<'a> {
     fn new(
+        place: usize,
         track: &'a ParsedTrack,
         muted_parts: &[(f64, f64)],
         pieces: &[(f64, f64)],
@@ -169,7 +190,7 @@ impl<'a> SoundCopy<'a> {
         } else {
             None
         };
-        Ok(SoundCopy { track, packets, silence })
+        Ok(SoundCopy { place, track, packets, silence })
     }
 }
 

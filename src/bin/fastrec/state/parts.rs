@@ -105,6 +105,9 @@ pub struct Viewer {
     pub trim: Trim,
     pub title: TitleField,
     pub muted_tracks: Vec<usize>,
+    /// Tracks made louder or quieter, in decibels.
+    pub track_db: Vec<(usize, f32)>,
+    pub mixer_open: bool,
     pub film: crate::ui::FilmCache,
     pub scrub: crate::ui::ScrubView,
     pub swap: Option<crate::ui::ClipSwap>,

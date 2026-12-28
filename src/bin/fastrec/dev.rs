@@ -108,6 +108,13 @@ pub fn motion_at() -> Option<f32> {
     *AT.get_or_init(|| var("FASTREC_DEV_MOTION").and_then(|s| s.parse().ok()))
 }
 
+/// `FASTREC_DEV_TRACKS=Game Audio;Microphone`: the tracks clips pretend to have.
+pub fn tracks() -> Option<Vec<fastrec::player::AudioTrackInfo>> {
+    let names = var("FASTREC_DEV_TRACKS")?;
+    let track = |(track_idx, label): (usize, &str)| fastrec::player::AudioTrackInfo { track_idx, label: label.to_owned() };
+    Some(names.split(';').enumerate().map(track).collect())
+}
+
 /// `FASTREC_DEV_HELD=<seconds>`: what instant replay pretends to hold.
 pub fn held_secs() -> Option<u32> {
     static AT: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
@@ -241,6 +248,7 @@ impl DevOverrides {
                     state.viewer.trim.from = clip.secs * 0.2;
                 }
                 state.viewer.compress_open = self.popout.as_deref() == Some("compress");
+                state.viewer.mixer_open = self.popout.as_deref() == Some("mixer");
             }
         }
     }

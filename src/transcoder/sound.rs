@@ -102,7 +102,7 @@ impl Sound {
         };
         let mut tracks = Vec::new();
         for (i, stream) in picked {
-            let gain = stem_gains.and_then(|g| g.iter().find(|x| x.0 == i)).map_or(1.0, |x| x.1).clamp(0.0, 2.0);
+            let gain = stem_gains.and_then(|g| g.iter().find(|x| x.0 == i)).map_or(1.0, |x| x.1).clamp(0.0, crate::audio::loudness::MOST);
             if gain <= 0.001 {
                 continue;
             }

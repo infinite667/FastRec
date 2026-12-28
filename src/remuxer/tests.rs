@@ -515,7 +515,7 @@ fn a_muted_part_is_silent_everywhere() {
 }
 
 #[test]
-fn volumes_change_the_mix_or_the_only_track() {
+fn volumes_change_the_mix_and_the_track_itself() {
     let dir = TestDir::new("volume");
     let (source, target) = (saved_clip(&dir, "clip.mp4"), dir.join("edit.mp4"));
     let spec = ClipEditSpec { track_volumes: &[(0, 0.5), (1, 0.0)], ..trim(0.0, 6.0) };
@@ -524,7 +524,10 @@ fn volumes_change_the_mix_or_the_only_track() {
     assert!((loudness(&mix, 440.0, 0.5, 5.5) - 0.5).abs() < 0.08);
     assert!(loudness(&mix, 1000.0, 0.5, 5.5) < 0.01);
     let tracks = decode_audio_tracks_for_export(&target, 10.0);
-    assert!(loudness(&tracks[1].1, 1000.0, 0.5, 5.5) > 0.8);
+    let names: Vec<&str> = tracks.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, ["Game Audio", "Microphone"], "in the same order");
+    assert!((loudness(&tracks[0].1, 440.0, 0.5, 5.5) - 0.5).abs() < 0.08);
+    assert!(loudness(&tracks[1].1, 1000.0, 0.5, 5.5) < 0.01);
 
     let mut packets = video(VideoCodec::H264, 180, 30, 15);
     packets.extend(tone(PacketTrack::GameAudio, 440.0, 6));

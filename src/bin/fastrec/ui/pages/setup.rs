@@ -172,7 +172,7 @@ fn footer(ui: &mut Ui, state: &mut FastRecUiState, step: usize, now_secs: f64) {
 
 fn go_to(state: &mut FastRecUiState, step: usize) {
     state.settings.rebind = None;
-    state.pages.mic_test = None;
+    state.pages.sound_check.stop();
     state.first_run.step = step;
 }
 

@@ -3,6 +3,7 @@
 use super::paths::default_clips_folder;
 use super::settings::{DEFAULT_MUSIC_APP, DEFAULT_VOICE_APP};
 use super::{AppConfig, DEFAULT_DISCORD_APP_ID};
+use crate::audio::loudness::MOST_PERCENT;
 use std::ops::RangeInclusive;
 
 /// Qualities that can be chosen; lower numbers look better.
@@ -28,7 +29,7 @@ pub fn normalize_loaded_config(mut cfg: AppConfig) -> AppConfig {
     }
     cfg.replay.after_secs = allowed_post_buffer(cfg.replay.after_secs);
     for app in cfg.sound.apps_mut() {
-        app.volume = app.volume.min(100);
+        app.volume = app.volume.min(MOST_PERCENT);
     }
     cfg.video.quality = limit(cfg.video.quality, &QP_RANGE);
     cfg.sharing.mb = limit(cfg.sharing.mb, &COMPRESS_MB_RANGE);
@@ -128,13 +129,13 @@ mod tests {
             assert_eq!(normalized(|c| c.sharing.mb = from).sharing.mb, to);
         }
         let loud = normalized(|c| {
-            c.sound.voice.volume = 250;
+            c.sound.voice.volume = 2_500;
             c.sound.music.volume = 101;
-            c.sound.fourth.volume = 101;
+            c.sound.fourth.volume = 1_001;
         });
         assert_eq!(
             (loud.sound.voice.volume, loud.sound.music.volume, loud.sound.fourth.volume),
-            (100, 100, 100)
+            (1_000, 101, 1_000)
         );
     }
 
