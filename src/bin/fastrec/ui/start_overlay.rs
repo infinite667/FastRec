@@ -101,7 +101,8 @@ mod tests {
 
     #[test]
     fn the_hand_does_not_jump_when_it_slows_down() {
-        let step = turn(15.01) - turn(14.99);
+        // It passes the top right then, where a turn starts over at 0.
+        let step = (turn(15.01) - turn(14.99)).rem_euclid(1.0);
         assert!((0.0..0.05).contains(&step), "{step}");
         assert_eq!(turn(0.0), 0.0);
     }
