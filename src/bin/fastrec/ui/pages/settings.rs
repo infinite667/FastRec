@@ -1,4 +1,4 @@
-//! Settings page (Medal-like): a grouped list of pages on
+//! Settings page : a grouped list of pages on
 //! the left with a search field, and the selected page on the right: a
 //! header, the page's tabs and cards of setting rows.
 //!

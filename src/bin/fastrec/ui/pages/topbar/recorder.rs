@@ -3,7 +3,7 @@
 use super::*;
 
 #[derive(Clone, Copy, PartialEq)]
-pub(super) enum RecState {
+pub(in crate::ui::pages) enum RecState {
     Connecting,
     Off,
     Waiting,
@@ -11,7 +11,7 @@ pub(super) enum RecState {
     Recording,
 }
 
-pub(super) fn recorder_status(state: &FastRecUiState) -> (String, RecState) {
+pub(in crate::ui::pages) fn recorder_status(state: &FastRecUiState) -> (String, RecState) {
     let snap = &state.snapshot;
     if !state.link.up {
         (tr_ui("Starting…").to_owned(), RecState::Connecting)

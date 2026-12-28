@@ -14,56 +14,15 @@ use fastrec::ui_kit::theme::{color, on_popover, radius, space, text};
 
 use crate::ui::tr_ui;
 
-/// Square icon button on the left rail. `active` gets the rounded-square fill.
-pub(super) fn rail_button(ui: &mut Ui, icon: &str, tooltip: &str, active: bool) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(40.0), Sense::click());
-    let hovered = resp.hovered();
-    if active || hovered {
-        let fill = if active { color::RAISED } else { color::SURFACE };
-        ui.painter().rect_filled(rect, Rounding::same(radius::MD + 2.0), fill);
-    }
-    let fg = if active {
-        color::TEXT
-    } else if hovered {
-        color::TEXT_MUTED
+/// A number of gigabytes as short as it can be told.
+pub(super) fn short_gb(v: f32) -> String {
+    if v >= 1000.0 {
+        format!("{:.1} TB", v / 1000.0)
+    } else if v < 10.0 && v.fract() > 0.05 {
+        format!("{v:.1} GB")
     } else {
-        color::TEXT_DIM
-    };
-    icons::paint(ui.painter(), rect.center(), icon, 20.0, fg);
-    resp.on_hover_text(tr_ui(tooltip)).on_hover_cursor(CursorIcon::PointingHand)
-}
-
-/// Storage on the left rail: a ring that fills up, the space used and the
-/// limit under it.
-pub(super) fn rail_storage(ui: &mut Ui, used: f32, cap: f32, active: bool) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(40.0, 66.0), Sense::click());
-    let hovered = resp.hovered();
-    let p = ui.painter();
-    if active || hovered {
-        p.rect_filled(rect, Rounding::same(radius::MD + 2.0), if active { color::RAISED } else { color::SURFACE });
+        format!("{v:.0} GB")
     }
-    let c = Pos2::new(rect.center().x, rect.top() + 18.0);
-    const R: f32 = 9.5;
-    p.circle_stroke(c, R, Stroke::new(3.0_f32, color::LINE));
-    let frac = (used / cap).clamp(0.0, 1.0);
-    if frac > 0.0 {
-        let fg = if frac > 0.95 { color::WARNING } else { color::ACCENT_DEFAULT };
-        // Always long enough to see.
-        let sweep = frac.max(0.04) * std::f32::consts::TAU;
-        let n = (sweep * 8.0).ceil().max(3.0) as usize;
-        let at = |i: usize| c + R * Vec2::angled(sweep * i as f32 / n as f32 - std::f32::consts::FRAC_PI_2);
-        p.add(egui::Shape::line((0..=n).map(at).collect(), Stroke::new(3.0_f32, fg)));
-        if frac < 1.0 {
-            p.circle_filled(at(0), 1.5, fg);
-            p.circle_filled(at(n), 1.5, fg);
-        }
-    }
-    let gb = |v: f32| if v >= 1000.0 { format!("{:.1} TB", v / 1000.0) } else if v < 10.0 && v.fract() > 0.05 { format!("{v:.1} GB") } else { format!("{v:.0} GB") };
-    let fg = if active || hovered { color::TEXT } else { color::TEXT_MUTED };
-    let small = FontId::new(10.5, fastrec::ui_kit::theme::semibold());
-    p.text(Pos2::new(c.x, rect.top() + 41.0), Align2::CENTER_CENTER, gb(used), small.clone(), fg);
-    p.text(Pos2::new(c.x, rect.top() + 54.0), Align2::CENTER_CENTER, gb(cap), small, color::TEXT_DIM);
-    resp.on_hover_text(tr_ui("Storage")).on_hover_cursor(CursorIcon::PointingHand)
 }
 
 /// Truncates `s` with an ellipsis so it fits in `max_w`.

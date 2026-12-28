@@ -53,6 +53,9 @@ pub struct CaptureState {
     pub games: Vec<String>,
     /// Memory in use for the last seconds.
     pub held_bytes: usize,
+    /// How many seconds a clip saved now could have.
+    #[serde(default)]
+    pub held_secs: u32,
 }
 
 /// A recording from start to stop.

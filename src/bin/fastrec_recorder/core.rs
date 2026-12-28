@@ -7,7 +7,7 @@ mod startup;
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
@@ -64,6 +64,7 @@ pub(super) struct PacketSink {
     /// The user chose another source: the next video replaces the footage.
     pub(super) start_fresh: bool,
     pub(super) ring_buffer_bytes: Arc<AtomicU64>,
+    pub(super) ring_buffer_secs: Arc<AtomicU32>,
     pub(super) recording_active: Arc<AtomicBool>,
 }
 
@@ -71,6 +72,7 @@ impl PacketSink {
     /// Copies the numbers the status shows, so that it needs no second lock.
     pub(super) fn sync_stats(&self) {
         self.ring_buffer_bytes.store(self.ring_buffer.total_bytes() as u64, Ordering::Relaxed);
+        self.ring_buffer_secs.store(self.ring_buffer.held_secs(), Ordering::Relaxed);
         self.recording_active.store(self.recording_spooler.is_some(), Ordering::Release);
     }
 }
@@ -131,6 +133,7 @@ pub(super) struct DaemonCore {
 
     pub(super) packet_sink: Arc<Mutex<PacketSink>>,
     pub(super) ring_buffer_bytes: Arc<AtomicU64>,
+    pub(super) ring_buffer_secs: Arc<AtomicU32>,
     pub(super) capture_active: bool,
     pub(super) capture_dims: (u32, u32),
     /// What the capture really runs on when it should be `hardware.measured_as()`.
@@ -199,6 +202,7 @@ impl DaemonCore {
         library: ClipLibrary,
     ) -> Self {
         let ring_buffer_bytes = Arc::new(AtomicU64::new(0));
+        let ring_buffer_secs = Arc::new(AtomicU32::new(0));
         let recording_active = Arc::new(AtomicBool::new(false));
         let recording_started_at_secs = Arc::new(AtomicU64::new(0));
         let live = effective_config(&config, None, &hardware);
@@ -212,6 +216,7 @@ impl DaemonCore {
             keep_replay: config.replay.on,
             start_fresh: false,
             ring_buffer_bytes: ring_buffer_bytes.clone(),
+            ring_buffer_secs: ring_buffer_secs.clone(),
             recording_active: recording_active.clone(),
         };
         Self {
@@ -236,6 +241,7 @@ impl DaemonCore {
             backups_rev: 0,
             packet_sink: Arc::new(Mutex::new(sink)),
             ring_buffer_bytes,
+            ring_buffer_secs,
             capture_active: false,
             capture_dims: (0, 0),
             recorded_on: String::new(),
@@ -731,6 +737,7 @@ mod tests {
         c.set_replay(false);
         assert!(!c.has_recent_footage() && !c.capture_active && !c.config.replay.on);
         assert_eq!(c.ring_buffer_bytes.load(Ordering::Relaxed), 0);
+        assert_eq!(c.ring_buffer_secs.load(Ordering::Relaxed), 0);
         assert_eq!(c.events[0].message, "Instant Replay paused");
     }
 

@@ -206,11 +206,11 @@ pub mod text {
     pub fn heading() -> FontId {
         FontId::new(22.0, gauge())
     }
-    /// Top navigation bar labels (a touch larger, like Medal's).
+    /// Top navigation bar labels.
     pub fn nav() -> FontId {
         FontId::new(14.5, semibold())
     }
-    /// Right-click and dropdown menu rows (larger than body, like Medal).
+    /// Right-click and dropdown menu rows (larger than body).
     pub fn menu() -> FontId {
         FontId::new(14.5, FontFamily::Proportional)
     }

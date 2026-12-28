@@ -24,6 +24,7 @@
 //! | `FASTREC_DEV_STEADY`   | `1`                | Draw all the time, as on a screen that follows the window. |
 //! | `FASTREC_DEV_NO_VSYNC` | `1`                | As with V-Sync switched off in the graphics driver. |
 //! | `FASTREC_DEV_INPUT`    | `w 500;m 90 40;d;u;k S` | Pointer and keys for this window only, see [`Script`]. |
+//! | `FASTREC_DEV_HELD`     | `47`               | Act as if instant replay held that many seconds. |
 //! | `FASTREC_DEV_POPOUT`   | `recorder`         | Open a top-bar pop-out: `recorder`, `clips`, `record`, `news` or `compress` (with a clip). |
 
 pub use fastrec::scripted::{window_pos, Script};
@@ -105,6 +106,12 @@ pub fn strip_hover() -> Option<f32> {
 pub fn motion_at() -> Option<f32> {
     static AT: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
     *AT.get_or_init(|| var("FASTREC_DEV_MOTION").and_then(|s| s.parse().ok()))
+}
+
+/// `FASTREC_DEV_HELD=<seconds>`: what instant replay pretends to hold.
+pub fn held_secs() -> Option<u32> {
+    static AT: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
+    *AT.get_or_init(|| var("FASTREC_DEV_HELD").and_then(|s| s.parse().ok()))
 }
 
 const HUD_PIN: &str = "dev_hud_pinned";

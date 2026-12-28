@@ -259,6 +259,13 @@ impl CompressedRingBuffer {
         self.video_end
     }
 
+    /// How many seconds of video there are, up to as many as are wanted.
+    pub fn held_secs(&self) -> u32 {
+        let (Some(first), Some(end)) = (self.key_frames.front(), self.video_end) else { return 0 };
+        let secs = end.saturating_sub(first.pts).max(0) / 10_000_000;
+        u32::try_from(secs).unwrap_or(u32::MAX).min(self.window_secs)
+    }
+
     /// A copy of the list. The bytes are shared, not copied.
     pub fn footage(&self) -> Footage {
         let mut footage = Footage::with_packets(self.packets.iter().cloned().collect());

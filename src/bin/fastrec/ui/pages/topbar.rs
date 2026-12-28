@@ -1,7 +1,5 @@
-//! The top navigation bar (Medal-style): logo, back/forward, the Recorder
-//! button, the clip and record shortcuts and the mic, then notifications,
-//! search and window controls. It sits on the window background, outside the
-//! content frame, so it reads as one piece with the left rail.
+//! The bar above the page: back/forward, the Recorder button, the clip and
+//! record shortcuts and the mic, then notifications, search and window controls.
 
 use egui::{
     Align, Align2, Color32, CursorIcon, Id, Layout, Pos2, Rect, RichText, Rounding, Sense, Stroke,
@@ -20,6 +18,7 @@ mod recorder;
 mod shortcuts;
 mod updates;
 
+pub(super) use recorder::recorder_status;
 use recorder::*;
 use shortcuts::*;
 use updates::*;
@@ -36,9 +35,7 @@ pub(super) fn render(
     let is_maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
     ui.spacing_mut().item_spacing.x = space::XS;
 
-    if logo(ui, state).clicked() {
-        state.navigate(NavTab::Home);
-    }
+    ui.add_space(space::LG);
     if back_arrow(ui, state.can_go_back()).clicked() {
         state.go_back();
     }
@@ -130,7 +127,8 @@ impl Room {
 /// Longest the name of the running game may get.
 const GAME_W: f32 = 170.0;
 
-/// The logo, centred over the rail. Also a handle to drag the window.
+/// The logo in the bar of an editor, where the pages have it too. Also a handle
+/// to drag the window.
 pub(super) fn logo(ui: &mut Ui, state: &FastRecUiState) -> egui::Response {
     let (place, resp) = ui.allocate_exact_size(Vec2::new(super::shell::RAIL_W, BAR_H), Sense::click_and_drag());
     if let Some(tex) = &state.pictures.app_icon {
@@ -162,13 +160,13 @@ fn nav_arrow(ui: &mut Ui, icon: &str, enabled: bool) -> egui::Response {
 }
 
 /// A flat chip in the bar. Hover (or its open pop-out) gives it a soft fill
-/// and a faint edge, like Medal's.
+/// and a faint edge.
 fn chip(ui: &mut Ui, width: f32, open: bool) -> (Rect, egui::Response) {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, CHIP_H), Sense::click());
     // Soft fill on hover or while its pop-out is open; no outline.
     let t = ui.ctx().animate_bool_with_time(resp.id, open || resp.hovered(), 0.10);
     if t > 0.0 {
-        ui.painter().rect_filled(rect, Rounding::same(radius::MD), widgets::lerp(color::SIDE, color::SURFACE, t));
+        ui.painter().rect_filled(rect, Rounding::same(radius::MD), widgets::lerp(color::BG, color::RAISED, t));
     }
     (rect, resp.on_hover_cursor(CursorIcon::PointingHand))
 }

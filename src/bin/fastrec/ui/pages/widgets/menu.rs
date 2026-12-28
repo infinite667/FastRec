@@ -134,7 +134,7 @@ pub(crate) fn forget_menu(ctx: &egui::Context, id: Id) {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ItemKind {
     Normal,
-    /// The main action, in the accent colour (like Medal's first item).
+    /// The main action, in the accent colour.
     Primary,
     Danger,
     Disabled,

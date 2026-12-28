@@ -39,6 +39,7 @@ impl DaemonCore {
                 preferred: self.preferred_game.clone(),
                 games: self.running_games.clone(),
                 held_bytes: self.ring_buffer_bytes.load(Ordering::Relaxed) as usize,
+                held_secs: self.ring_buffer_secs.load(Ordering::Relaxed),
             },
             recording: self.recording_state(),
             library: LibraryState {
