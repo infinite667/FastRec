@@ -19,7 +19,7 @@ const CANCELLED: &str = "Cancelled";
 /// Shortest stretch in seconds, as when trimming a clip.
 const SHORTEST: f32 = 0.2;
 /// Encodes at most this often: the first try and corrections.
-const PASSES: u32 = 4;
+const PASSES: u32 = 5;
 
 /// A file that is deleted unless it is kept.
 struct Temp(PathBuf);
@@ -255,6 +255,11 @@ impl Job<'_> {
                 grown += 1;
             }
             plan.video_bps = bps;
+            // An encoder can only leave out so much. What is still too much for
+            // it a second time needs a smaller picture.
+            if !fits && pass > 0 && self.options.height == 0 {
+                (plan.width, plan.height) = plan::smaller(plan.width, plan.height);
+            }
         }
         best.map(|b| b.0).ok_or_else(|| format!("The clip does not fit into {} MB", options.max_mb))
     }
@@ -398,7 +403,7 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// 12 seconds of coloured noise with two sounds, encoded like any clip.
+    /// 12 seconds of noise with two sounds, encoded like any clip.
     fn noisy_clip(dir: &Path) -> PathBuf {
         let (plain, clip) = (dir.join("plain.mp4"), dir.join("clip.mp4"));
         let (w, h) = (640_u32, 360_u32);
@@ -411,7 +416,8 @@ mod tests {
         let mut seed = 1_u32;
         let mut picture = vec![255_u8; (w * h * 4) as usize];
         for n in 0..360_i64 {
-            for block in picture.chunks_mut(64) {
+            // Eight different pictures a second: hard, but no worse than a wild game.
+            for block in picture.chunks_mut(64).filter(|_| n % 4 == 0) {
                 seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
                 block.fill((seed >> 24) as u8);
             }

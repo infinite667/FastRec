@@ -161,6 +161,13 @@ pub(super) fn corrected(p: &Plan, size: f64, limit: f64) -> Option<u32> {
     (bps != p.video_bps).then_some(bps)
 }
 
+/// Half as many pixels in the same shape, as long as one can still see something.
+pub(super) fn smaller(width: u32, height: u32) -> (u32, u32) {
+    let k = (180.0 / f64::from(width.min(height))).clamp(std::f64::consts::FRAC_1_SQRT_2, 1.0);
+    let even = |v: u32| (f64::from(v) * k / 2.0).round() as u32 * 2;
+    (even(width), even(height))
+}
+
 /// What [`super::compress`] will make of a clip. Pure and cheap.
 pub fn preview_compress(clip: CompressSource, o: CompressOptions) -> CompressPreview {
     let p = make(clip, o, true);
@@ -201,6 +208,14 @@ mod tests {
             let p = make(clip(1920, 1080, 60, secs, 20.0), auto(20), true);
             assert_eq!((p.width, p.height, p.fps), (1920, 1080, 60), "{secs} s");
         }
+    }
+
+    #[test]
+    fn pictures_get_smaller_down_to_a_point() {
+        assert_eq!(smaller(1920, 1080), (1358, 764));
+        assert_eq!(smaller(360, 200), (324, 180));
+        assert_eq!(smaller(320, 180), (320, 180));
+        assert_eq!(smaller(100, 160), (100, 160));
     }
 
     #[test]
