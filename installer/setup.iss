@@ -58,7 +58,7 @@ DisableFinishedPage=yes
 WizardStyle=modern dark hidebevels
 WizardBackColor=#0c1b1e
 WizardImageFile=
-WizardSmallImageFile=assets\icon.png
+WizardSmallImageFile=assets\setup-mark.png
 SetupIconFile=assets\icon.ico
 
 [Messages]

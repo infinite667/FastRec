@@ -1,35 +1,52 @@
-{ The window of Setup, in the look of the app. It covers the pages Inno Setup has,
-  which go on behind it and do the work: the buttons here press theirs. }
+{ The window of Setup, in the look of the app: a stopwatch on the left that runs
+  while it works, and what there is to choose on the right. It covers the pages
+  Inno Setup has, which go on behind it and do the work: the buttons here press
+  theirs. }
 
 const
   { The colours of the app (src/ui_kit/theme.rs), as $BBGGRR. }
   ColorBack = $1E1B0C;
-  ColorCard = $292512;
+  ColorSide = $141106;
+  ColorDial = $292512;
+  ColorDialLine = $47422A;
+  ColorTick = $5D5829;
   ColorLine = $35301B;
-  ColorButton = $4B452A;
   ColorText = $E0ECF0;
   ColorMuted = $B1B2A0;
   ColorAccent = $3880FF;
   ColorOnAccent = $080E14;
-  ColorOff = $433E23;
-  ColorOffKnob = $B1B2A0;
 
-  { The switches, from top to bottom. }
+  { The choices, from top to bottom. }
   DesktopSwitch = 0;
   StartMenuSwitch = 1;
   StartupSwitch = 2;
 
-  WindowWidth = 440;
-  CardLeft = 24;
-  CardWidth = 392;
+  WindowWidth = 760;
+  WindowHeight = 440;
+  SideWidth = 300;
+  { What is on the right. }
+  RightLeft = 344;
+  RightWidth = 372;
+
+  { The stopwatch. It is drawn this much larger and scaled down, which makes its
+    edges smooth. }
+  Fine = 3;
+  DialX = 150;
+  DialY = 188;
+  Seconds = 60;
+  { Before it starts, the hand has just gone through these. }
+  JustHappened = 12;
 
 var
-  Cover, FolderCard, SwitchCard, Track, Fill: TPanel;
-  Heading, Detail, FolderPath: TNewStaticText;
-  Change, Go: TBitmapButton;
+  Cover, Side, Choices, FolderLine: TPanel;
+  Watch: TBitmapImage;
+  Heading, Detail, FolderPath, Change: TNewStaticText;
+  Go: TBitmapButton;
   Switches: array[0..2] of TBitmapButton;
   SwitchNames: array[0..2] of TNewStaticText;
   IsOn: array[0..2] of Boolean;
+  { The percent the stopwatch shows. }
+  DrawnTo: Integer;
   { It stopped, and the button leads back to the start. }
   Stopped: Boolean;
 
@@ -71,29 +88,138 @@ begin
   Button.Caption := Text;
 end;
 
+{ A box with a tick in it. }
 procedure DrawSwitch(Index: Integer);
 var
   Button: TBitmapButton;
-  Width, Height, Gap, Left: Integer;
+  Canvas: TCanvas;
+  Size: Integer;
 begin
   Button := Switches[Index];
-  Width := Button.Width - 4;
-  Height := Button.Height - 4;
-  Gap := Px(3) * 4;
+  Size := Button.Width - 4;
   if IsOn[Index] then begin
-    DrawBox(Button.Bitmap, Width, Height, Height div 2, ColorAccent, ColorCard);
-    Button.Bitmap.Canvas.Brush.Color := ColorOnAccent;
-    Button.Bitmap.Canvas.Pen.Color := ColorOnAccent;
-    Left := (Width - Height) * 4 + Gap;
+    DrawBox(Button.Bitmap, Size, Size, Px(5), ColorAccent, ColorBack);
+    Canvas := Button.Bitmap.Canvas;
+    Canvas.Pen.Color := ColorOnAccent;
+    Canvas.Pen.Width := Size * 4 div 9;
+    Canvas.MoveTo(Size * 4 * 27 div 100, Size * 4 * 52 div 100);
+    Canvas.LineTo(Size * 4 * 43 div 100, Size * 4 * 68 div 100);
+    Canvas.LineTo(Size * 4 * 74 div 100, Size * 4 * 34 div 100);
+    Canvas.Pen.Width := 1;
     Button.Caption := SwitchNames[Index].Caption + ', on';
   end else begin
-    DrawBox(Button.Bitmap, Width, Height, Height div 2, ColorOff, ColorCard);
-    Button.Bitmap.Canvas.Brush.Color := ColorOffKnob;
-    Button.Bitmap.Canvas.Pen.Color := ColorOffKnob;
-    Left := Gap;
+    DrawBox(Button.Bitmap, Size, Size, Px(5), ColorDialLine, ColorBack);
+    Canvas := Button.Bitmap.Canvas;
+    Canvas.Brush.Color := ColorSide;
+    Canvas.Pen.Color := ColorSide;
+    Canvas.RoundRect(Px(2) * 4, Px(2) * 4, (Size - Px(2)) * 4, (Size - Px(2)) * 4, Px(3) * 8, Px(3) * 8);
     Button.Caption := SwitchNames[Index].Caption + ', off';
   end;
-  Button.Bitmap.Canvas.Ellipse(Left, Gap, Left + Height * 4 - Gap * 2, Height * 4 - Gap);
+end;
+
+{ ---- The stopwatch ---- }
+
+function Big(Size: Integer): Integer;
+begin
+  Result := Px(Size * Fine);
+end;
+
+procedure Disc(Radius: Integer; Color: TColor);
+begin
+  Watch.Bitmap.Canvas.Brush.Color := Color;
+  Watch.Bitmap.Canvas.Pen.Color := Color;
+  Watch.Bitmap.Canvas.Ellipse(Big(DialX - Radius), Big(DialY - Radius), Big(DialX + Radius), Big(DialY + Radius));
+end;
+
+{ A line away from the middle, at this second. }
+procedure Ray(Second: Extended; Inner, Outer, Width: Integer; Color: TColor);
+var
+  Turn: Extended;
+  Canvas: TCanvas;
+begin
+  Turn := Second * 2 * Pi / Seconds;
+  Canvas := Watch.Bitmap.Canvas;
+  Canvas.Pen.Color := Color;
+  Canvas.Pen.Width := Width;
+  Canvas.MoveTo(Big(DialX) + Round(Big(Inner) * Sin(Turn)), Big(DialY) - Round(Big(Inner) * Cos(Turn)));
+  Canvas.LineTo(Big(DialX) + Round(Big(Outer) * Sin(Turn)), Big(DialY) - Round(Big(Outer) * Cos(Turn)));
+  Canvas.Pen.Width := 1;
+end;
+
+{ In the middle of the panel. }
+procedure Words(Text, FontName: String; Size, Y: Integer; Color, Behind: TColor);
+var
+  Canvas: TCanvas;
+begin
+  Canvas := Watch.Bitmap.Canvas;
+  Canvas.Font.Name := FontName;
+  Canvas.Font.Height := -Big(Size);
+  Canvas.Font.Color := Color;
+  Canvas.Brush.Color := Behind;
+  Canvas.TextOut((Big(SideWidth) - Canvas.TextWidth(Text)) div 2, Big(Y) - Canvas.TextHeight(Text) div 2, Text);
+end;
+
+{ The hand stands at Till, and the seconds from From up to it are lit. }
+procedure DrawWatch(From, Till: Integer; Middle: String);
+var
+  I, Inner: Integer;
+  Color: TColor;
+  Canvas: TCanvas;
+begin
+  if Watch.Bitmap.Width <> Big(SideWidth) then begin
+    Watch.Bitmap.Width := Big(SideWidth);
+    Watch.Bitmap.Height := Big(WindowHeight);
+  end;
+  Canvas := Watch.Bitmap.Canvas;
+  Canvas.Brush.Color := ColorSide;
+  Canvas.Pen.Color := ColorSide;
+  Canvas.Rectangle(0, 0, Big(SideWidth), Big(WindowHeight));
+  { The button on top, and the case. }
+  Canvas.Brush.Color := ColorDialLine;
+  Canvas.Pen.Color := ColorDialLine;
+  Canvas.Rectangle(Big(DialX - 8), Big(DialY - 132), Big(DialX + 8), Big(DialY - 110));
+  Canvas.Brush.Color := ColorAccent;
+  Canvas.Pen.Color := ColorAccent;
+  Canvas.RoundRect(Big(DialX - 17), Big(DialY - 142), Big(DialX + 17), Big(DialY - 130), Big(6), Big(6));
+  Disc(118, ColorDialLine);
+  Disc(116, ColorBack);
+  for I := 0 to Seconds - 1 do begin
+    Inner := 97;
+    if I mod 5 = 0 then
+      Inner := 90;
+    Color := ColorTick;
+    if I mod 5 = 0 then
+      Color := ColorMuted;
+    if (I >= From) and (I < Till) then
+      Color := ColorAccent;
+    if I mod 5 = 0 then
+      Ray(I, Inner, 106, Big(3), Color)
+    else
+      Ray(I, Inner, 106, Big(2), Color);
+  end;
+  Disc(78, ColorDial);
+  Ray(Till, 60, 110, Big(4), ColorText);
+  Words(Middle, 'Bahnschrift SemiBold', 40, DialY, ColorText, ColorDial);
+  Words('FastRec', 'Bahnschrift SemiBold', 30, 350, ColorText, ColorSide);
+  Words('Something happened? Press F8.', 'Segoe UI', 13, 380, ColorMuted, ColorSide);
+  Watch.Invalidate;
+end;
+
+{ Before it starts: what has just happened is what a clip keeps. }
+procedure RestWatch;
+begin
+  DrawnTo := -1;
+  DrawWatch(Seconds - JustHappened, Seconds, '');
+  WizardForm.WizardSmallBitmapImage.Visible := True;
+end;
+
+procedure RunWatch(Percent: Integer);
+begin
+  if Percent = DrawnTo then
+    exit;
+  DrawnTo := Percent;
+  WizardForm.WizardSmallBitmapImage.Visible := False;
+  DrawWatch(0, Percent * Seconds div 100, IntToStr(Percent));
 end;
 
 { ---- What is on it ---- }
@@ -107,18 +233,6 @@ begin
   Result.BevelOuter := bvNone;
   Result.Color := Color;
   Result.SetBounds(Px(X), Px(Y), Px(Width), Px(Height));
-end;
-
-function AddCard(Y, Height: Integer): TPanel;
-var
-  Picture: TBitmapImage;
-begin
-  Result := AddPanel(Cover, CardLeft, Y, CardWidth, Height, ColorCard);
-  Picture := TBitmapImage.Create(WizardForm);
-  Picture.Parent := Result;
-  Picture.SetBounds(0, 0, Result.Width, Result.Height);
-  Picture.Stretch := True;
-  DrawBox(Picture.Bitmap, Result.Width, Result.Height, Px(10), ColorCard, ColorBack);
 end;
 
 function AddText(Parent: TPanel; Text, FontName: String; Size: Integer; Color: TColor; X, Y, Width, Height: Integer): TNewStaticText;
@@ -153,65 +267,62 @@ begin
   FolderPath.Caption := MinimizePathName(WizardDirValue, FolderPath.Font, FolderPath.Width);
 end;
 
+procedure ShowChoices(Shown: Boolean);
+begin
+  FolderLine.Visible := Shown;
+  Choices.Visible := Shown;
+end;
+
 { Before it starts. }
 procedure ShowStart;
 begin
   Stopped := False;
   if Updates then begin
-    Heading.Caption := 'Update FastRec';
-    Detail.Caption := 'Version {#Version}' + #13#10 + 'Your clips and settings stay.';
-    DrawButton(Go, 'Update', ColorAccent, ColorOnAccent, ColorBack);
+    Heading.Caption := 'A new FastRec is here';
+    Detail.Caption := 'Version {#Version}. Your clips and settings stay as they are.';
+    DrawButton(Go, 'Update now', ColorAccent, ColorOnAccent, ColorBack);
   end else begin
-    Heading.Caption := 'Install FastRec';
-    Detail.Caption := 'Version {#Version}';
-    DrawButton(Go, 'Install', ColorAccent, ColorOnAccent, ColorBack);
+    Heading.Caption := 'Never miss the moment';
+    Detail.Caption := 'FastRec records quietly while you play, and keeps only what you want. Version {#Version}.';
+    DrawButton(Go, 'Install FastRec', ColorAccent, ColorOnAccent, ColorBack);
   end;
-  Detail.Height := Px(38);
-  FolderCard.Visible := not Updates;
-  SwitchCard.Visible := not Updates;
-  SwitchCard.Enabled := True;
-  Change.Visible := True;
-  Track.Visible := False;
+  Detail.Height := Px(44);
+  ShowChoices(not Updates);
   Go.Visible := True;
+  RestWatch;
   WizardForm.ActiveControl := Go;
 end;
 
-{ While it works. The bar is where the button was. }
+{ While it works. The stopwatch tells how far it is. }
 procedure ShowWork(Text: String);
 begin
   if Updates then
-    Heading.Caption := 'Updating FastRec'
+    Heading.Caption := 'Updating'
   else
-    Heading.Caption := 'Installing FastRec';
+    Heading.Caption := 'Setting up';
   Detail.Caption := Text;
-  SwitchCard.Enabled := False;
-  Change.Visible := False;
+  ShowChoices(False);
   Go.Visible := False;
-  Fill.Width := 0;
-  Track.Visible := True;
+  RunWatch(0);
 end;
 
 procedure ShowProgress(Current, All: Integer);
 begin
   if All > 0 then
-    Fill.Width := Round(Track.Width * 1.0 * Current / All);
+    RunWatch(Round(100.0 * Current / All));
 end;
 
 { It can't go on for this reason. }
 procedure ShowProblem(Reason: String);
 begin
   Stopped := True;
-  if Updates then
-    Heading.Caption := 'FastRec can''t be updated yet'
-  else
-    Heading.Caption := 'FastRec can''t be installed yet';
+  Heading.Caption := 'One thing first';
   Detail.Caption := Reason;
-  FolderCard.Visible := False;
-  SwitchCard.Visible := False;
+  ShowChoices(False);
   Detail.Height := Go.Top - Detail.Top;
-  Track.Visible := False;
   DrawButton(Go, 'Try again', ColorAccent, ColorOnAccent, ColorBack);
   Go.Visible := True;
+  RestWatch;
   WizardForm.ActiveControl := Go;
 end;
 
@@ -257,57 +368,55 @@ procedure AddSwitch(Index: Integer; Name: String);
 var
   Y: Integer;
 begin
-  Y := Index * 44;
-  if Index > 0 then
-    AddPanel(SwitchCard, 16, Y, CardWidth - 32, 1, ColorLine);
-  SwitchNames[Index] := AddText(SwitchCard, Name, 'Segoe UI', 14, ColorText, 16, Y + 12, 300, 20);
+  Y := Index * 34;
+  SwitchNames[Index] := AddText(Choices, Name, 'Segoe UI', 14, ColorText, 32, Y + 1, RightWidth - 32, 22);
   SwitchNames[Index].OnClick := @SwitchClick;
-  Switches[Index] := AddButton(SwitchCard, CardWidth - 16 - 34, Y + 12, 34, 20);
+  SwitchNames[Index].Cursor := crHand;
+  Switches[Index] := AddButton(Choices, 2, Y, 20, 20);
   Switches[Index].OnClick := @SwitchClick;
   IsOn[Index] := True;
   DrawSwitch(Index);
 end;
 
 procedure MakeWindow;
-var
-  GoTop: Integer;
 begin
-  { An update has no choices, so it needs less room. }
-  if Updates then
-    GoTop := 216
-  else
-    GoTop := 392;
   WizardForm.ClientWidth := Px(WindowWidth);
-  WizardForm.ClientHeight := Px(GoTop + 40 + 24);
+  WizardForm.ClientHeight := Px(WindowHeight);
 
-  Cover := AddPanel(WizardForm, 0, 0, WindowWidth, GoTop + 40 + 24, ColorBack);
+  Cover := AddPanel(WizardForm, 0, 0, WindowWidth, WindowHeight, ColorBack);
   Cover.Align := alClient;
 
-  WizardForm.WizardSmallBitmapImage.Parent := Cover;
+  Side := AddPanel(Cover, 0, 0, SideWidth, WindowHeight, ColorSide);
+  Watch := TBitmapImage.Create(WizardForm);
+  Watch.Parent := Side;
+  Watch.SetBounds(0, 0, Side.Width, Side.Height);
+  Watch.Stretch := True;
+  WizardForm.WizardSmallBitmapImage.Parent := Side;
   WizardForm.WizardSmallBitmapImage.BackColor := clNone;
-  WizardForm.WizardSmallBitmapImage.SetBounds(Px((WindowWidth - 72) div 2), Px(28), Px(72), Px(72));
-  Heading := AddText(Cover, '', 'Segoe UI Semibold', 20, ColorText, CardLeft, 112, CardWidth, 28);
-  Heading.Alignment := taCenter;
-  Detail := AddText(Cover, '', 'Segoe UI', 13, ColorMuted, CardLeft, 142, CardWidth, 38);
-  Detail.Alignment := taCenter;
+  WizardForm.WizardSmallBitmapImage.Stretch := True;
+  WizardForm.WizardSmallBitmapImage.SetBounds(Px(DialX - 44), Px(DialY - 44), Px(88), Px(88));
+  WizardForm.WizardSmallBitmapImage.BringToFront;
 
-  FolderCard := AddCard(180, 52);
-  AddText(FolderCard, 'Folder', 'Segoe UI', 14, ColorText, 16, 7, 270, 20);
-  FolderPath := AddText(FolderCard, '', 'Segoe UI', 12, ColorMuted, 16, 27, 270, 18);
-  Change := AddButton(FolderCard, CardWidth - 12 - 80, 11, 80, 30);
+  Heading := AddText(Cover, '', 'Bahnschrift SemiBold', 28, ColorText, RightLeft, 48, RightWidth, 36);
+  Detail := AddText(Cover, '', 'Segoe UI', 14, ColorMuted, RightLeft, 92, RightWidth, 44);
+
+  FolderLine := AddPanel(Cover, RightLeft, 158, RightWidth, 48, ColorBack);
+  FolderPath := AddText(FolderLine, '', 'Segoe UI', 13, ColorText, 0, 12, RightWidth - 80, 20);
+  Change := AddText(FolderLine, 'Change', 'Segoe UI Semibold', 13, ColorAccent, RightWidth - 60, 12, 60, 20);
+  Change.Alignment := taRightJustify;
+  Change.Cursor := crHand;
   Change.OnClick := @ChangeClick;
-  DrawButton(Change, 'Change', ColorButton, ColorText, ColorCard);
+  AddPanel(FolderLine, 0, 0, RightWidth, 1, ColorLine);
+  AddPanel(FolderLine, 0, 46, RightWidth, 1, ColorLine);
   ShowFolder;
 
-  SwitchCard := AddCard(240, 3 * 44);
-  AddSwitch(DesktopSwitch, 'Desktop shortcut');
-  AddSwitch(StartMenuSwitch, 'Start menu shortcut');
-  AddSwitch(StartupSwitch, 'Start with Windows');
+  Choices := AddPanel(Cover, RightLeft - 2, 226, RightWidth, 3 * 34, ColorBack);
+  AddSwitch(DesktopSwitch, 'Put it on my desktop');
+  AddSwitch(StartMenuSwitch, 'Put it in the Start menu');
+  AddSwitch(StartupSwitch, 'Be ready as soon as Windows starts');
 
-  Go := AddButton(Cover, CardLeft, GoTop, CardWidth, 40);
+  Go := AddButton(Cover, RightLeft, 352, RightWidth, 48);
   Go.OnClick := @GoClick;
-  Track := AddPanel(Cover, CardLeft, GoTop + 18, CardWidth, 4, ColorOff);
-  Fill := AddPanel(Track, 0, 0, 0, 4, ColorAccent);
 
   { The covered ones are not for the Tab key. Enter still presses Next, or Back
     where there is no Next. }
