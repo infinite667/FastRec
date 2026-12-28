@@ -1,0 +1,402 @@
+//! `VideoReader`: opens a clip and decodes, seeks and paces its pictures, on
+//! the GPU when possible. Has to stay on the thread that opened it, and does
+//! not touch the sound.
+
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+
+use egui::ColorImage;
+use windows::core::GUID;
+use windows::Win32::Media::MediaFoundation::*;
+
+use super::blitter::{Blit, Blitter};
+use super::frame_pool::FrameBufferPool;
+use super::pixels::{bgra_image, Crop, Nv12};
+use super::room::Place;
+use crate::mf::{open_reader, seek, unpack, visible, MediaFoundation};
+
+const VIDEO: u32 = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
+const ALL: u32 = MF_SOURCE_READER_ALL_STREAMS.0 as u32;
+const END: u32 = MF_SOURCE_READERF_ENDOFSTREAM.0 as u32;
+const TYPE_CHANGED: u32 =
+    (MF_SOURCE_READERF_NATIVEMEDIATYPECHANGED.0 | MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED.0) as u32;
+/// Answers without a picture before giving up.
+const MOST_EMPTY: u32 = 12;
+
+/// What the decoder delivers.
+#[derive(Clone, Copy)]
+struct Format {
+    see: Crop,
+    stride: u32,
+    fps: u32,
+    bt601: bool,
+    full_range: bool,
+    nv12: bool,
+}
+
+pub(super) struct VideoReader {
+    reader: IMFSourceReader,
+    /// Scales and converts on the GPU; `None` when the CPU has to.
+    blitter: Option<Blitter>,
+    format: Format,
+    /// The size frames are wanted in.
+    target: Option<(u32, u32)>,
+    /// Pictures in a row that the graphics card could not convert.
+    refused: u8,
+    /// Counts it for as long as it holds graphics memory.
+    _place: Option<Place>,
+    /// Last, so it goes after the reader.
+    _mf: MediaFoundation,
+}
+
+/// After so many refused pictures in a row the card is not asked again.
+const MOST_REFUSED: u8 = 3;
+
+/// Decoding on the processor is many times the work, so the log says why. Once
+/// is enough: it is the same for every clip.
+fn tell_slow(why: &str) {
+    static TOLD: AtomicBool = AtomicBool::new(false);
+    if !TOLD.swap(true, Ordering::Relaxed) {
+        crate::log::warn("player", &format!("clips are played without the graphics card: {why}"));
+    }
+}
+
+/// The format of a clip, if Windows cannot decode it. For some it needs an
+/// extension from the Microsoft Store.
+pub(super) fn missing_decoder(path: &Path) -> Option<&'static str> {
+    let codec = crate::remuxer::probe_mp4_metadata(path).ok()?.codec.to_ascii_uppercase();
+    let (name, format) = match codec.as_str() {
+        "HEVC" => ("HEVC", MFVideoFormat_HEVC),
+        "AV1" => ("AV1", MFVideoFormat_AV1),
+        _ => return None,
+    };
+    let _mf = MediaFoundation::start().ok()?;
+    let takes = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: format };
+    let any = MFT_ENUM_FLAG_SYNCMFT | MFT_ENUM_FLAG_ASYNCMFT | MFT_ENUM_FLAG_HARDWARE;
+    crate::mf::transforms(MFT_CATEGORY_VIDEO_DECODER, any, Some(takes), None).is_empty().then_some(name)
+}
+
+/// One answer of the reader.
+enum Read {
+    Frame(f32, IMFSample),
+    Nothing,
+    End,
+    Failed,
+}
+
+impl VideoReader {
+    /// Decodes on the GPU, or on the CPU if that does not work.
+    pub(super) fn open(path: &Path) -> Result<Self, String> {
+        let mf = MediaFoundation::start()?;
+        let Some(blitter) = Blitter::new() else {
+            tell_slow("it cannot process video");
+            return Self::open_cpu(path);
+        };
+        match source(path, Some(&blitter.manager), false) {
+            Ok(reader) => Self::with(mf, reader, Some(blitter)),
+            Err(why) => {
+                let slow = Self::open_cpu(path);
+                // A clip that cannot be read at all says nothing about the card.
+                if slow.is_ok() {
+                    tell_slow(&why.to_string());
+                }
+                slow
+            }
+        }
+    }
+
+    /// Decodes on the CPU: for single pictures made next to a game.
+    pub(super) fn open_cpu(path: &Path) -> Result<Self, String> {
+        let mf = MediaFoundation::start()?;
+        let reader = source(path, None, false).or_else(|_| source(path, None, true))?;
+        Self::with(mf, reader, None)
+    }
+
+    fn with(mf: MediaFoundation, reader: IMFSourceReader, blitter: Option<Blitter>) -> Result<Self, String> {
+        let format = read_format(&reader).ok_or("the clip has no readable picture format")?;
+        let place = blitter.is_some().then(Place::take);
+        Ok(Self { reader, blitter, format, target: None, refused: 0, _place: place, _mf: mf })
+    }
+
+    /// The size of the picture.
+    pub(super) fn size(&self) -> (u32, u32) {
+        (self.format.see.w, self.format.see.h)
+    }
+
+    /// Frames are wanted to fit into this size.
+    pub(super) fn set_target_dims(&mut self, w: u32, h: u32) {
+        if w >= 64 && h >= 64 {
+            self.target = Some((w, h));
+        }
+    }
+
+    /// The size frames come in. The CPU can only halve them.
+    pub(super) fn effective_out_dims(&self) -> (u32, u32) {
+        let (w, h) = self.size();
+        let Some((tw, th)) = self.target else { return (w, h) };
+        let scale = (f64::from(tw) / f64::from(w)).min(f64::from(th) / f64::from(h)).min(1.0);
+        if self.blitter.is_none() {
+            return if scale <= 0.5 { (w / 2, h / 2) } else { (w, h) };
+        }
+        fit_exactly((w, h), (tw, th), scale)
+    }
+
+    /// Goes to the key frame before `secs`.
+    pub(super) fn seek(&mut self, secs: f32) {
+        if let Some(blitter) = &mut self.blitter {
+            blitter.forget_waiting();
+        }
+        let _ = seek(&self.reader, (f64::from(secs.max(0.0)) * 1e7) as i64);
+    }
+
+    fn read(&mut self) -> Read {
+        let (mut flags, mut at, mut sample) = (0, 0, None);
+        // SAFETY: a plain call with room for its answers.
+        let read = unsafe { self.reader.ReadSample(VIDEO, 0, None, Some(&mut flags), Some(&mut at), Some(&mut sample)) };
+        if read.is_err() {
+            return Read::Failed;
+        }
+        if flags & TYPE_CHANGED != 0 {
+            if let Some(format) = read_format(&self.reader) {
+                self.format = format;
+            }
+        }
+        match sample {
+            _ if flags & END != 0 => Read::End,
+            Some(frame) => Read::Frame((at as f64 / 1e7).max(0.0) as f32, frame),
+            None => Read::Nothing,
+        }
+    }
+
+    /// `exact`: this very frame, and not the one before it, which is quicker
+    /// to get.
+    fn picture(&mut self, frame: &IMFSample, pool: &FrameBufferPool, exact: bool) -> Option<ColorImage> {
+        let (out_w, out_h) = self.effective_out_dims();
+        let Format { see, stride, fps, bt601, full_range, nv12 } = self.format;
+        if let Some(blitter) = &mut self.blitter {
+            let blit = Blit { see, out_w, out_h, fps, bt601, full_range };
+            if let Some(done) = blitter.picture(frame, &blit, pool, exact) {
+                self.refused = 0;
+                return Some(done);
+            }
+            // Setting it up anew for every picture would stall the whole card.
+            self.refused += 1;
+            if self.refused >= MOST_REFUSED {
+                self.blitter = None;
+                tell_slow("it does not convert the pictures");
+            }
+        }
+        // SAFETY: the data is read between locking and unlocking the buffer,
+        // up to the length Windows gives.
+        unsafe {
+            let buffer = frame.ConvertToContiguousBuffer().ok()?;
+            let (mut data, mut len) = (std::ptr::null_mut(), 0);
+            buffer.Lock(&mut data, None, Some(&mut len)).ok()?;
+            let data = if data.is_null() { &[][..] } else { std::slice::from_raw_parts(data, len as usize) };
+            let image = if nv12 {
+                let picture = Nv12::new(data, see, stride, full_range);
+                picture.map(|p| if out_w < see.w { p.half(see, pool) } else { p.full(see, pool) })
+            } else {
+                bgra_image(data, see.w, see.h, stride, pool)
+            };
+            let _ = buffer.Unlock();
+            image
+        }
+    }
+
+    /// The next frame at or after `min_pts`, or an earlier one when finding it
+    /// takes longer than `at_most`. `Ok(None)`: the end, or cancelled.
+    pub(super) fn read_next_frame_paced(
+        &mut self,
+        pool: &FrameBufferPool,
+        min_pts: f32,
+        at_most: Duration,
+        cancel: &AtomicBool,
+    ) -> Result<Option<(f32, ColorImage)>, ()> {
+        let deadline = Instant::now() + at_most;
+        let mut passed: Option<(f32, IMFSample)> = None;
+        let mut empty = 0;
+        let why = loop {
+            if cancel.load(Ordering::Acquire) {
+                return Ok(None);
+            }
+            if empty >= MOST_EMPTY || (passed.is_some() && Instant::now() >= deadline) {
+                break Err(());
+            }
+            match self.read() {
+                Read::Frame(pts, frame) if pts < min_pts => passed = Some((pts, frame)),
+                Read::Frame(pts, frame) => {
+                    if let Some(picture) = self.picture(&frame, pool, false) {
+                        return Ok(Some((pts, picture)));
+                    }
+                    empty += 1;
+                }
+                Read::Nothing => empty += 1,
+                Read::End => break Ok(None),
+                Read::Failed => break Err(()),
+            }
+        };
+        let late = passed.and_then(|(pts, frame)| Some((pts, self.picture(&frame, pool, false)?)));
+        if late.is_some() { Ok(late) } else { why }
+    }
+
+    /// Reads on to the first frame at or after `min_pts`; the ones before it are
+    /// decoded but not converted, which is cheap. Unlike the paced reader it
+    /// always returns that frame's own picture. `None` at the end or on errors.
+    pub(super) fn next_frame_at(&mut self, min_pts: f32, pool: &FrameBufferPool, stop: &AtomicBool) -> Option<(f32, ColorImage)> {
+        let mut empty = 0;
+        while empty < MOST_EMPTY && !stop.load(Ordering::Acquire) {
+            match self.read() {
+                Read::Frame(pts, _) if pts + 0.0005 < min_pts => continue,
+                Read::Frame(pts, frame) => {
+                    if let Some(picture) = self.picture(&frame, pool, true) {
+                        return Some((pts, picture));
+                    }
+                }
+                Read::Nothing => {}
+                Read::End | Read::Failed => return None,
+            }
+            empty += 1;
+        }
+        None
+    }
+
+    /// The key frame before `secs`: the quickest way to a picture from there.
+    pub(super) fn key_frame(&mut self, secs: f32, pool: &FrameBufferPool) -> Option<(f32, ColorImage)> {
+        self.seek(secs);
+        self.next_frame_at(0.0, pool, &AtomicBool::new(false))
+    }
+
+    /// The frame at `secs`; after 0.45 s of decoding, as close as it got.
+    /// `newest`: gives up when this is no longer the newest seek.
+    pub(super) fn seek_and_land(
+        &mut self,
+        secs: f32,
+        pool: &FrameBufferPool,
+        cancel: &AtomicBool,
+        newest: Option<(&AtomicU64, u64)>,
+    ) -> Option<(f32, ColorImage)> {
+        self.seek(secs);
+        let deadline = Instant::now() + Duration::from_millis(450);
+        let mut closest: Option<(f32, IMFSample)> = None;
+        let mut empty = 0;
+        while empty < MOST_EMPTY && (closest.is_none() || Instant::now() < deadline) {
+            if cancel.load(Ordering::Acquire) || newest.is_some_and(|(seq, mine)| seq.load(Ordering::Acquire) != mine) {
+                return None;
+            }
+            match self.read() {
+                Read::Frame(pts, frame) => {
+                    if pts >= secs - 0.025 {
+                        if let Some(picture) = self.picture(&frame, pool, true) {
+                            return Some((pts, picture));
+                        }
+                        empty += 1;
+                    }
+                    closest = Some((pts, frame));
+                }
+                Read::Nothing => empty += 1,
+                Read::End | Read::Failed => break,
+            }
+        }
+        let (pts, frame) = closest?;
+        Some((pts, self.picture(&frame, pool, true)?))
+    }
+}
+
+/// The size of a picture made smaller by `scale`. Where the wanted size is
+/// rounded a little differently it wins: a picture one pixel off would be
+/// stretched on screen and look soft.
+fn fit_exactly((w, h): (u32, u32), (tw, th): (u32, u32), scale: f64) -> (u32, u32) {
+    let scaled = |v: u32, wanted: u32| {
+        let size = ((f64::from(v) * scale).round() as u32).max(64);
+        if size.abs_diff(wanted) <= 2 { wanted } else { size }.min(v)
+    };
+    (scaled(w, tw), scaled(h, th))
+}
+
+/// Opens the pictures of a clip, as NV12 or, with `converted`, as BGRA that
+/// Windows converts for us.
+fn source(path: &Path, gpu: Option<&IMFDXGIDeviceManager>, converted: bool) -> Result<IMFSourceReader, String> {
+    let how = reader_options(gpu, converted).map_err(|e| format!("Media Foundation: {e}"))?;
+    let reader = open_reader(path, Some(&how))?;
+    let kind = if converted { &MFVideoFormat_RGB32 } else { &MFVideoFormat_NV12 };
+    choose_video(&reader, kind).map_err(|e| format!("no decoder for this clip: {e}"))?;
+    Ok(reader)
+}
+
+fn reader_options(gpu: Option<&IMFDXGIDeviceManager>, converted: bool) -> windows::core::Result<IMFAttributes> {
+    // SAFETY: COM calls with checked results.
+    unsafe {
+        let mut how = None;
+        MFCreateAttributes(&mut how, 3)?;
+        let how: IMFAttributes = how.ok_or(windows::Win32::Foundation::E_FAIL)?;
+        how.SetUINT32(&MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, 1)?;
+        if let Some(gpu) = gpu {
+            how.SetUnknown(&MF_SOURCE_READER_D3D_MANAGER, gpu)?;
+        }
+        if converted {
+            how.SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1)?;
+        }
+        Ok(how)
+    }
+}
+
+fn choose_video(reader: &IMFSourceReader, kind: &GUID) -> windows::core::Result<()> {
+    // SAFETY: COM calls with checked results.
+    unsafe {
+        let _ = reader.SetStreamSelection(ALL, false);
+        reader.SetStreamSelection(VIDEO, true)?;
+        let wanted = MFCreateMediaType()?;
+        wanted.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)?;
+        wanted.SetGUID(&MF_MT_SUBTYPE, kind)?;
+        reader.SetCurrentMediaType(VIDEO, None, &wanted)
+    }
+}
+
+fn read_format(reader: &IMFSourceReader) -> Option<Format> {
+    // SAFETY: plain calls.
+    unsafe {
+        let t = reader.GetCurrentMediaType(VIDEO).ok()?;
+        let nv12 = t.GetGUID(&MF_MT_SUBTYPE).ok()? == MFVideoFormat_NV12;
+        let (stored_w, stored_h) = unpack(t.GetUINT64(&MF_MT_FRAME_SIZE).ok()?);
+        // Decoders often give the stored size only; the file knows better.
+        let see = visible(&t).or_else(|| {
+            let own = reader.GetNativeMediaType(VIDEO, 0).ok()?;
+            visible(&own).or_else(|| own.GetUINT64(&MF_MT_FRAME_SIZE).ok().map(unpack).map(|(w, h)| (0, 0, w, h)))
+        });
+        let (x, y, w, h) = see.unwrap_or((0, 0, stored_w, stored_h));
+        let see = Crop { x, y, w: w.min(stored_w.saturating_sub(x)), h: h.min(stored_h.saturating_sub(y)) };
+        if !(2..=16384).contains(&see.w) || !(2..=16384).contains(&see.h) {
+            return None;
+        }
+        let (frames, secs) = unpack(t.GetUINT64(&MF_MT_FRAME_RATE).unwrap_or(0));
+        Some(Format {
+            see,
+            stride: t.GetUINT32(&MF_MT_DEFAULT_STRIDE).map_or(0, |s| (s as i32).unsigned_abs()).max(stored_w),
+            fps: frames.checked_div(secs).filter(|f| *f > 0).map_or(60, |f| f.clamp(15, 1000)),
+            bt601: t.GetUINT32(&MF_MT_YUV_MATRIX).is_ok_and(|m| m == MFVideoTransferMatrix_BT601.0 as u32),
+            full_range: t.GetUINT32(&MF_MT_VIDEO_NOMINAL_RANGE).is_ok_and(|r| r == MFNominalRange_0_255.0 as u32),
+            nv12,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fit_exactly;
+
+    #[test]
+    fn pictures_get_the_very_size_asked_for() {
+        let fit = |of: (u32, u32), to: (u32, u32)| {
+            let scale = (f64::from(to.0) / f64::from(of.0)).min(f64::from(to.1) / f64::from(of.1)).min(1.0);
+            fit_exactly(of, to, scale)
+        };
+        for to in [(984, 553), (984, 554), (983, 553), (1001, 563)] {
+            assert_eq!(fit((1920, 1080), to), to);
+        }
+        // Never larger than it is, and never out of shape.
+        assert_eq!(fit((1920, 1080), (2560, 1440)), (1920, 1080));
+        assert_eq!(fit((1080, 1920), (960, 960)), (540, 960));
+    }
+}

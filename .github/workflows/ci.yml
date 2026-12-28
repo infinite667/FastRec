@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    # Text and pictures do not change the app.
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+    branches: [main]
+  # New security problems in libraries turn up without a change here.
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # The weekly run must not stop the check of a push.
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check & test (Windows x64)
+    if: github.event_name != 'schedule'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check all targets (warnings denied)
+        run: cargo check --workspace --all-targets --locked
+        env:
+          RUSTFLAGS: -Dwarnings
+
+      - name: Check it as it is released
+        run: cargo check --release --locked
+        env:
+          RUSTFLAGS: -Dwarnings
+
+      - name: Look for likely bugs
+        run: cargo clippy --workspace --all-targets --locked -- -A clippy::all -D clippy::correctness -D clippy::suspicious
+
+      # Formatting is not enforced yet: the current tree is not rustfmt-clean.
+      - name: Run tests
+        run: cargo test --workspace --locked
+
+      - name: Install, update and remove it with Setup
+        shell: pwsh
+        run: |
+          cargo build --locked
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/debug/rewarp.exe, target/debug/rewarp-recorder.exe dist
+          ./tools/get-inno-setup.ps1
+          if ($LASTEXITCODE) { exit 1 }
+          ./tools/setup.ps1
+          if ($LASTEXITCODE) { exit 1 }
+          powershell -ExecutionPolicy Bypass -File tools/test-setup.ps1
+
+  libraries:
+    name: Known security problems
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories bans sources
