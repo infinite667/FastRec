@@ -1,4 +1,4 @@
-//! Rewarp as the app Windows opens for screenshots. Win+Shift+S and Print
+//! FastRec as the app Windows opens for screenshots. Win+Shift+S and Print
 //! Screen open whichever app is the default for `ms-screenclip`. An app can
 //! only offer itself for that; the user chooses it in the Windows settings.
 
@@ -18,55 +18,55 @@ use crate::win_ffi::{open_windows_settings, reg_set_string, reg_string};
 const LINK: &str = "ms-screenclip:";
 /// Windows only shows a hint with this one.
 const HINT: &str = "ms-screenclip://discover";
-const ID: &str = "Rewarp.Screenshot";
-const APP: &str = r"Software\Rewarp";
+const ID: &str = "FastRec.Screenshot";
+const APP: &str = r"Software\FastRec";
 const APPS: &str = r"Software\RegisteredApplications";
-const CHOICE: &str = "ms-settings:defaultapps?registeredAppUser=Rewarp";
+const CHOICE: &str = "ms-settings:defaultapps?registeredAppUser=FastRec";
 
 fn command(recorder: &Path) -> String {
     format!("\"{}\" \"%1\"", recorder.display())
 }
 
 /// Whether Windows would start this very recorder, and not that of another
-/// Rewarp on the PC, as a portable one. Setup takes all of it back when it
-/// removes Rewarp.
+/// FastRec on the PC, as a portable one. Setup takes all of it back when it
+/// removes FastRec.
 fn is_offered(recorder: &Path) -> bool {
     let now = reg_string(HKEY_CURRENT_USER, &format!(r"Software\Classes\{ID}\shell\open\command"), "");
     now.is_some_and(|now| now.eq_ignore_ascii_case(&command(recorder)))
 }
 
-/// Puts Rewarp on the list in the Windows settings. Only when
+/// Puts FastRec on the list in the Windows settings. Only when
 /// the user asks for it. `recorder` is the program Windows is to start.
 fn offer(recorder: &Path) {
-    if is_offered(recorder) && reg_string(HKEY_CURRENT_USER, APPS, "Rewarp").is_some() {
+    if is_offered(recorder) && reg_string(HKEY_CURRENT_USER, APPS, "FastRec").is_some() {
         return;
     }
     let command = command(recorder);
     let class = format!(r"Software\Classes\{ID}");
     let open = format!(r"{class}\shell\open\command");
-    let icon = format!("{},0", recorder.with_file_name("rewarp.exe").display());
+    let icon = format!("{},0", recorder.with_file_name("fastrec.exe").display());
     let about = format!(r"{APP}\Capabilities");
     let all = [
-        (class.clone(), "", "Rewarp"),
+        (class.clone(), "", "FastRec"),
         (class.clone(), "URL Protocol", ""),
         (format!(r"{class}\DefaultIcon"), "", &icon),
-        (format!(r"{class}\Application"), "ApplicationName", "Rewarp"),
+        (format!(r"{class}\Application"), "ApplicationName", "FastRec"),
         (format!(r"{class}\Application"), "ApplicationIcon", &icon),
         (open, "", &command),
-        (about.clone(), "ApplicationName", "Rewarp"),
+        (about.clone(), "ApplicationName", "FastRec"),
         (about.clone(), "ApplicationDescription", "Screenshots and clips"),
         (about.clone(), "ApplicationIcon", &icon),
         (format!(r"{about}\UrlAssociations"), LINK.trim_end_matches(':'), ID),
-        (APPS.to_owned(), "Rewarp", &about),
+        (APPS.to_owned(), "FastRec", &about),
     ];
     if !all.iter().all(|(key, name, text)| reg_set_string(HKEY_CURRENT_USER, key, name, text)) {
-        log::warn("screenshot", "Windows does not take Rewarp as an app for screenshots");
+        log::warn("screenshot", "Windows does not take FastRec as an app for screenshots");
     }
     // SAFETY: this notice comes without data.
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
 }
 
-/// Whether the user chose Rewarp.
+/// Whether the user chose FastRec.
 pub fn is_chosen() -> bool {
     current(ASSOCSTR_PROGID).is_some_and(|id| id == ID)
 }
@@ -140,20 +140,20 @@ mod tests {
         assert!(is_chosen() || current(ASSOCSTR_PROGID).as_deref() != Some(ID));
     }
 
-    /// Changes what Windows knows about Rewarp on this PC, and takes it back.
+    /// Changes what Windows knows about FastRec on this PC, and takes it back.
     #[test]
     #[ignore = "registers an app for the user"]
     fn it_comes_and_goes() {
-        let (one, other) = (Path::new(r"C:\Nowhere\rewarp-recorder.exe"), Path::new(r"D:\Nowhere\rewarp-recorder.exe"));
-        assert!(reg_string(HKEY_CURRENT_USER, APPS, "Rewarp").is_none(), "Rewarp is offered already");
+        let (one, other) = (Path::new(r"C:\Nowhere\fastrec-recorder.exe"), Path::new(r"D:\Nowhere\fastrec-recorder.exe"));
+        assert!(reg_string(HKEY_CURRENT_USER, APPS, "FastRec").is_none(), "FastRec is offered already");
         offer(one);
         assert!(is_offered(one) && !is_offered(other) && !is_chosen());
-        let about = reg_string(HKEY_CURRENT_USER, APPS, "Rewarp").unwrap();
+        let about = reg_string(HKEY_CURRENT_USER, APPS, "FastRec").unwrap();
         assert_eq!(reg_string(HKEY_CURRENT_USER, &(about + r"\UrlAssociations"), "ms-screenclip").as_deref(), Some(ID));
         // As Setup does.
-        reg_delete_value(HKEY_CURRENT_USER, APPS, "Rewarp");
+        reg_delete_value(HKEY_CURRENT_USER, APPS, "FastRec");
         reg_delete_key(HKEY_CURRENT_USER, APP);
         reg_delete_key(HKEY_CURRENT_USER, &format!(r"Software\Classes\{ID}"));
-        assert!(!is_offered(one) && reg_string(HKEY_CURRENT_USER, APPS, "Rewarp").is_none());
+        assert!(!is_offered(one) && reg_string(HKEY_CURRENT_USER, APPS, "FastRec").is_none());
     }
 }

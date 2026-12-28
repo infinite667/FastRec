@@ -284,11 +284,11 @@ fn several_can_open_at_once() {
     assert!(started.elapsed() < BUSY_WAIT);
 }
 
-/// For trying a copy of a real library: `REWARP_TEST_DB` is the copy.
+/// For trying a copy of a real library: `FASTREC_TEST_DB` is the copy.
 #[test]
 #[ignore]
 fn reads_a_copy_of_a_real_library() {
-    let path = PathBuf::from(std::env::var_os("REWARP_TEST_DB").expect("REWARP_TEST_DB"));
+    let path = PathBuf::from(std::env::var_os("FASTREC_TEST_DB").expect("FASTREC_TEST_DB"));
     let columns = "SELECT id, file_path, title, game, favorite, collection, bookmarks FROM clips ORDER BY id";
     let dump = || {
         let db = Connection::open(&path).unwrap();
@@ -332,5 +332,5 @@ fn hidden_recordings_move_beside_the_clips() {
     assert_eq!(Path::new(&moved.file), root.join("Hades").join("a_2.mp4"));
     assert!(["a.mp4", "a_2.mp4", "b.mp4"].iter().all(|f| root.join("Hades").join(f).is_file()));
     let left: Vec<_> = scan_media_files(&crate::recorder::recording_folder(root));
-    assert!(left.is_empty() && !root.join(".rewarp").exists());
+    assert!(left.is_empty() && !root.join(".fastrec").exists());
 }

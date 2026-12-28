@@ -257,10 +257,10 @@ fn a_panic_leaves_no_temporary_file() {
 
 #[test]
 fn names_of_the_mix() {
-    for name in ["Master Mix", "rewind mix", "REWARP MIX", MIX_TRACK_NAME] {
+    for name in ["Master Mix", "rewind mix", "Rewarp Mix", "FASTREC MIX", MIX_TRACK_NAME] {
         assert!(is_mix_track_name(name));
     }
-    for name in ["Rewind Audio", "Rewarp Audio", "Mix", ""] {
+    for name in ["Rewind Audio", "Rewarp Audio", "FastRec Audio", "Mix", ""] {
         assert!(!is_mix_track_name(name));
     }
 }
@@ -283,7 +283,7 @@ fn mkv_holds_the_same_as_mp4_for_every_codec() {
             assert_eq!((meta.codec.as_str(), meta.fps, meta.track_count), (name, 30, 4));
             assert!((meta.duration_secs - 6.0).abs() < 0.001);
             let names = probe_mp4_audio_track_names(path);
-            assert_eq!(names, ["Rewarp Mix", "Game Audio", "Microphone"]);
+            assert_eq!(names, ["FastRec Mix", "Game Audio", "Microphone"]);
             assert_eq!(probe_mp4_keyframe_times(path).len(), 12);
         }
         edit_with_a_cut(&mkv, &dir.join(format!("{name}-edit.mp4")));
@@ -303,7 +303,7 @@ fn tracks_of_programs_carry_their_names() {
         let format = StreamFormat { width: 640, height: 360, fps: 30, codec: VideoCodec::H264 };
         save_packets(&path, &packets, format, container, Some(&names)).unwrap();
         let found = probe_mp4_audio_track_names(&path);
-        assert_eq!(found, ["Rewarp Mix", "Game Audio", "Discord", "Music", "Brave", "App", "Microphone"]);
+        assert_eq!(found, ["FastRec Mix", "Game Audio", "Discord", "Music", "Brave", "App", "Microphone"]);
     }
 }
 
@@ -319,7 +319,7 @@ fn the_chat_of_older_clips_is_not_taken_for_the_microphone() {
             let format = StreamFormat { width: 640, height: 360, fps: 30, codec: VideoCodec::H264 };
             let names = [name, "", "", ""].map(String::from);
             save_packets(&path, &packets, format, container, Some(&names)).unwrap();
-            assert_eq!(probe_mp4_audio_track_names(&path), ["Rewarp Mix", "Game Audio", "Voice chat", "Microphone"]);
+            assert_eq!(probe_mp4_audio_track_names(&path), ["FastRec Mix", "Game Audio", "Voice chat", "Microphone"]);
         }
     }
 }
@@ -487,7 +487,7 @@ fn a_muted_track_is_gone_from_the_mix_too() {
     let (source, target) = (saved_clip(&dir, "clip.mp4"), dir.join("edit.mp4"));
     let spec = ClipEditSpec { muted_audio_tracks: &[1], ..trim(0.0, 6.0) };
     edit_mp4_lossless(&source, &target, &spec).unwrap();
-    assert_eq!(probe_mp4_audio_track_names(&target), ["Rewarp Mix", "Game Audio"]);
+    assert_eq!(probe_mp4_audio_track_names(&target), ["FastRec Mix", "Game Audio"]);
     let mix = decoded_mix(&target);
     assert!(loudness(&mix, 440.0, 0.5, 5.5) > 0.8);
     assert!(loudness(&mix, 1000.0, 0.5, 5.5) < 0.01);
@@ -708,11 +708,11 @@ fn half_a_file_keeps_what_is_there() {
     assert_eq!((new.tracks[0].samples.len(), new.tracks[1].samples.len()), (40, 2));
 }
 
-/// `REWARP_TEST_CLIP=<clip.mp4> cargo test real_clip -- --ignored`: MP4 to MKV and back.
+/// `FASTREC_TEST_CLIP=<clip.mp4> cargo test real_clip -- --ignored`: MP4 to MKV and back.
 #[test]
 #[ignore = "needs a clip of your own"]
 fn real_clip_to_mkv_and_back() {
-    let source = PathBuf::from(std::env::var_os("REWARP_TEST_CLIP").expect("REWARP_TEST_CLIP"));
+    let source = PathBuf::from(std::env::var_os("FASTREC_TEST_CLIP").expect("FASTREC_TEST_CLIP"));
     let dir = TestDir::new("real");
     let (file, old) = (fs::read(&source).unwrap(), movie(&source));
     let track = old.video().unwrap();

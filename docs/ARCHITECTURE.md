@@ -1,18 +1,18 @@
 # Architecture
 
-Rewarp is two Windows programs built from one Cargo package, and a Setup.
+FastRec is two Windows programs built from one Cargo package, and a Setup.
 
 | Binary | Source | Role |
 |---|---|---|
-| `rewarp.exe` | `src/bin/rewarp/` | The window: library, player, editor, settings. |
-| `rewarp-recorder.exe` | `src/bin/rewarp_recorder/` | Windowless background service: capture, replay buffer, saving clips, the clip database. |
-| `Rewarp-Setup-x64.exe` | `installer/setup.iss` | Setup, made with [Inno Setup](https://jrsoftware.org/isinfo.php) by `tools/setup.ps1`. Its window is in `installer/window.pas`. Installs, updates and removes both programs for one user, without an administrator. Closes them the way the tray menu does and never touches clips. `tools/test-setup.ps1` tries it out. |
+| `fastrec.exe` | `src/bin/fastrec/` | The window: library, player, editor, settings. |
+| `fastrec-recorder.exe` | `src/bin/fastrec_recorder/` | Windowless background service: capture, replay buffer, saving clips, the clip database. |
+| `FastRec-Setup-x64.exe` | `installer/setup.iss` | Setup, made with [Inno Setup](https://jrsoftware.org/isinfo.php) by `tools/setup.ps1`. Its window is in `installer/window.pas`. Installs, updates and removes both programs for one user, without an administrator. Closes them the way the tray menu does and never touches clips. `tools/test-setup.ps1` tries it out. |
 
 The UI and the daemon talk over a named pipe using the types in `src/ipc.rs`
 (`Request` → daemon, `Reply` with a state snapshot ← daemon). The UI
 keeps running if the daemon restarts.
 
-## Recorder (`src/bin/rewarp_recorder/`)
+## Recorder (`src/bin/fastrec_recorder/`)
 
 | File | What it does |
 |---|---|
@@ -20,7 +20,7 @@ keeps running if the daemon restarts.
 | `core` | `DaemonCore`, the state behind the lock, and the snapshot sent to the UI. Settings are written in the background, always through `save_settings`. |
 | `capture_loop`, `audio_loop` | Feed picture and sound into the replay buffer. Both take what to record from `Live`, which looks at the core now and then without waiting for it. |
 | `saving`, `recording`, `screenshot` | Write a clip, a full recording or a still. |
-| `snip` + `snip/` | The screenshot key: `overlay` freezes the screen to mark an area or window (`choice`), then it is copied, saved and shown in a `card`, or recorded by `filming` (`DaemonCore::begin_area`: the capture cuts that part out). The quick key takes everything at once (`screenshot`). Win+Shift+S and Print Screen open it when Rewarp is the default app for `ms-screenclip` (`screenshot::app` in the library). |
+| `snip` + `snip/` | The screenshot key: `overlay` freezes the screen to mark an area or window (`choice`), then it is copied, saved and shown in a `card`, or recorded by `filming` (`DaemonCore::begin_area`: the capture cuts that part out). The quick key takes everything at once (`screenshot`). Win+Shift+S and Print Screen open it when FastRec is the default app for `ms-screenclip` (`screenshot::app` in the library). |
 | `screen_words` | Only with `auto-clips`. Reads the middle of the picture now and then for words like "ELIMINATED" (`auto_clip::words`, `read_text::built_in`). |
 | `requests` + `requests/` | Answers each `Request` from the UI: `clips`, `edits`, `settings`. |
 | `upkeep` | Every few seconds, whether a window is open or not: missing files, details in clip files, the backup shortly after every change, the Trash. Uses its own database connection; slow library work belongs here, never under the core lock. |
@@ -28,7 +28,7 @@ keeps running if the daemon restarts.
 | `lifecycle` | Wakes idle capture, audio and Discord workers on source or settings changes. Shutdown releases all waits. |
 | `hotkeys` | Registers the hotkeys with Windows (in games also with Shift and Ctrl held) and says when another program has one. The keyboard is never read; the window chooses hotkeys from its own messages. |
 | `talk_key` | Push to talk: looks at that one key, only while it is on and the microphone is recorded. |
-| `tray`, `menu`, `window` | The tray icon and its menu, and opening the Rewarp window on click. A second launch brings the existing window forward if Windows allows it. |
+| `tray`, `menu`, `window` | The tray icon and its menu, and opening the FastRec window on click. A second launch brings the existing window forward if Windows allows it. |
 | `hardware`, `discord` | Encoder checks, Discord status. |
 | `auto_clips` | Automatic clips, only built with Cargo feature `auto-clips`: asks League for its events, takes the game state CS2 and Dota 2 post to `127.0.0.1:3721`, and saves a clip after a kill. |
 | `crash` | Starts the recorder again when all of it crashes; single threads are restarted by `supervised` in `main`. |
@@ -40,9 +40,9 @@ Shared by all three binaries.
 | Module | What it does |
 |---|---|
 | `capture` + `capture/` | Screen capture (`sources` picks the way: the window, or a copy of the screen while a game has it to itself in exclusive full screen) and hardware encoding (`encoder`, its own thread in `worker`, textures handed over through `slots`). `hardware` picks the graphics card: the one chosen by name (`video.gpu`), else the main one. The recorder keeps the answer in `core.hardware`, looks again when cards come or go (`watch_hardware`), and the pipeline opens on that card. A game in exclusive full screen on another card's screen is recorded on that card, as only it can copy the screen. |
-| `photo` | Marks on a screenshot, cutting, turning, undo. Drawn by the processor into the pixels, so the file looks like the editor (`src/bin/rewarp/ui/photo.rs`). |
-| `screenshot` + `screenshot/` | Still pictures as PNG. `original` keeps what an edited one looked like, `small` its small version, `trash` the deleted ones; `app` offers Rewarp to Windows for Win+Shift+S. |
-| `read_text` + `read_text/` | Reads text in a picture: `built_in` with what Windows has, `models` the optional download for more languages. `by_app`: the recorder has the app do it (`rewarp.exe --read-text`), so the recognition is not part of the recorder. |
+| `photo` | Marks on a screenshot, cutting, turning, undo. Drawn by the processor into the pixels, so the file looks like the editor (`src/bin/fastrec/ui/photo.rs`). |
+| `screenshot` + `screenshot/` | Still pictures as PNG. `original` keeps what an edited one looked like, `small` its small version, `trash` the deleted ones; `app` offers FastRec to Windows for Win+Shift+S. |
+| `read_text` + `read_text/` | Reads text in a picture: `built_in` with what Windows has, `models` the optional download for more languages. `by_app`: the recorder has the app do it (`fastrec.exe --read-text`), so the recognition is not part of the recorder. |
 | `canvas` | A picture in memory that GDI can draw into. |
 | `ring_buffer` | The replay buffer. Footage survives a new window, size or encoder: each encoder start is marked as a stream (`begin_stream`), and `ring_buffer::parts` joins streams with the same format and headers into one clip, or makes one clip each. Never `clear` it because settings changed. What does not fit into the memory limit waits in files (`ring_buffer::overflow`); its thread is `run_overflow` in `capture_loop`. |
 | `limits` | How much of the PC may be used: cores for the window (`cores`, and CPU sets for the whole process) and memory for the editors' pictures (`editing_bytes`). Ask here instead of `available_parallelism` or a constant of your own. |
@@ -92,9 +92,9 @@ Shared by all three binaries.
 | `auto_clip` | All builds understand existing marks and montages. With `auto-clips`, highlights (kill, multikill, ace, round won) from League's Live Client Data (`league`, read with WinHTTP in `live_client`) and Valve's Game State Integration (`gsi`; its cfg file in the game, `gsi_files`); `Combiner` makes one clip of a multikill. |
 | `updater`, `discord_rpc`, `log`, `app_icon` | Update checks, Discord status, logging, icons. |
 
-## The window (`src/bin/rewarp/`)
+## The window (`src/bin/fastrec/`)
 
-- `state.rs`: `RewarpUiState`, everything the window remembers between frames,
+- `state.rs`: `FastRecUiState`, everything the window remembers between frames,
   plus the IPC client and helpers that send requests (`state/`: `nav`, `viewer`,
   `recorder`, `pictures`, `player`: everything about the clip that plays).
 - `ui.rs`: `render_app` plus shared theme/text helpers. The screens live in
@@ -141,7 +141,7 @@ Use these instead of writing the same again.
 ## Where to put new code
 
 - A new reusable widget → `src/ui_kit/`.
-- A new screen or a screen rewrite → its own module under `src/bin/rewarp/ui/`.
+- A new screen or a screen rewrite → its own module under `src/bin/fastrec/ui/`.
 - Work that touches disk, capture or the database → the daemon, exposed
   through a new `Request` variant.
 - Pure logic you want to unit-test → a lib crate module with `#[cfg(test)]`

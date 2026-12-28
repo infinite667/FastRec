@@ -1,8 +1,8 @@
-//! Library backups: a small JSON file with everything Rewarp knows about
+//! Library backups: a small JSON file with everything FastRec knows about
 //! your clips that is not in the video files themselves (names, folders,
 //! favourites, the Trash's folders and a few library settings).
 //!
-//! Backups live inside the clips folder (`<clips>/Rewarp backups/`), so they
+//! Backups live inside the clips folder (`<clips>/FastRec backups/`), so they
 //! survive a Windows reinstall whenever the clips are on another drive, and
 //! travel with the clips if the folder is moved. The daemon writes an
 //! automatic one soon after every change and cleans up old ones; ones the user
@@ -27,22 +27,23 @@ const VERSION: u32 = 1;
 /// automatic ones).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    /// After changes, by Rewarp; old ones are cleaned up.
+    /// After changes, by FastRec; old ones are cleaned up.
     Automatic,
     /// "Back up now"; never cleaned up.
     Manual,
 }
 
 impl Kind {
-    /// Also when its name is from when this app was called Rewind.
+    /// Also when it comes from Rewarp or Rewind, which FastRec is made from.
     fn names(self, file: &str) -> bool {
-        file.starts_with(self.prefix()) || file.strip_prefix("rewind").is_some_and(|rest| self.prefix().strip_prefix("rewarp").is_some_and(|p| rest.starts_with(p)))
+        let what = self.prefix().trim_start_matches("fastrec");
+        ["fastrec", "rewarp", "rewind"].iter().any(|app| file.strip_prefix(app).is_some_and(|rest| rest.starts_with(what)))
     }
 
     const fn prefix(self) -> &'static str {
         match self {
-            Self::Automatic => "rewarp-backup-",
-            Self::Manual => "rewarp-manual-",
+            Self::Automatic => "fastrec-backup-",
+            Self::Manual => "fastrec-manual-",
         }
     }
 }
@@ -84,10 +85,10 @@ pub struct BackupClip {
 }
 
 /// Not hidden, so that people can find it.
-const FOLDER: &str = "Rewarp backups";
+const FOLDER: &str = "FastRec backups";
 
 /// Hidden folders older versions used, also from when this app was called Rewind.
-const OLD_FOLDERS: [&str; 2] = [".rewarp/backups", ".rewind/backups"];
+const OLD_FOLDERS: [&str; 2] = [".fastrec/backups", ".rewind/backups"];
 
 /// Where the backups are. Brings along the ones older versions left.
 pub fn backup_dir(clips_root: &Path) -> PathBuf {
@@ -241,7 +242,7 @@ pub fn last_backup_unix(clips_root: &Path) -> Option<i64> {
 
 pub fn read_backup(path: &Path) -> Result<LibraryBackup, String> {
     let bytes = fs::read(path).map_err(|e| format!("read backup: {e}"))?;
-    serde_json::from_slice(&bytes).map_err(|_| "This file is not a Rewarp backup".to_owned())
+    serde_json::from_slice(&bytes).map_err(|_| "This file is not a FastRec backup".to_owned())
 }
 
 /// The clips folder a backup file sits in. `None` for a file from elsewhere.
@@ -354,7 +355,7 @@ mod tests {
 
     #[test]
     fn only_automatic_backups_are_cleaned_up() {
-        let root = std::env::temp_dir().join(format!("rewarp_backup_kinds_{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("fastrec_backup_kinds_{}", std::process::id()));
         let dir = backup_dir(&root);
         fs::create_dir_all(&dir).unwrap();
         for i in 0..KEEP_NEWEST + 3 {
@@ -457,13 +458,13 @@ mod tests {
     #[test]
     fn hidden_backups_come_into_sight() {
         let root = crate::test_dir::TestDir::new("hidden_backups");
-        let old = root.join(".rewarp").join("backups");
+        let old = root.join(".fastrec").join("backups");
         fs::create_dir_all(&old).unwrap();
-        let name = "rewarp-manual-2026-12-20_11-00.json";
+        let name = "fastrec-manual-2026-12-20_11-00.json";
         fs::write(old.join(name), "{}").unwrap();
-        let new = root.join("Rewarp backups");
+        let new = root.join("FastRec backups");
         assert_eq!(list_backups(&root)[0].path, new.join(name));
-        assert!(!root.join(".rewarp").exists());
+        assert!(!root.join(".fastrec").exists());
         assert_eq!(clips_root_of(&new.join(name)).as_deref(), Some(&*root));
         assert_eq!(clips_root_of(&root.join("elsewhere").join(name)), None);
     }

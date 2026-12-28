@@ -9,17 +9,17 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use rewarp::clip_tag::{self, ClipTag};
-use rewarp::config::{
+use fastrec::clip_tag::{self, ClipTag};
+use fastrec::config::{
     normalize_loaded_config, AppConfig, ContainerFormat, VideoCodec,
 };
-use rewarp::library::{import_external_clips, ClipLibrary};
-use rewarp::remuxer::{
+use fastrec::library::{import_external_clips, ClipLibrary};
+use fastrec::remuxer::{
     edit_mp4_lossless, is_mix_track_name, save_packets,
     probe_mp4_audio_track_names, probe_mp4_metadata, ClipEditSpec, Mp4Metadata, MIX_TRACK_NAME,
 };
-use rewarp::ring_buffer::{CompressedRingBuffer, EncodedPacket, PacketTrack, StreamFormat};
-use rewarp::win_ffi::verbatim_path;
+use fastrec::ring_buffer::{CompressedRingBuffer, EncodedPacket, PacketTrack, StreamFormat};
+use fastrec::win_ffi::verbatim_path;
 use test_dir::TestDir;
 
 // ---- How the tests talk to the crate ----
@@ -334,11 +334,11 @@ fn settings_lock() -> MutexGuard<'static, ()> {
 fn impossible_settings_are_repaired() {
     assert_eq!(AppConfig::default().library.limit_gb, 50);
     let settings = AppConfig {
-        library: rewarp::config::LibrarySettings { limit_gb: 2, ..Default::default() },
-        replay: rewarp::config::ReplaySettings { after_secs: 7, ..Default::default() },
-        sound: rewarp::config::SoundSettings {
-            voice: rewarp::config::ProgramSound { volume: 250, ..Default::default() },
-            music: rewarp::config::ProgramSound { volume: 999, ..Default::default() },
+        library: fastrec::config::LibrarySettings { limit_gb: 2, ..Default::default() },
+        replay: fastrec::config::ReplaySettings { after_secs: 7, ..Default::default() },
+        sound: fastrec::config::SoundSettings {
+            voice: fastrec::config::ProgramSound { volume: 250, ..Default::default() },
+            music: fastrec::config::ProgramSound { volume: 999, ..Default::default() },
             ..Default::default()
         },
         ..AppConfig::default()
@@ -372,7 +372,7 @@ fn compress_size_is_kept() {
     let _lock = settings_lock();
     let folder = TestDir::new("compress");
     let settings = AppConfig {
-        sharing: rewarp::config::SharingSettings { mb: 50, ..Default::default() },
+        sharing: fastrec::config::SharingSettings { mb: 50, ..Default::default() },
         ..AppConfig::default()
     };
     settings.save_to_dir(&folder).unwrap();
@@ -384,8 +384,8 @@ fn damaged_settings_come_back_from_the_second_copy() {
     let _lock = settings_lock();
     let folder = TestDir::new("copy");
     let settings = AppConfig {
-        sharing: rewarp::config::SharingSettings { mb: 50, ..Default::default() },
-        library: rewarp::config::LibrarySettings { limit_gb: 77, ..Default::default() },
+        sharing: fastrec::config::SharingSettings { mb: 50, ..Default::default() },
+        library: fastrec::config::LibrarySettings { limit_gb: 77, ..Default::default() },
         ..AppConfig::default()
     };
     settings.save_to_dir(&folder).unwrap();
@@ -533,7 +533,7 @@ fn import_compares_contents() {
     assert_eq!(import(), (0, 2));
 }
 
-/// Rewarp writes its info into a clip and renames it. That must not make the
+/// FastRec writes its info into a clip and renames it. That must not make the
 /// original look new.
 #[test]
 fn import_knows_tagged_clips() {
@@ -585,7 +585,7 @@ fn panics_can_be_caught() {
 
 #[test]
 fn mix_tracks_are_known_by_name() {
-    for name in ["Master Mix", "Rewarp Mix", "rewarp mix"] {
+    for name in ["Master Mix", "FastRec Mix", "fastrec mix"] {
         assert!(is_mix_track_name(name), "{name}");
     }
     assert!(!is_mix_track_name("Game Audio"));
@@ -601,7 +601,7 @@ fn a_single_track_is_the_mix_and_stays_on() {
     for file in [&clip, &out] {
         let tracks = sound_tracks(file);
         assert_eq!(tracks.len(), 1);
-        assert_eq!(tracks[0].name, "Rewarp Mix");
+        assert_eq!(tracks[0].name, "FastRec Mix");
         assert_eq!(tracks[0].name, MIX_TRACK_NAME);
         assert!(tracks[0].on);
     }

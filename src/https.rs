@@ -102,11 +102,6 @@ pub fn download(url: &str, to: &Path, patience: Patience) -> Result<(), Fail> {
     })
 }
 
-/// Sends `body` once. Never follows a redirect, so it goes nowhere else.
-pub fn post_json(url: &str, body: &[u8], secs: u64) -> Result<(), Fail> {
-    request(url, "Content-Type: application/json", Some(body), secs, &mut |_| Ok(()))
-}
-
 fn keep_trying<T>(patience: Patience, mut attempt: impl FnMut() -> Result<T, Fail>) -> Result<T, Fail> {
     let mut left = patience.retries;
     loop {
@@ -164,7 +159,7 @@ fn ask(server: &Server, path: &str, headers: &str, body: Option<&[u8]>, secs: u6
     // SAFETY: the handles are checked, and closed in the opposite order they
     // are made in; strings and buffers outlive the calls that use them.
     unsafe {
-        let session = handle(WinHttpOpen(w!("Rewarp"), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, PCWSTR::null(), PCWSTR::null(), 0))?;
+        let session = handle(WinHttpOpen(w!("FastRec"), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, PCWSTR::null(), PCWSTR::null(), 0))?;
         // Without it, a PC whose IPv6 leads nowhere waits for that first.
         let on = 1_u32.to_ne_bytes();
         let _ = WinHttpSetOption(Some(session.0), WINHTTP_OPTION_IPV6_FAST_FALLBACK, Some(&on));
@@ -235,7 +230,7 @@ mod tests {
 
     #[test]
     fn only_plain_https_addresses_are_used() {
-        assert_eq!(split("https://rewarp.app"), Some(("rewarp.app", "/")));
+        assert_eq!(split("https://example.com"), Some(("example.com", "/")));
         assert_eq!(split("https://github.com/a/b?c=1"), Some(("github.com", "/a/b?c=1")));
         for wrong in ["http://github.com/a", "github.com", "https://", "https://a@b.com/", "https://a.com:99/", "https://a.com/b c", "https://a.com\\@b.com/"] {
             assert_eq!(split(wrong), None, "{wrong}");
@@ -302,17 +297,17 @@ mod tests {
     fn github_answers() {
         let began = Instant::now();
         let once = Patience { secs: 60, retries: 0 };
-        let json = get("https://api.github.com/repos/reqonn/Rewarp/releases/latest", "Accept: application/vnd.github+json", once).unwrap();
+        let json = get("https://api.github.com/repos/infinite667/FastRec/releases/latest", "Accept: application/vnd.github+json", once).unwrap();
         assert!(String::from_utf8(json).unwrap().contains("tag_name"));
         println!("first answer after {:?}", began.elapsed());
-        let file = std::env::temp_dir().join(format!("rewarp-https-{}.txt", std::process::id()));
+        let file = std::env::temp_dir().join(format!("fastrec-https-{}.txt", std::process::id()));
         // Moves to another host on the way.
-        let list = "https://github.com/reqonn/Rewarp/releases/latest/download/Rewarp-Setup-x64.exe.sha256";
+        let list = "https://github.com/infinite667/FastRec/releases/latest/download/FastRec-Setup-x64.exe.sha256";
         download(list, &file, once).unwrap();
         let words = std::fs::read_to_string(&file).unwrap();
         std::fs::remove_file(&file).unwrap();
-        assert!(words.contains("Rewarp-Setup-x64.exe"), "{words}");
-        assert_eq!(get("https://github.com/reqonn/Rewarp/nothing-here", "", once), Err(Fail::Status(404)));
+        assert!(words.contains("FastRec-Setup-x64.exe"), "{words}");
+        assert_eq!(get("https://github.com/infinite667/FastRec/nothing-here", "", once), Err(Fail::Status(404)));
         assert!(get("https://expired.badssl.com/", "", once).is_err(), "a certificate that is over");
     }
 }

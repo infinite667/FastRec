@@ -23,7 +23,7 @@ pub mod photo;
 pub mod read_text;
 pub mod screenshot;
 
-// What Rewarp knows: settings, clips, games.
+// What FastRec knows: settings, clips, games.
 pub mod backup;
 pub mod config;
 pub mod game_detector;

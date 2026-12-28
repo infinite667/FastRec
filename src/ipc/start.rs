@@ -12,9 +12,9 @@ use super::{send_request, Request};
 /// The mutex that a running recorder holds. One for tests has its own.
 pub fn recorder_mutex(scripted: bool) -> PCWSTR {
     if scripted {
-        w!("Local\\RewarpCaptureDaemonSingleton-Dev")
+        w!("Local\\FastRecCaptureDaemonSingleton-Dev")
     } else {
-        w!("Local\\RewarpCaptureDaemonSingleton")
+        w!("Local\\FastRecCaptureDaemonSingleton")
     }
 }
 

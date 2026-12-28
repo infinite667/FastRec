@@ -3,7 +3,7 @@
 targets = ["x86_64-pc-windows-msvc"]
 
 [advisories]
-# Only for problems that cannot reach Rewarp, each with the reason.
+# Only for problems that cannot reach FastRec, each with the reason.
 ignore = []
 
 [bans]

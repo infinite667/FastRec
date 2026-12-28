@@ -1,4 +1,4 @@
-//! Made-up input for scripted checks of a window, see `src/bin/rewarp/dev.rs` for the
+//! Made-up input for scripted checks of a window, see `src/bin/fastrec/dev.rs` for the
 //! switches and `tools/shot.ps1` for how they are used.
 
 pub fn var(name: &str) -> Option<String> {
@@ -6,19 +6,19 @@ pub fn var(name: &str) -> Option<String> {
 }
 
 pub fn has_input() -> bool {
-    std::env::var_os("REWARP_DEV_INPUT").is_some()
+    std::env::var_os("FASTREC_DEV_INPUT").is_some()
 }
 
-/// `REWARP_DEV_ALONE`: a recorder for tests, beside the real one and out of its
+/// `FASTREC_DEV_ALONE`: a recorder for tests, beside the real one and out of its
 /// way. Put it in a folder with a `portable.flag`, for data of its own.
 pub fn alone() -> bool {
     static ALONE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ALONE.get_or_init(|| var("REWARP_DEV_ALONE").is_some())
+    *ALONE.get_or_init(|| var("FASTREC_DEV_ALONE").is_some())
 }
 
-/// Window position from `REWARP_DEV_POS`, if set.
+/// Window position from `FASTREC_DEV_POS`, if set.
 pub fn window_pos() -> Option<[f32; 2]> {
-    let v = var("REWARP_DEV_POS")?;
+    let v = var("FASTREC_DEV_POS")?;
     let (x, y) = v.split_once(',')?;
     Some([x.trim().parse().ok()?, y.trim().parse().ok()?])
 }
@@ -40,7 +40,7 @@ pub struct Script {
 impl Script {
     pub fn feed(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         use egui::{Event, Key, Modifiers, PointerButton, Vec2};
-        let steps = self.steps.get_or_insert_with(|| var("REWARP_DEV_INPUT").map(|s| s.split(';').map(|s| s.trim().to_owned()).collect()).unwrap_or_default());
+        let steps = self.steps.get_or_insert_with(|| var("FASTREC_DEV_INPUT").map(|s| s.split(';').map(|s| s.trim().to_owned()).collect()).unwrap_or_default());
         for e in &raw.events {
             let Event::Screenshot { image, .. } = e else { continue };
             if let Some(path) = self.picture.take() {

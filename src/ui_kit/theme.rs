@@ -1,9 +1,12 @@
 //! Design tokens. The only place colours, radii, spacing and type sizes are defined.
 //!
-//! Style rules (from the design review):
+//! The look is that of a stopwatch: petrol dials, bone-white marks, and one orange
+//! hand that always points at what counts now. See `DESIGN.md` and `ui_kit::dial`.
+//!
+//! Style rules:
 //! - Surfaces are separated by tone, not borders. Borders only on floating
 //!   layers (dialogs, menus, popovers).
-//! - Navigation and buttons are greyscale. The main button is white.
+//! - Navigation and buttons are petrol and bone. The main button is bone.
 //! - The accent colour is reserved for "live" state: toggles, tick-boxes,
 //!   the playhead, recording indicators.
 
@@ -28,56 +31,56 @@ pub mod color {
     use egui::Color32;
 
     /// Content frame (the rounded panel inset in the window).
-    pub const BG: Color32 = Color32::from_rgb(11, 11, 12);
+    pub const BG: Color32 = Color32::from_rgb(12, 27, 30);
     /// Window background: behind the rail, library panel and frame.
-    pub const SIDE: Color32 = Color32::from_rgb(0, 0, 0);
+    pub const SIDE: Color32 = Color32::from_rgb(6, 17, 20);
     /// The line around the picture in the editor: shows where it ends on black.
-    pub const PICTURE_EDGE: Color32 = Color32::from_rgb(74, 74, 80);
+    pub const PICTURE_EDGE: Color32 = Color32::from_rgb(62, 88, 92);
     /// Cards, inputs, grouped setting blocks.
-    pub const SURFACE: Color32 = Color32::from_rgb(20, 20, 21);
+    pub const SURFACE: Color32 = Color32::from_rgb(18, 37, 41);
     /// Secondary buttons, selected rows, dropdowns.
-    pub const RAISED: Color32 = Color32::from_rgb(29, 29, 31);
+    pub const RAISED: Color32 = Color32::from_rgb(26, 49, 54);
     /// Hover state for anything on `RAISED` or `SURFACE`.
-    pub const HOVER: Color32 = Color32::from_rgb(38, 38, 41);
+    pub const HOVER: Color32 = Color32::from_rgb(35, 62, 67);
     /// Back of a button without one of its own (icon buttons, Cancel) under the
     /// pointer. Let through, so it is lighter than whatever it lies on.
-    pub const HOVER_VEIL: Color32 = Color32::from_rgba_premultiplied(24, 24, 26, 24);
+    pub const HOVER_VEIL: Color32 = Color32::from_rgba_premultiplied(16, 26, 28, 24);
     /// Dialogs, menus, popovers.
-    pub const POPOVER: Color32 = Color32::from_rgb(30, 30, 33);
+    pub const POPOVER: Color32 = Color32::from_rgb(23, 44, 49);
     /// Right-click menus and dropdown lists: darker than pop-outs, with a
     /// visible edge and dividers, and brighter text.
-    pub const MENU: Color32 = Color32::from_rgb(17, 17, 19);
-    pub const MENU_EDGE: Color32 = Color32::from_rgb(46, 46, 51);
-    pub const MENU_DIVIDER: Color32 = Color32::from_rgb(50, 50, 55);
-    pub const MENU_HOVER: Color32 = Color32::from_rgb(36, 36, 40);
-    pub const TEXT_BRIGHT: Color32 = Color32::from_rgb(250, 250, 252);
+    pub const MENU: Color32 = Color32::from_rgb(11, 25, 28);
+    pub const MENU_EDGE: Color32 = Color32::from_rgb(41, 68, 73);
+    pub const MENU_DIVIDER: Color32 = Color32::from_rgb(40, 64, 69);
+    pub const MENU_HOVER: Color32 = Color32::from_rgb(28, 52, 57);
+    pub const TEXT_BRIGHT: Color32 = Color32::from_rgb(255, 252, 243);
     /// Inset box inside a pop-out (status area, hotkey field).
-    pub const INSET: Color32 = Color32::from_rgb(8, 8, 9);
+    pub const INSET: Color32 = Color32::from_rgb(5, 14, 17);
     /// Border for floating layers only.
-    pub const LINE: Color32 = Color32::from_rgb(42, 42, 45);
+    pub const LINE: Color32 = Color32::from_rgb(41, 66, 71);
     /// Edge of the content frame and of cards: dark, never white.
-    pub const FRAME_LINE: Color32 = Color32::from_rgb(29, 29, 33);
+    pub const FRAME_LINE: Color32 = Color32::from_rgb(28, 49, 54);
     /// Hairline divider inside a surface (e.g. between setting rows).
-    pub const LINE_SOFT: Color32 = Color32::from_rgb(27, 27, 30);
+    pub const LINE_SOFT: Color32 = Color32::from_rgb(27, 48, 53);
     /// Thin edge around a hovered clip card.
-    pub const CARD_EDGE_HOVER: Color32 = Color32::from_rgb(72, 72, 78);
+    pub const CARD_EDGE_HOVER: Color32 = Color32::from_rgb(74, 104, 108);
     /// Grey buttons on dialogs and pop-outs, where `RAISED` would not be seen,
     /// and their hover.
-    pub const GREY_BUTTON: Color32 = Color32::from_rgb(48, 48, 53);
-    pub const GREY_BUTTON_HOVER: Color32 = Color32::from_rgb(60, 60, 66);
+    pub const GREY_BUTTON: Color32 = Color32::from_rgb(42, 69, 75);
+    pub const GREY_BUTTON_HOVER: Color32 = Color32::from_rgb(54, 84, 90);
     /// Key caps in the top bar and settings.
-    pub const KEYCAP: Color32 = Color32::from_rgb(40, 40, 43);
+    pub const KEYCAP: Color32 = Color32::from_rgb(38, 64, 69);
     /// Full-screen dimming behind a dialog.
     pub const SCRIM: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 150);
 
-    pub const TEXT: Color32 = Color32::from_rgb(236, 236, 239);
-    pub const TEXT_MUTED: Color32 = Color32::from_rgb(160, 160, 168);
-    pub const TEXT_DIM: Color32 = Color32::from_rgb(102, 102, 110);
+    pub const TEXT: Color32 = Color32::from_rgb(240, 236, 224);
+    pub const TEXT_MUTED: Color32 = Color32::from_rgb(160, 178, 177);
+    pub const TEXT_DIM: Color32 = Color32::from_rgb(104, 128, 129);
     /// Text drawn on a white (primary) button.
-    pub const ON_PRIMARY: Color32 = Color32::from_rgb(12, 12, 13);
+    pub const ON_PRIMARY: Color32 = Color32::from_rgb(20, 14, 8);
     /// Primary (white) button and its hover.
-    pub const PRIMARY: Color32 = Color32::from_rgb(236, 236, 239);
-    pub const PRIMARY_HOVER: Color32 = Color32::from_rgb(255, 255, 255);
+    pub const PRIMARY: Color32 = Color32::from_rgb(240, 236, 224);
+    pub const PRIMARY_HOVER: Color32 = Color32::from_rgb(255, 252, 243);
 
     pub const DANGER: Color32 = Color32::from_rgb(255, 77, 77);
     pub const DANGER_BG: Color32 = Color32::from_rgba_premultiplied(41, 8, 8, 41);
@@ -92,11 +95,11 @@ pub mod color {
     /// Accent, used sparingly: switches that are on, ticks, small dots, the
     /// playhead and the button that saves your work. Selections and sliders
     /// are white or grey.
-    pub const ACCENT_DEFAULT: Color32 = Color32::from_rgb(182, 240, 60);
-    /// The lime main button (saving your work) under the pointer.
-    pub const ACCENT_HOVER: Color32 = Color32::from_rgb(199, 250, 94);
-    /// Soft accent tint behind a tick in a notification (premultiplied, ~14%).
-    pub const ACCENT_SOFT: Color32 = Color32::from_rgba_premultiplied(25, 34, 8, 36);
+    pub const ACCENT_DEFAULT: Color32 = Color32::from_rgb(255, 128, 56);
+    /// The orange main button (saving your work) under the pointer.
+    pub const ACCENT_HOVER: Color32 = Color32::from_rgb(255, 152, 92);
+    /// Soft accent tint behind a tick in a notification (premultiplied, ~15%).
+    pub const ACCENT_SOFT: Color32 = Color32::from_rgba_premultiplied(38, 19, 8, 38);
 }
 
 /// Colours of the editor's tracks, so every kind is known at a glance: a deep
@@ -150,8 +153,8 @@ pub mod space {
 /// Corner radii.
 pub mod radius {
     pub const SM: f32 = 6.0;
-    pub const MD: f32 = 8.0;
-    pub const LG: f32 = 12.0;
+    pub const MD: f32 = 9.0;
+    pub const LG: f32 = 16.0;
 }
 
 /// Fixed component sizes.
@@ -165,15 +168,28 @@ pub mod size {
 }
 
 /// Font family names registered by [`super::fonts::install`].
-pub const SEMIBOLD: &str = "rewarp-semibold";
+pub const SEMIBOLD: &str = "fastrec-semibold";
 
 pub fn semibold() -> FontFamily {
     FontFamily::Name(SEMIBOLD.into())
 }
 
+/// The letters of gauges and road signs (Bahnschrift, part of Windows): for
+/// titles, times and other numbers that are read at a glance.
+pub const GAUGE: &str = "fastrec-gauge";
+
+pub fn gauge() -> FontFamily {
+    FontFamily::Name(GAUGE.into())
+}
+
 /// Type scale.
 pub mod text {
-    use super::{semibold, FontFamily, FontId};
+    use super::{gauge, semibold, FontFamily, FontId};
+
+    /// Large numbers on a dial.
+    pub fn reading(size: f32) -> FontId {
+        FontId::new(size, gauge())
+    }
 
     pub fn caption() -> FontId {
         FontId::new(12.0, FontFamily::Proportional)
@@ -185,16 +201,16 @@ pub mod text {
         FontId::new(13.0, semibold())
     }
     pub fn title() -> FontId {
-        FontId::new(15.0, semibold())
+        FontId::new(16.0, gauge())
     }
     pub fn heading() -> FontId {
-        FontId::new(20.0, semibold())
+        FontId::new(22.0, gauge())
     }
-    /// Top navigation bar labels (a touch larger, like Medal's).
+    /// Top navigation bar labels.
     pub fn nav() -> FontId {
         FontId::new(14.5, semibold())
     }
-    /// Right-click and dropdown menu rows (larger than body, like Medal).
+    /// Right-click and dropdown menu rows (larger than body).
     pub fn menu() -> FontId {
         FontId::new(14.5, FontFamily::Proportional)
     }
@@ -207,7 +223,7 @@ pub mod text {
 /// Picks dark or light text so it stays readable on `bg`.
 pub fn contrasting_text(bg: Color32) -> Color32 {
     let lum = 0.299 * bg.r() as f32 + 0.587 * bg.g() as f32 + 0.114 * bg.b() as f32;
-    if lum > 175.0 {
+    if lum > 145.0 {
         color::ON_PRIMARY
     } else {
         Color32::WHITE

@@ -1,21 +1,21 @@
 [package]
-name = "rewarp"
-version = "2.5.6"
+name = "fastrec"
+version = "1.0.0"
 edition = "2021"
 license = "GPL-3.0-only"
 description = "Lightweight Windows 11 native instant-replay capture daemon and ephemeral UI host"
 
 [lib]
-name = "rewarp"
+name = "fastrec"
 path = "src/lib.rs"
 
 [[bin]]
-name = "rewarp"
-path = "src/bin/rewarp/main.rs"
+name = "fastrec"
+path = "src/bin/fastrec/main.rs"
 
 [[bin]]
-name = "rewarp-recorder"
-path = "src/bin/rewarp_recorder/main.rs"
+name = "fastrec-recorder"
+path = "src/bin/fastrec_recorder/main.rs"
 
 [features]
 auto-clips = []

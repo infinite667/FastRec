@@ -1,4 +1,4 @@
-//! Drives a recorder that runs with `REWARP_DEV_ALONE`, from start to clip.
+//! Drives a recorder that runs with `FASTREC_DEV_ALONE`, from start to clip.
 //! How to run it is in `tools/live.ps1`.
 
 use super::*;

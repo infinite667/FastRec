@@ -36,12 +36,12 @@ enum Choice {
 
 /// Asks where clips should be stored.
 pub fn pick_folder_dialog(initial_dir: &str) -> Option<String> {
-    pick("Select Rewarp Clips Folder", Choice::Folder, initial_dir)
+    pick("Select FastRec Clips Folder", Choice::Folder, initial_dir)
 }
 
 /// Asks for a backup of settings and library to restore.
 pub fn pick_backup_file_dialog(initial_dir: &str) -> Option<String> {
-    pick("Choose a Rewarp backup", Choice::File(None), initial_dir)
+    pick("Choose a FastRec backup", Choice::File(None), initial_dir)
 }
 
 /// Asks where the selected clips should be copied to.
@@ -169,7 +169,7 @@ mod tests {
         let temp = std::env::temp_dir();
         let temp = temp.to_str().expect("temp folder").trim_end_matches('\\');
         assert_eq!(start_folder(&format!("  {temp} ")), Some(temp.into()));
-        let missing = format!(r"{temp}\no such rewarp folder\deeper");
+        let missing = format!(r"{temp}\no such fastrec folder\deeper");
         assert_eq!(start_folder(&missing), Some(temp.into()));
         let slashes = temp.replace('\\', "/");
         assert_eq!(start_folder(&slashes), Some(temp.into()));
@@ -179,7 +179,7 @@ mod tests {
     fn windows_decides_when_there_is_nothing_to_start_in() {
         assert_eq!(start_folder(""), None);
         assert_eq!(start_folder("   "), None);
-        assert_eq!(start_folder("no such rewarp folder"), None);
+        assert_eq!(start_folder("no such fastrec folder"), None);
     }
 
     #[test]

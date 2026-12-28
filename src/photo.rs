@@ -24,7 +24,7 @@ pub use sheets::{Sheet, FIRST};
 
 /// The photo editor can be open on its own, as a process beside the app.
 pub const PHOTO_ARG: &str = "--photo";
-pub const WINDOW_TITLE: &str = "Rewarp Photo";
+pub const WINDOW_TITLE: &str = "FastRec Photo";
 
 /// Whether it is. An installer would end it, and what is not saved is gone.
 pub fn window_is_open() -> bool {
@@ -32,7 +32,7 @@ pub fn window_is_open() -> bool {
     let title = crate::win_ffi::to_wide_null(WINDOW_TITLE);
     // SAFETY: a plain call; the title lives until it returns.
     let window = unsafe { FindWindowW(None, PCWSTR(title.as_ptr())) };
-    window.is_ok_and(|window| crate::win_ffi::is_hwnd_process_exe(window, "rewarp.exe"))
+    window.is_ok_and(|window| crate::win_ffi::is_hwnd_process_exe(window, "fastrec.exe"))
 }
 
 /// Gives back the memory of what was kept to draw faster. For when a picture is

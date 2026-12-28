@@ -1,6 +1,6 @@
-//! Rewarp's own info inside each clip file, so a clip still knows its game,
+//! FastRec's own info inside each clip file, so a clip still knows its game,
 //! name, folder and favourite after a reinstall or after the files were
-//! moved around outside Rewarp.
+//! moved around outside FastRec.
 //!
 //! It is one MP4 `uuid` box (ISO BMFF's extension box; players skip boxes
 //! they don't know) holding a little JSON, kept as the last box of the file.
@@ -117,7 +117,7 @@ pub fn read(path: &Path) -> Option<ClipTag> {
 }
 
 /// Length of a clip file without the tag at its end: what stays the same when
-/// Rewarp files, renames or favourites it.
+/// FastRec files, renames or favourites it.
 pub fn content_len(path: &Path) -> u64 {
     let Ok(mut f) = File::open(path) else { return 0 };
     let len = f.metadata().map_or(0, |m| m.len());
@@ -180,7 +180,7 @@ mod tests {
 
     #[test]
     fn write_read_replace() {
-        let dir = std::env::temp_dir().join(format!("rewarp_tag_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fastrec_tag_test_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("a.mp4");
         fake_mp4(&p);

@@ -1,5 +1,5 @@
 //! Names and places: which folder a clip belongs in, what its files are
-//! called, and whether a title was typed by a person or made up by Rewarp.
+//! called, and whether a title was typed by a person or made up by FastRec.
 //!
 //! Apart from [`ensure_thumbnail`], [`unique_path`] and [`remove_empty_dirs`],
 //! everything here only looks at text and never touches the disk.
@@ -164,7 +164,7 @@ pub fn sanitize_filename(name: &str) -> String {
     // file would then not be found under the name we remember.
     let clean = allowed.trim_matches(|c: char| c == '.' || c.is_whitespace());
     if clean.is_empty() {
-        return "Rewarp_Clip".to_string();
+        return "FastRec_Clip".to_string();
     }
     if is_device_name(clean) {
         return format!("{clean}_clip");
@@ -247,7 +247,7 @@ pub fn remove_empty_dirs(dir: &Path, clips_root: &Path) {
 
 // ---- Titles and games ----------------------------------------------------
 
-/// Whether Rewarp made this title up, as opposed to the user typing it.
+/// Whether FastRec made this title up, as opposed to the user typing it.
 pub fn is_auto_title(title: &str, game: &str) -> bool {
     let title = title.trim();
     title.is_empty() || is_numbered_title(title, game) || is_dated_title(title, game)
@@ -357,8 +357,8 @@ mod tests {
             ("  ..x.. ", "x"),
             ("x .", "x"),
             ("x . . ", "x"),
-            ("", "Rewarp_Clip"),
-            (" ... ", "Rewarp_Clip"),
+            ("", "FastRec_Clip"),
+            (" ... ", "FastRec_Clip"),
             ("???", "___"),
             ("a\tb", "a_b"),
             ("con", "con_clip"),
@@ -398,7 +398,7 @@ mod tests {
         let root = p(r"C:\Clips");
         for (collection, game, expected) in [
             (Some("Aces/Best"), "x", r"C:\Clips\Aces\Best"),
-            (Some("Aces/ /../b?"), "x", r"C:\Clips\Aces\Rewarp_Clip\b_"),
+            (Some("Aces/ /../b?"), "x", r"C:\Clips\Aces\FastRec_Clip\b_"),
             (None, "Valorant", r"C:\Clips\Valorant"),
             (None, " ", r"C:\Clips\Desktop"),
         ] {

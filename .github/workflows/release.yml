@@ -6,9 +6,8 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v2.0.0)"
+        description: "Release tag (e.g. v1.0.0)"
         required: true
-        default: "v2.0.0"
       programs_from:
         description: "Number of an earlier run with the same tag, to make only Setup again from its programs"
         required: false
@@ -71,31 +70,31 @@ jobs:
           function Confirm-Ok { if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
           if (-not $env:BUILT) {
             New-Item -ItemType Directory -Force -Path dist | Out-Null
-            cargo build --release --locked --bin rewarp --bin rewarp-recorder
+            cargo build --release --locked --bin fastrec --bin fastrec-recorder
             Confirm-Ok
-            Copy-Item target/release/rewarp.exe dist/rewarp.exe -Force
-            Copy-Item target/release/rewarp-recorder.exe dist/rewarp-recorder.exe -Force
-            ./tools/sign.ps1 dist/rewarp.exe dist/rewarp-recorder.exe
+            Copy-Item target/release/fastrec.exe dist/fastrec.exe -Force
+            Copy-Item target/release/fastrec-recorder.exe dist/fastrec-recorder.exe -Force
+            ./tools/sign.ps1 dist/fastrec.exe dist/fastrec-recorder.exe
             Confirm-Ok
           }
           ./tools/setup.ps1
           Confirm-Ok
-          ./tools/sign.ps1 dist/Rewarp-Setup-x64.exe
+          ./tools/sign.ps1 dist/FastRec-Setup-x64.exe
           Confirm-Ok
-          $hash = (Get-FileHash -Algorithm SHA256 dist/Rewarp-Setup-x64.exe).Hash.ToLower()
-          "$hash  Rewarp-Setup-x64.exe" | Set-Content -Encoding Ascii dist/Rewarp-Setup-x64.exe.sha256
-          $md5 = (Get-FileHash -Algorithm MD5 dist/Rewarp-Setup-x64.exe).Hash.ToLower()
-          "$md5  Rewarp-Setup-x64.exe" | Set-Content -Encoding Ascii dist/Rewarp-Setup-x64.exe.md5
+          $hash = (Get-FileHash -Algorithm SHA256 dist/FastRec-Setup-x64.exe).Hash.ToLower()
+          "$hash  FastRec-Setup-x64.exe" | Set-Content -Encoding Ascii dist/FastRec-Setup-x64.exe.sha256
+          $md5 = (Get-FileHash -Algorithm MD5 dist/FastRec-Setup-x64.exe).Hash.ToLower()
+          "$md5  FastRec-Setup-x64.exe" | Set-Content -Encoding Ascii dist/FastRec-Setup-x64.exe.md5
 
-      # Setup makes the program that removes Rewarp again only on the PC. It is
+      # Setup makes the program that removes FastRec again only on the PC. It is
       # scanned like the others.
       - name: Install it once
         shell: pwsh
         run: |
-          $setup = Start-Process dist/Rewarp-Setup-x64.exe "/VERYSILENT /SUPPRESSMSGBOXES /DIR=`"$env:RUNNER_TEMP\Rewarp`"" -PassThru
+          $setup = Start-Process dist/FastRec-Setup-x64.exe "/VERYSILENT /SUPPRESSMSGBOXES /DIR=`"$env:RUNNER_TEMP\FastRec`"" -PassThru
           $null = $setup.Handle
           if (-not $setup.WaitForExit(120000) -or $setup.ExitCode) { Write-Host '::error::Setup does not work.'; exit 1 }
-          Copy-Item "$env:RUNNER_TEMP\Rewarp\unins000.exe" dist
+          Copy-Item "$env:RUNNER_TEMP\FastRec\unins000.exe" dist
 
       # Nobody sees it, and the app does not offer it, until it is published by
       # hand on GitHub. That does not build it again.
@@ -103,13 +102,13 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           draft: true
-          tag_name: ${{ github.event.inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || 'v2.0.0' }}
-          name: "Rewarp ${{ github.event.inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || 'v2.0.0' }}"
+          tag_name: ${{ github.event.inputs.tag }}
+          name: "FastRec ${{ github.event.inputs.tag }}"
           body_path: RELEASE_NOTES.md
           files: |
-            dist/Rewarp-Setup-x64.exe
-            dist/Rewarp-Setup-x64.exe.sha256
-            dist/Rewarp-Setup-x64.exe.md5
+            dist/FastRec-Setup-x64.exe
+            dist/FastRec-Setup-x64.exe.sha256
+            dist/FastRec-Setup-x64.exe.md5
 
       # For the workflow that scans again, and to report a false positive in one of
       # them: the file that is reported has to be the very same one.
@@ -118,8 +117,8 @@ jobs:
         with:
           name: programs-${{ github.event.inputs.tag }}
           path: |
-            dist/rewarp.exe
-            dist/rewarp-recorder.exe
+            dist/fastrec.exe
+            dist/fastrec-recorder.exe
             dist/unins000.exe
           if-no-files-found: error
 
@@ -130,5 +129,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          if [ -z "$VT_API_KEY" ]; then echo "::error::No VirusTotal key, so the draft is not scanned."; exit 1; fi
-          bash tools/virustotal.sh dist/Rewarp-Setup-x64.exe "$TAG" dist/rewarp.exe dist/rewarp-recorder.exe dist/unins000.exe
+          if [ -z "$VT_API_KEY" ]; then echo "::warning::No VirusTotal key (secret VT_API_KEY), so the draft is not scanned."; exit 0; fi
+          bash tools/virustotal.sh dist/FastRec-Setup-x64.exe "$TAG" dist/fastrec.exe dist/fastrec-recorder.exe dist/unins000.exe

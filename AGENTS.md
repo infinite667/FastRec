@@ -1,4 +1,4 @@
-# Working on Rewarp
+# Working on FastRec
 
 Instructions for anyone (human or AI agent) changing this repo. Read
 `docs/ARCHITECTURE.md` for how the pieces fit and `DESIGN.md` for how it should
@@ -50,7 +50,7 @@ and a whole-file format buries the real change. Format only what you touch.
    `menu_item` / `submenu`; pop-outs use `widgets::popout`; dropdowns use
    `widgets::dropdown`; every "x" is `ui_kit::close_button`. Hover must be visibly lighter (`color::HOVER` or
    `MENU_HOVER` on dark fills). No white outlines; tone-on-tone panels.
-6. **Green means "chosen" or "go".** Lime (`ACCENT_DEFAULT`, `ACCENT_SOFT`
+6. **Orange is the hand of the stopwatch.** It (`ACCENT_DEFAULT`, `ACCENT_SOFT`
    behind it) is for switches that are on, ticks, the chosen tile or filter,
    the icon of the open tool, the first entry of a menu and the main action of
    a screen (`Button::accent`, one at a time). Sliders, handles and frames are
@@ -72,7 +72,7 @@ and a whole-file format buries the real change. Format only what you touch.
 ## Code layout rules
 
 - New files stay under about 800 lines. A new screen gets its own
-  module under `src/bin/rewarp/ui/`.
+  module under `src/bin/fastrec/ui/`.
 - `src/` itself is the library that all programs share; what only one program
   needs goes into its folder in `src/bin/`.
 - Look at "Shared helpers" in `docs/ARCHITECTURE.md` before writing a helper.
@@ -85,7 +85,7 @@ and a whole-file format buries the real change. Format only what you touch.
 
 ## Performance rules
 
-Rewarp runs next to games, so the UI must be cheap.
+FastRec runs next to games, so the UI must be cheap.
 
 - Don't rebuild lists every frame. Cache derived data (filtered clips, game
   lists) and rebuild it only when the inputs change.

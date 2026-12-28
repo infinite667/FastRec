@@ -11,8 +11,8 @@ use super::{
 };
 use serde::{Deserialize, Serialize};
 
-/// Rewarp's own application at Discord, shown as "playing" there.
-pub const DEFAULT_DISCORD_APP_ID: &str = "1584129210803298368";
+/// FastRec's own application at Discord, shown as "playing" there.
+pub const DEFAULT_DISCORD_APP_ID: &str = "";
 pub(super) const DEFAULT_VOICE_APP: &str = "Discord.exe";
 pub(super) const DEFAULT_MUSIC_APP: &str = "Spotify.exe";
 /// How a hotkey that is not set is written.
@@ -67,7 +67,8 @@ group! {
         gpu: String = String::new(),
         rate_control: RateControl = RateControl::Cqp,
         /// For [`RateControl::Cqp`]; lower looks better.
-        quality: u32 = 19,
+        // Small enough for a chat, and hard to tell from the game itself.
+        quality: u32 = 23,
         /// For [`RateControl::Vbr`] and `Cbr`.
         mbps: u32 = 30,
         /// For [`RateControl::Vbr`].
@@ -78,7 +79,7 @@ group! {
         /// Stretches other shapes to 16:9.
         fill_wide: bool = false,
         pointer: bool = true,
-        /// Empty = the main screen, otherwise a name like `\\.\DISPLAY1`.
+        /// Empty = the screen in use, otherwise a name like `\\.\DISPLAY1`.
         screen: String = String::new(),
     }
 }
@@ -90,9 +91,10 @@ group! {
         length: ClipLength = ClipLength::Sec30,
         /// Seconds kept after the key press.
         after_secs: u32 = 0,
-        /// The desktop too, while no game runs.
-        desktop: bool = false,
-        follow_games: bool = false,
+        /// The desktop too, while no game is played.
+        desktop: bool = true,
+        /// A game takes the place of the desktop for as long as it is played.
+        follow_games: bool = true,
         bookmark_lead_secs: u32 = 3,
         /// Before a full recording starts.
         countdown_secs: u32 = 3,
@@ -250,6 +252,8 @@ group! {
     SharingSettings {
         // What Discord takes without Nitro.
         mb: u32 = 20,
+        /// Copying a bigger clip copies a smaller version of it. The clip stays as it is.
+        fit_copies: bool = true,
         height: u32 = 0,
         fps: u32 = 0,
     }
@@ -264,6 +268,8 @@ group! {
         /// Closing the window during a recording needs no explanation any more.
         close_without_notice: bool = false,
         autoplay: bool = true,
+        /// Newer versions are installed without asking, when nothing is under way.
+        auto_update: bool = true,
         sounds: bool = true,
         sound_volume: u32 = 100,
         /// Sounds the user has turned off one by one.
@@ -276,7 +282,7 @@ group! {
 }
 
 group! {
-    /// How much of the PC Rewarp may use.
+    /// How much of the PC FastRec may use.
     LimitSettings {
         /// Megabytes of memory for the replay; the rest is on the drive.
         /// 0 = goes by the PC.

@@ -1,64 +1,52 @@
 //! The logo, drawn at any size.
 
-// Accumulate the exact horizontal overlap of a span with each pixel.
-fn add_span(row: &mut [f32], left: f32, right: f32) {
-    let scale = row.len() as f32 / 64.0;
-    let (left, right) = (left * scale, right * scale);
-    let start = left.floor() as usize;
-    for (i, coverage) in row[start..right.ceil() as usize].iter_mut().enumerate() {
-        let x = (start + i) as f32;
-        *coverage += right.min(x + 1.0) - left.max(x);
-    }
-}
+/// The tile, the letter, and the dot of "recording" as the middle bar of the F.
+const TILE: [f32; 3] = [11.0, 36.0, 41.0];
+const LETTER: [f32; 3] = [240.0, 236.0, 224.0];
+const DOT: [f32; 3] = [255.0, 128.0, 56.0];
 
-// Cross sections of assets/logo/rewarp-mark.svg in its 64-unit viewBox.
-fn add_mark(row: &mut [f32], y: f32) {
-    if !(12.0..52.0).contains(&y) {
-        return;
-    }
-    let shift = (y - 32.0).abs() * 0.75;
-    add_span(row, 4.0 + shift, 16.0 + shift);
+/// How far the letter leans, as on something that moves.
+const LEAN: f32 = 0.22;
 
-    // The second chevron shares its upper stroke with the bowl of the R.
-    // The outer arc meets the diagonal leg at x = 48.
-    let dy = y - 26.0;
-    let join = (14.0_f32.powi(2) - 4.0_f32.powi(2)).sqrt();
-    let right = if dy <= join {
-        44.0 + (14.0 * 14.0 - dy * dy).sqrt()
-    } else {
-        48.0 + (dy - join) * 0.75
-    };
-    if dy.abs() < 5.0 {
-        add_span(row, 22.0 + shift, 33.25 + (31.0 - y) * 0.75);
-        add_span(row, 44.0 + (25.0 - dy * dy).sqrt(), right);
-    } else {
-        add_span(row, 22.0 + shift, right);
+/// What is at a point of the 64-unit square of assets/logo/fastrec-app-icon.svg:
+/// `None` outside of the tile.
+fn colour_at(x: f32, y: f32) -> Option<[f32; 3]> {
+    let (dx, dy) = (((x - 32.0).abs() - 17.0).max(0.0), ((y - 32.0).abs() - 17.0).max(0.0));
+    if dx * dx + dy * dy > 15.0 * 15.0 {
+        return None;
     }
+    // Upright again, a bar is a plain box.
+    let u = x + (y - 32.0) * LEAN;
+    let within = |left: f32, top: f32, right: f32, bottom: f32| (left..right).contains(&u) && (top..bottom).contains(&y);
+    if (x - 37.5).hypot(y - 35.0) < 8.5 {
+        return Some(DOT);
+    }
+    let letter = within(15.0, 12.0, 25.0, 52.0) || within(15.0, 12.0, 51.0, 22.0);
+    Some(if letter { LETTER } else { TILE })
 }
 
 /// The logo on its dark tile, `size` pixels wide, as RGBA.
 pub fn render_icon_rgba(size: u32) -> Vec<u8> {
-    const SAMPLES: usize = 16;
-    let size = size.max(1) as usize;
-    let mut rgba = Vec::with_capacity(size * size * 4);
-    let mut tile = vec![0.0; size];
-    let mut mark = vec![0.0; size];
+    let size = size.max(1);
+    // Small ones need more looks at each pixel for smooth edges.
+    let samples = if size <= 64 { 8 } else { 4 };
+    let unit = 64.0 / size as f32;
+    let step = unit / samples as f32;
+    let mut rgba = Vec::with_capacity((size * size * 4) as usize);
     for row in 0..size {
-        tile.fill(0.0);
-        mark.fill(0.0);
-        for sample in 0..SAMPLES {
-            let y = (row as f32 + (sample as f32 + 0.5) / SAMPLES as f32) * 64.0 / size as f32;
-            let dy = ((y - 32.0).abs() - 18.0).max(0.0);
-            let inset = 14.0 - (14.0 * 14.0 - dy * dy).sqrt();
-            add_span(&mut tile, inset, 64.0 - inset);
-            add_mark(&mut mark, y);
-        }
-        for (&alpha, &ink) in tile.iter().zip(&mark) {
-            let t = if alpha > 0.0 { ink / alpha } else { 0.0 };
-            let rg = (12.0 + 224.0 * t).round() as u8;
-            let b = (13.0 + 226.0 * t).round() as u8;
-            let a = (255.0 * alpha / SAMPLES as f32).round() as u8;
-            rgba.extend_from_slice(&[rg, rg, b, a]);
+        for column in 0..size {
+            let (mut sum, mut hits) = ([0.0_f32; 3], 0_u32);
+            for i in 0..samples * samples {
+                let x = column as f32 * unit + ((i % samples) as f32 + 0.5) * step;
+                let y = row as f32 * unit + ((i / samples) as f32 + 0.5) * step;
+                if let Some(colour) = colour_at(x, y) {
+                    hits += 1;
+                    sum.iter_mut().zip(colour).for_each(|(sum, part)| *sum += part);
+                }
+            }
+            let alpha = hits * 255 / (samples * samples);
+            rgba.extend(sum.map(|part| (part / hits.max(1) as f32).round() as u8));
+            rgba.push(alpha as u8);
         }
     }
     rgba
@@ -121,14 +109,14 @@ mod tests {
     }
 
     #[test]
-    fn small_icon_preserves_the_chevrons_and_counter() {
+    fn a_small_icon_still_shows_letter_and_dot() {
         let icon = RgbaImage::from_raw(16, 16, render_icon_rgba(16)).unwrap();
-        assert_eq!(icon[(0, 0)][3], 0);
-        assert_eq!(icon[(2, 7)].0, [236, 236, 239, 255]);
-        // The narrow diagonal gap includes partial coverage at 16px.
-        assert!(icon[(5, 7)][0] < 64);
-        assert_eq!(icon[(7, 7)].0, [236, 236, 239, 255]);
-        assert_eq!(icon[(10, 6)].0, [12, 12, 13, 255]);
+        assert_eq!(icon[(0, 0)][3], 0, "round corners");
+        let near = |x: u32, y: u32, colour: [f32; 3]| {
+            let dot = icon[(x, y)];
+            dot[3] == 255 && colour.iter().zip(dot.0).all(|(want, is)| (want - f32::from(is)).abs() < 40.0)
+        };
+        assert!(near(8, 4, LETTER) && near(9, 8, DOT) && near(9, 13, TILE));
     }
 
     // cargo test --lib app_icon::tests::write_logo_previews -- --ignored

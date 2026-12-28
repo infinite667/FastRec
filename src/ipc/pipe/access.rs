@@ -25,7 +25,7 @@ pub(super) fn own_folder() -> Option<PathBuf> {
 pub(super) fn is_trusted_program(program: &Path, own_folder: Option<&Path>) -> bool {
     let Ok(real) = program.canonicalize() else { return false };
     let is_named = |own: &&str| real.file_name().is_some_and(|name| name.eq_ignore_ascii_case(own));
-    let is_ours = ["rewarp.exe", RECORDER_EXE].iter().any(is_named);
+    let is_ours = ["fastrec.exe", RECORDER_EXE].iter().any(is_named);
     is_ours && real.parent().zip(own_folder).is_some_and(|(folder, own)| same_folder(folder, own))
 }
 
@@ -111,22 +111,22 @@ mod tests {
 
     #[test]
     fn own_programs_count_only_from_the_own_folder() {
-        let base = std::env::temp_dir().join(format!("rewarp-pipe-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("fastrec-pipe-{}", std::process::id()));
         let (own, other) = (base.join("Own"), base.join("other"));
         for folder in [&own, &other] {
             std::fs::create_dir_all(folder).unwrap();
-            for name in ["rewarp.exe", "Rewarp-Recorder.exe", "someone.exe"] {
+            for name in ["fastrec.exe", "FastRec-Recorder.exe", "someone.exe"] {
                 std::fs::write(folder.join(name), "").unwrap();
             }
         }
         let own_real = own.canonicalize().unwrap();
         let trusted = |path: PathBuf| is_trusted_program(&path, Some(&own_real));
-        assert!(trusted(own.join("rewarp.exe")));
-        assert!(trusted(base.join("OWN").join("REWARP-recorder.exe")));
+        assert!(trusted(own.join("fastrec.exe")));
+        assert!(trusted(base.join("OWN").join("FASTREC-recorder.exe")));
         assert!(!trusted(own.join("someone.exe")));
-        assert!(!trusted(other.join("rewarp.exe")));
-        assert!(!trusted(own.join("rewarp-setup.exe")), "does not exist");
-        assert!(!is_trusted_program(&own.join("rewarp.exe"), None));
+        assert!(!trusted(other.join("fastrec.exe")));
+        assert!(!trusted(own.join("fastrec-setup.exe")), "does not exist");
+        assert!(!is_trusted_program(&own.join("fastrec.exe"), None));
         std::fs::remove_dir_all(&base).unwrap();
     }
 }

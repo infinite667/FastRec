@@ -1,4 +1,4 @@
-//! How much of the PC Rewarp uses, for the log: when something gets slow or
+//! How much of the PC FastRec uses, for the log: when something gets slow or
 //! grows, a report shows it.
 
 use std::sync::Mutex;
@@ -56,7 +56,7 @@ impl std::fmt::Display for Use {
         let Self { memory, card, free, all } = self;
         let CardMemory { own, borrowed, allowed, .. } = card;
         let (videos, kept, handles) = (player::open_videos(), player::kept_frames_mb(), win_ffi::handle_count());
-        write!(f, "Rewarp uses {memory} MB ({kept} of them kept for pictures), {own} MB on the graphics card ({allowed} allowed) and {borrowed} MB beside it, ")?;
+        write!(f, "FastRec uses {memory} MB ({kept} of them kept for pictures), {own} MB on the graphics card ({allowed} allowed) and {borrowed} MB beside it, ")?;
         write!(f, "{videos} videos and {handles} handles open; the PC has {free} of {all} MB free")
     }
 }
@@ -190,6 +190,6 @@ mod tests {
         let now = Use::now();
         assert!(now.memory > 0 && (1..=now.all).contains(&now.free));
         assert!(win_ffi::handle_count() > 0 && win_ffi::processor_time() > Duration::ZERO);
-        assert!(now.to_string().starts_with("Rewarp uses "));
+        assert!(now.to_string().starts_with("FastRec uses "));
     }
 }

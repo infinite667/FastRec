@@ -206,7 +206,7 @@ mod tests {
     #[test]
     #[ignore = "downloads the models"]
     fn models_arrive() {
-        let dir = std::env::var("REWARP_TEXT_DIR").map(PathBuf::from).unwrap();
+        let dir = std::env::var("FASTREC_TEXT_DIR").map(PathBuf::from).unwrap();
         fetch_all(&dir).unwrap();
         assert!(MODELS.iter().all(|m| m.is_there(&dir)));
     }

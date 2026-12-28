@@ -79,7 +79,7 @@ mod tests {
 
     #[test]
     fn values_come_back_and_can_be_removed() {
-        let key = format!(r"Software\RewarpTest{}", std::process::id());
+        let key = format!(r"Software\FastRecTest{}", std::process::id());
         assert!(reg_set_string(HKEY_CURRENT_USER, &key, "Name", "Größe 1"));
         // SAFETY: each is as long as it says.
         let set = |name, kind, data: &[u8]| unsafe {

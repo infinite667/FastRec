@@ -1,5 +1,5 @@
 # Builds with --features dev for scripted input. -ExePath must point to a dev build.
-# Measures how much CPU and memory Rewarp uses, without disturbing whoever is
+# Measures how much CPU and memory FastRec uses, without disturbing whoever is
 # using the PC: the app opens off-screen and never takes focus (so it runs
 # in its "in the background" mode), settles, is measured, then closes.
 #
@@ -7,7 +7,7 @@
 #   powershell -ExecutionPolicy Bypass -File tools/perf.ps1 -Tab clips -Secs 30
 #
 # Prints CPU as a percentage of one core, working set and thread counts for
-# the UI (rewarp.exe) and the recorder (rewarp-recorder.exe).
+# the UI (fastrec.exe) and the recorder (fastrec-recorder.exe).
 param(
     [string]$ExePath = "",
     [string]$Tab = "",
@@ -18,18 +18,18 @@ $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $exe = $ExePath
 if (-not $exe) {
     $target = Join-Path $root "target\dev-tools"
-    $build = @("build", "--locked", "--features", "dev", "--bin", "rewarp", "--bin", "rewarp-recorder",
+    $build = @("build", "--locked", "--features", "dev", "--bin", "fastrec", "--bin", "fastrec-recorder",
                "--manifest-path", (Join-Path $root "Cargo.toml"), "--target-dir", $target)
     $build += "--release"
     cargo @build
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
-    $exe = Join-Path $target "release\rewarp.exe"
+    $exe = Join-Path $target "release\fastrec.exe"
 }
 
-Get-Process rewarp -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force
+Get-Process fastrec -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force
 Start-Sleep -Milliseconds 300
-$env:REWARP_DEV_POS = "-6000,40"
-$env:REWARP_DEV_TAB = $Tab
+$env:FASTREC_DEV_POS = "-6000,40"
+$env:FASTREC_DEV_TAB = $Tab
 Start-Process $exe -WindowStyle Normal
 Start-Sleep -Seconds $Settle
 
@@ -38,7 +38,7 @@ function Sample($name) {
     if (-not $p) { return $null }
     try { return @{ cpu = $p.TotalProcessorTime.TotalMilliseconds; ws = $p.WorkingSet64; th = $p.Threads.Count } } catch { return $null }
 }
-$names = "rewarp", "rewarp-recorder"
+$names = "fastrec", "fastrec-recorder"
 $before = @{}
 foreach ($n in $names) { $before[$n] = Sample $n }
 Start-Sleep -Seconds $Secs
@@ -50,4 +50,4 @@ foreach ($n in $names) {
         "{0,-14} not readable (not running, or elevated)" -f $n
     }
 }
-Get-Process rewarp -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force
+Get-Process fastrec -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force

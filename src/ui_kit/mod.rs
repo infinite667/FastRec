@@ -1,10 +1,11 @@
-//! Shared UI building blocks for every Rewarp window (app and installer).
+//! Shared UI building blocks for every FastRec window (app and installer).
 //!
 //! Screens compose these widgets instead of painting their own buttons,
 //! dialogs or colours. Every colour, radius, gap and font size lives in
 //! [`theme`], so a design change is a single edit. See `AGENTS.md`.
 
 pub mod button;
+pub mod dial;
 pub mod dialog;
 pub mod fonts;
 pub mod icons;

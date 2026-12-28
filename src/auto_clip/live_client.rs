@@ -49,7 +49,7 @@ impl LiveClient {
     pub fn new() -> Result<Self, String> {
         // SAFETY: plain WinHTTP calls with valid strings; handles are checked.
         unsafe {
-            let session = handle(WinHttpOpen(w!("Rewarp"), WINHTTP_ACCESS_TYPE_NO_PROXY, PCWSTR::null(), PCWSTR::null(), 0))?;
+            let session = handle(WinHttpOpen(w!("FastRec"), WINHTTP_ACCESS_TYPE_NO_PROXY, PCWSTR::null(), PCWSTR::null(), 0))?;
             // Short: the game answers at once or is not in a match.
             WinHttpSetTimeouts(session.0, 300, 300, 500, 800).map_err(|e| e.message())?;
             let connect = handle(WinHttpConnect(session.0, HOST, PORT, 0))?;

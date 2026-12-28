@@ -1,0 +1,448 @@
+//! The panel on the right: what belongs to the tool or mark in hand.
+
+use egui::{Align, Align2, CursorIcon, Id, Key, Layout, Pos2, Rect, RichText, Rounding, Sense, TextEdit, Ui, Vec2};
+use fastrec::photo::{Cover, Kind, Letters, Mark};
+use fastrec::ui_kit::theme::{color, radius, space, text};
+use fastrec::ui_kit::{self, icons};
+
+use super::bars::{Places, TOOLS};
+use super::{colors, erase, faces, level_of, sample, width_of, PhotoEditor, Tool};
+use crate::ui::tr_ui;
+
+/// What the cut can be held to; 0 is free.
+pub(in crate::ui) const SHAPES: [(&str, f32); 9] = [
+    ("Free", 0.0),
+    ("16:9", 16.0 / 9.0),
+    ("4:3", 4.0 / 3.0),
+    ("1:1", 1.0),
+    ("9:16", 9.0 / 16.0),
+    ("3:4", 3.0 / 4.0),
+    ("3:2", 3.0 / 2.0),
+    ("4:5", 4.0 / 5.0),
+    ("21:9", 21.0 / 9.0),
+];
+
+/// The panel on the right.
+pub(super) fn panel(ui: &mut Ui, e: &mut PhotoEditor, places: &Places) {
+    let r = places.panel;
+    ui.painter().rect_filled(r, Rounding::same(radius::LG), color::SURFACE);
+    // The bar for scrolling goes beside what is in it, not over it.
+    let inner = r.shrink(space::LG).with_max_x(r.right() - space::XS);
+    let mut child = ui.new_child(egui::UiBuilder::new().id_salt("photo_side").max_rect(inner).layout(Layout::top_down(Align::Min)));
+    let below = r.bottom() - space::SM;
+    child.set_clip_rect(Rect::from_min_max(r.min, Pos2::new(r.right(), below)));
+    // On a small screen not everything fits.
+    let tall = below - child.cursor().top();
+    egui::ScrollArea::vertical().id_salt(("photo_panel", e.tool)).max_height(tall).auto_shrink(false).show(&mut child, |ui| {
+        ui.set_width(r.width() - space::LG * 2.0);
+        inside(ui, e);
+    });
+}
+
+fn inside(ui: &mut Ui, e: &mut PhotoEditor) {
+    ui.spacing_mut().item_spacing = Vec2::new(space::SM, 0.0);
+    let in_hand = e.kind_in_hand();
+    match (e.tool, in_hand) {
+        (Tool::Crop, _) => cutting(ui, e),
+        (Tool::Look, None) => adjust(ui, e),
+        (Tool::Erase, _) => {
+            heading(ui, "Eraser");
+            erase::settings(ui, e);
+        }
+        (_, Some(kind)) => mark(ui, e, kind),
+        _ => picture(ui, e),
+    }
+}
+
+/// What a tool is for, where its name does not say it.
+fn purpose(kind: Kind) -> Option<&'static str> {
+    match kind {
+        Kind::Number => Some("Each click adds the next number: 1, 2, 3. Good for showing steps in order."),
+        Kind::Marker => Some("Highlights, like a text marker."),
+        Kind::Blur => Some("Hides names, chats and faces."),
+        _ => None,
+    }
+}
+
+/// A short line that says what something is for.
+pub(super) fn hint(ui: &mut Ui, words: &str) {
+    ui.label(RichText::new(tr_ui(words)).font(text::body()).color(color::TEXT_MUTED));
+}
+
+fn heading(ui: &mut Ui, words: &str) {
+    ui.label(RichText::new(tr_ui(words)).font(text::title()).color(color::TEXT));
+    ui.add_space(space::LG);
+}
+
+pub(super) fn label(ui: &mut Ui, words: &str, value: &str) {
+    let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 18.0), Sense::hover());
+    ui.painter().text(r.left_center(), Align2::LEFT_CENTER, tr_ui(words), text::body(), color::TEXT_MUTED);
+    ui.painter().text(r.right_center(), Align2::RIGHT_CENTER, value, text::body(), color::TEXT_DIM);
+    ui.add_space(space::XS);
+}
+
+/// A button as wide as asked for, with its words in the middle.
+pub(super) fn wide(ui: &mut Ui, id: &str, icon: Option<&str>, words: &str, width: f32, on: bool) -> bool {
+    let resting = if on { color::GREY_BUTTON_HOVER } else { color::HOVER };
+    let lit = if on { color::GREY_BUTTON_HOVER } else { color::GREY_BUTTON };
+    painted(ui, id, icon, words, width, [resting, lit], if on { color::TEXT_BRIGHT } else { color::TEXT })
+}
+
+/// `fills`: at rest and under the pointer.
+fn painted(ui: &mut Ui, id: &str, icon: Option<&str>, words: &str, width: f32, fills: [egui::Color32; 2], ink: egui::Color32) -> bool {
+    let (r, _) = ui.allocate_exact_size(Vec2::new(width, 34.0), Sense::hover());
+    let resp = ui.interact(r, Id::new(("photo_wide", id)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+    ui.painter().rect_filled(r, Rounding::same(radius::MD), fills[usize::from(resp.hovered())]);
+    let words = ui.painter().layout_no_wrap(words.to_owned(), text::label(), ink);
+    let sign = if icon.is_some() { 22.0 } else { 0.0 };
+    let left = r.center().x - (words.size().x + sign) / 2.0;
+    if let Some(icon) = icon {
+        icons::paint(ui.painter(), Pos2::new(left + 8.0, r.center().y), icon, 15.0, ink);
+    }
+    ui.painter().galley(Pos2::new(left + sign, r.center().y - words.size().y / 2.0), words, ink);
+    resp.clicked()
+}
+
+/// Look of the mark in hand, or of the next one.
+fn mark(ui: &mut Ui, e: &mut PhotoEditor, kind: Kind) {
+    let name = if kind == Kind::Emoji { Some("Emoji") } else { None };
+    let name = name.or_else(|| TOOLS.iter().find(|t| t.tool == Tool::Draw(kind)).map(|t| t.name)).unwrap_or("Shape");
+    heading(ui, name);
+    let now = e.selected().filter(|m| m.kind == kind).cloned().unwrap_or_else(|| e.next_mark(kind, vec![[0.0; 2]]));
+    if let Some(what) = purpose(kind) {
+        hint(ui, what);
+        ui.add_space(space::LG);
+    }
+    match kind {
+        Kind::Text => {
+            words(ui, e);
+            label(ui, "Emoji", "");
+            faces::show(ui, e);
+        }
+        Kind::Emoji => faces::show(ui, e),
+        Kind::Image => images(ui, e),
+        _ => {}
+    }
+    // Without a picture there is nothing to change yet.
+    if kind == Kind::Image && now.piece.is_none() {
+        return;
+    }
+    if !matches!(kind, Kind::Emoji | Kind::Image) {
+        sample::show(ui, e, &now);
+        ui.add_space(space::LG);
+    }
+    styles(ui, e, &now);
+    if !matches!(kind, Kind::Emoji | Kind::Image) && (kind != Kind::Blur || now.cover == Cover::Solid) {
+        colors::section(ui, e);
+    }
+    if kind != Kind::Blur || now.cover != Cover::Solid {
+        thickness(ui, e, &now);
+    }
+    if kind != Kind::Blur {
+        solid(ui, e, &now);
+    }
+    if e.selected().is_some() {
+        ui.add_space(space::SM);
+        let half = (ui.available_width() - space::SM) / 2.0;
+        ui.horizontal(|ui| {
+            if wide(ui, "again", Some(icons::COPY), tr_ui("Duplicate"), half, false) {
+                e.duplicate();
+            }
+            if wide(ui, "remove", Some(icons::TRASH), tr_ui("Remove"), half, false) {
+                e.remove_selected();
+            }
+        });
+    }
+}
+
+/// What there is to choose between for this kind.
+fn styles(ui: &mut Ui, e: &mut PhotoEditor, now: &Mark) {
+    let kind = now.kind;
+    if kind == Kind::Text {
+        if let Some(new) = choice(ui, "letters", &Letters::ALL, now.letters, 2) {
+            e.style_mut(kind).letters = new;
+            e.alter(|m| m.letters = new);
+        }
+    }
+    if kind == Kind::Blur {
+        if let Some(new) = choice(ui, "cover", &Cover::ALL, now.cover, 3) {
+            e.style_mut(kind).cover = new;
+            e.alter(|m| m.cover = new);
+        }
+    }
+    if matches!(kind, Kind::Box | Kind::Oval) {
+        if let Some(new) = choice(ui, "shape", &[(Kind::Box, "Box"), (Kind::Oval, "Circle")], kind, 2) {
+            if matches!(e.tool, Tool::Draw(Kind::Box | Kind::Oval)) {
+                e.tool = Tool::Draw(new);
+            }
+            e.alter(|m| m.kind = new);
+        }
+        ui.add_space(space::XS);
+        if let Some(new) = choice(ui, "filled", &[(false, "Outline"), (true, "Filled")], now.filled, 2) {
+            e.style_mut(kind).filled = new;
+            e.alter(|m| m.filled = new);
+        }
+    }
+    if matches!(kind, Kind::Box | Kind::Image) {
+        if let Some(new) = choice(ui, "round", &[(false, "Sharp"), (true, "Round")], now.round, 2) {
+            e.style_mut(kind).round = new;
+            e.alter(|m| m.round = new);
+        }
+    }
+    if kind == Kind::Arrow {
+        if let Some(new) = choice(ui, "both", &[(false, "One end"), (true, "Both ends")], now.both, 2) {
+            e.style_mut(kind).both = new;
+            e.alter(|m| m.both = new);
+        }
+    }
+    if matches!(kind, Kind::Line | Kind::Arrow | Kind::Box | Kind::Oval) && !now.filled {
+        if let Some(new) = choice(ui, "dashed", &[(false, "Solid line"), (true, "Dashed")], now.dashed, 2) {
+            e.style_mut(kind).dashed = new;
+            e.alter(|m| m.dashed = new);
+        }
+    }
+    if !matches!(kind, Kind::Pen | Kind::Marker | Kind::Number | Kind::Emoji) {
+        ui.add_space(space::SM);
+    }
+}
+
+/// Where another picture comes from.
+fn images(ui: &mut Ui, e: &mut PhotoEditor) {
+    let half = (ui.available_width() - space::SM) / 2.0;
+    ui.horizontal(|ui| {
+        if wide(ui, "choose_image", Some(icons::IMAGE), tr_ui("Choose"), half, false) {
+            e.choose_image(None);
+        }
+        if wide(ui, "paste_image", Some(icons::PASTE), tr_ui("Paste"), half, false) {
+            e.files.paste(None);
+        }
+    });
+    ui.add_space(space::MD);
+    ui.label(RichText::new(tr_ui("Or drop a picture on the window.")).font(text::body()).color(color::TEXT_DIM));
+    ui.add_space(space::LG);
+}
+
+fn solid(ui: &mut Ui, e: &mut PhotoEditor, now: &Mark) {
+    let kind = now.kind;
+    label(ui, "Opacity", &format!("{:.0}%", now.solid * 100.0));
+    let mut level = (now.solid - 0.1) / 0.9;
+    if slider(ui, &mut level) {
+        let new = 0.1 + 0.9 * level;
+        e.style_mut(kind).solid = new;
+        e.tune_mark(|m| m.solid = new);
+    }
+}
+
+/// Some buttons of which one is chosen, `columns` in a row.
+fn choice<T: Copy + PartialEq>(ui: &mut Ui, id: &str, all: &[(T, &str)], now: T, columns: usize) -> Option<T> {
+    let mut chosen = None;
+    let each = (ui.available_width() - space::SM * (columns - 1) as f32) / columns as f32;
+    for row in all.chunks(columns) {
+        ui.horizontal(|ui| {
+            for (value, words) in row {
+                if wide(ui, &format!("{id}{words}"), None, tr_ui(words), each, *value == now) && *value != now {
+                    chosen = Some(*value);
+                }
+            }
+        });
+        ui.add_space(space::SM);
+    }
+    chosen
+}
+
+impl PhotoEditor {
+    /// Changes the selected mark, as one step.
+    pub(super) fn alter(&mut self, how: impl FnOnce(&mut Mark)) {
+        let Some(id) = self.sel else { return };
+        let change = |p: &mut fastrec::photo::Photo| {
+            if let Some(mark) = p.mark(id) {
+                how(mark);
+            }
+        };
+        // While a text is typed it all counts as one step.
+        if self.typing.is_some() { self.h.adjust(change) } else { self.h.change(change) }
+    }
+
+    /// The same while a slider is moved: all of it is one step.
+    fn tune_mark(&mut self, how: impl FnOnce(&mut Mark)) {
+        if let Some(id) = self.sel {
+            self.tune(|p| {
+                if let Some(mark) = p.mark(id) {
+                    how(mark);
+                }
+            });
+        }
+    }
+
+    /// For what is selected, and for all that comes.
+    pub(super) fn take_color(&mut self, c: [u8; 3]) {
+        self.set_color(c);
+        self.alter(|m| m.color = c);
+    }
+}
+
+pub(super) const WORDS: &str = "photo_words";
+
+/// The field for the words of a text.
+fn words(ui: &mut Ui, e: &mut PhotoEditor) {
+    let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 36.0), Sense::hover());
+    ui.painter().rect_filled(r, Rounding::same(radius::MD), color::INSET);
+    ui.add_space(space::LG);
+    let Some(mark) = e.selected().filter(|m| m.kind == Kind::Text) else {
+        let hint = tr_ui("Click on the picture");
+        ui.painter().text(r.left_center() + Vec2::new(12.0, 0.0), Align2::LEFT_CENTER, hint, text::body(), color::TEXT_DIM);
+        return;
+    };
+    let (id, mut typed) = (mark.id, mark.text.clone());
+    let row = ui.fonts(|f| f.row_height(&text::body()));
+    let place = Rect::from_center_size(r.center(), Vec2::new(r.width() - 24.0, row));
+    let field = ui.new_child(egui::UiBuilder::new().max_rect(place)).add(
+        TextEdit::singleline(&mut typed)
+            .id(Id::new(WORDS))
+            .frame(false)
+            .margin(egui::Margin::ZERO)
+            .font(text::body())
+            .text_color(color::TEXT)
+            .hint_text(tr_ui("Type here"))
+            .desired_width(place.width()),
+    );
+    let elsewhere = ui.memory(|m| m.has_focus(Id::new(colors::CODE)));
+    if e.typing.is_some() && !field.has_focus() && !field.lost_focus() && !elsewhere {
+        field.request_focus();
+    }
+    if field.gained_focus() && e.typing.is_none() {
+        e.typing = Some(e.h.now().clone());
+    }
+    if field.changed() {
+        e.h.adjust(|p| {
+            if let Some(mark) = p.mark(id) {
+                mark.text = typed;
+            }
+        });
+    }
+    if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter) || i.key_pressed(Key::Escape)) {
+        e.settle();
+    }
+}
+
+pub(super) fn slider(ui: &mut Ui, level: &mut f32) -> bool {
+    let changed = ui_kit::media::level_slider(ui, level, Vec2::new(ui.available_width(), 22.0));
+    ui.add_space(space::MD);
+    changed
+}
+
+fn thickness(ui: &mut Ui, e: &mut PhotoEditor, now: &Mark) {
+    let (kind, long) = (now.kind, e.long_side());
+    let mut level = level_of(kind, now.width, long);
+    let name = match kind {
+        Kind::Text | Kind::Number | Kind::Emoji | Kind::Image => "Size",
+        Kind::Blur => "Strength",
+        _ => "Thickness",
+    };
+    label(ui, name, &format!("{:.0}", now.width.max(1.0)));
+    if slider(ui, &mut level) {
+        e.style_mut(kind).thick = level;
+        e.tune_mark(|m| m.resize(width_of(kind, level, long)));
+    }
+}
+
+/// Nothing in hand: what is done to the whole picture.
+fn picture(ui: &mut Ui, e: &mut PhotoEditor) {
+    if e.goal.is_drawing() {
+        heading(ui, "Video");
+        hint(ui, "To crop the clip or change its colors, click it in the video editor.");
+        return;
+    }
+    heading(ui, "Picture");
+    let half = (ui.available_width() - space::SM) / 2.0;
+    if !e.goal.is_drawing() { ui.horizontal(|ui| {
+        if wide(ui, "turn", Some(icons::TURN), tr_ui("Rotate"), half, false) {
+            e.turn();
+        }
+        if wide(ui, "flip", Some(icons::FLIP), tr_ui("Flip"), half, false) {
+            e.flip();
+        }
+    });
+    ui.add_space(space::SM); }
+    let full = ui.available_width();
+    if wide(ui, "words", Some(icons::TEXT), tr_ui("Copy text from picture"), full, false) {
+        e.copy_words();
+    }
+    if e.has_original {
+        ui.add_space(space::SM);
+        if wide(ui, "original", Some(icons::RESTORE), tr_ui("Restore original"), full, false) {
+            e.settle();
+            e.files.read_original(&e.path);
+        }
+    }
+    ui.add_space(space::XL);
+    let [l, t, r, b] = e.h.now().visible();
+    label(ui, "Size", &format!("{:.0} × {:.0}", r - l, b - t));
+}
+
+/// Brightness and colours of the whole picture.
+fn adjust(ui: &mut Ui, e: &mut PhotoEditor) {
+    heading(ui, "Adjust");
+    let mut look = e.h.now().look;
+    let mut changed = false;
+    for (name, value) in [
+        ("Brightness", &mut look.light),
+        ("Contrast", &mut look.contrast),
+        ("Saturation", &mut look.color),
+        ("Warmth", &mut look.warmth),
+    ] {
+        label(ui, name, &signed(*value * 100.0));
+        let mut level = (*value + 1.0) / 2.0;
+        if slider(ui, &mut level) {
+            *value = level * 2.0 - 1.0;
+            // The middle holds on a little.
+            if value.abs() < 0.04 {
+                *value = 0.0;
+            }
+            changed = true;
+        }
+    }
+    if changed {
+        e.tune(|p| p.look = look);
+    }
+    let full = ui.available_width();
+    if !e.h.now().look.is_plain() && wide(ui, "plain", Some(icons::RESTORE), tr_ui("Reset"), full, false) {
+        e.settle();
+        e.h.change(|p| p.look = Default::default());
+    }
+}
+
+/// "+12", "-7", and plain "0".
+fn signed(value: f32) -> String {
+    if value.abs() < 0.5 { "0".to_owned() } else { format!("{value:+.0}") }
+}
+
+fn cutting(ui: &mut Ui, e: &mut PhotoEditor) {
+    heading(ui, "Crop");
+    let third = (ui.available_width() - space::SM * 2.0) / 3.0;
+    for row in SHAPES.chunks(3) {
+        ui.horizontal(|ui| {
+            for (name, shape) in row {
+                if wide(ui, name, None, tr_ui(name), third, e.cut.shape == *shape) {
+                    let size = e.h.now().size;
+                    e.cut.hold(*shape, [size.0 as f32, size.1 as f32]);
+                }
+            }
+        });
+        ui.add_space(space::SM);
+    }
+    ui.add_space(space::MD);
+    let area = e.cut.area;
+    label(ui, "Size", &format!("{:.0} × {:.0}", area[2] - area[0], area[3] - area[1]));
+    ui.add_space(space::MD);
+    let half = (ui.available_width() - space::SM) / 2.0;
+    ui.horizontal(|ui| {
+        if wide(ui, "cancel", None, tr_ui("Cancel"), half, false) {
+            e.choose(Tool::Move);
+        }
+        let fills = [color::ACCENT_DEFAULT, color::ACCENT_DEFAULT.gamma_multiply(0.88)];
+        if painted(ui, "crop", None, tr_ui("Crop"), half, fills, color::ON_PRIMARY) {
+            e.apply_cut();
+        }
+    });
+}

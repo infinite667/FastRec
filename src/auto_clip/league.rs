@@ -30,7 +30,7 @@ pub struct LeagueTracker {
 
 impl LeagueTracker {
     /// New highlights of `me` in this `eventdata` answer. The first answer of
-    /// a match only sets where we are, so starting Rewarp mid-game does not
+    /// a match only sets where we are, so starting FastRec mid-game does not
     /// clip old kills.
     pub fn update(&mut self, events_body: &str, me: &str) -> Vec<Highlight> {
         let Ok(json) = serde_json::from_str::<Value>(events_body) else { return Vec::new() };

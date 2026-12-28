@@ -43,13 +43,13 @@ fn points_beside_each_other_are_one_place() {
     assert_eq!(islands(&points, 20), [[2.0, 1.0, 8.0, 3.0], [12.0, 4.0, 18.0, 6.0]]);
 }
 
-/// `REWARP_TEXT_DIR=<models> REWARP_PICTURE=<png>`: prints what is read.
+/// `FASTREC_TEXT_DIR=<models> FASTREC_PICTURE=<png>`: prints what is read.
 #[test]
 #[ignore = "needs the models and a picture"]
 fn looks() {
     let var = |name: &str| std::env::var(name).unwrap();
-    let picture = image::open(var("REWARP_PICTURE")).unwrap().into_rgb8();
+    let picture = image::open(var("FASTREC_PICTURE")).unwrap().into_rgb8();
     let start = std::time::Instant::now();
-    let text = in_folder(Path::new(&var("REWARP_TEXT_DIR")), &picture);
+    let text = in_folder(Path::new(&var("FASTREC_TEXT_DIR")), &picture);
     println!("{:?}\n{}", start.elapsed(), text.flatten().unwrap_or_default());
 }

@@ -691,11 +691,11 @@ mod bench {
     use crate::editor::Media;
 
     /// How evenly the preview plays a real clip:
-    /// `REWARP_TEST_CLIP=<mp4> cargo test --release --lib preview_bench -- --ignored --nocapture`
+    /// `FASTREC_TEST_CLIP=<mp4> cargo test --release --lib preview_bench -- --ignored --nocapture`
     #[test]
     #[ignore]
     fn preview_bench() {
-        let Ok(path) = std::env::var("REWARP_TEST_CLIP") else { return };
+        let Ok(path) = std::env::var("FASTREC_TEST_CLIP") else { return };
         let of = crate::remuxer::probe_mp4_metadata(Path::new(&path)).expect("clip");
         let secs = f64::from(of.duration_secs);
         let media = Media {

@@ -357,7 +357,7 @@ mod tests {
 
     #[test]
     fn an_mkv_that_fits_becomes_a_real_mp4() {
-        let dir = std::env::temp_dir().join(format!("rewarp-fits-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fastrec-fits-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let (progress, cancel, out) = (Arc::default(), AtomicBool::new(false), dir.join("small.mp4"));

@@ -10,7 +10,7 @@ use super::remade_sound::{Layer, RemadeSound};
 use super::{is_mix_track_name, MuxedSample, MIX_TRACK_NAME};
 use crate::player::TrackSound;
 
-const UNNAMED_SOUND: &str = "Rewarp Audio";
+const UNNAMED_SOUND: &str = "FastRec Audio";
 pub(super) const NO_SOUND: &str = "The clip's audio could not be read, so nothing was saved.";
 pub(super) const NO_SILENCE: &str = "The muted part could not be silenced, so nothing was saved.";
 

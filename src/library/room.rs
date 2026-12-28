@@ -79,7 +79,7 @@ mod tests {
     fn a_missing_drive_is_noticed_but_not_a_folder_that_is_yet_to_be_made() {
         let missing = ('D'..='Z').map(|d| PathBuf::from(format!("{d}:\\"))).find(|d| !d.exists()).unwrap();
         assert_eq!(StorageWarning::look(&missing.join("Clips"), 0, false, 0), Some(StorageWarning::NoDrive));
-        let new = std::env::temp_dir().join("rewarp not made yet");
+        let new = std::env::temp_dir().join("fastrec not made yet");
         assert_ne!(StorageWarning::look(&new, 0, false, 0), Some(StorageWarning::NoDrive));
     }
 }

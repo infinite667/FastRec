@@ -1,4 +1,4 @@
-# Makes Setup (dist\Rewarp-Setup-x64.exe) from the two programs in dist.
+# Makes Setup (dist\FastRec-Setup-x64.exe) from the two programs in dist.
 #   powershell -ExecutionPolicy Bypass -File tools/setup.ps1
 # Needs Inno Setup 7, which tools/get-inno-setup.ps1 installs.
 $ErrorActionPreference = 'Stop'

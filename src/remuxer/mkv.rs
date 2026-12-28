@@ -103,8 +103,8 @@ fn info(length_100ns: i64) -> Vec<u8> {
     let ticks = (length_100ns as f64 / TICK_100NS as f64).max(10.0);
     let parts = [
         number(0x2A_D7B1, TICK_NS),
-        text(0x4D80, "Rewarp Lossless Remuxer"),
-        text(0x5741, "Rewarp"),
+        text(0x4D80, "FastRec Lossless Remuxer"),
+        text(0x5741, "FastRec"),
         float(0x4489, ticks),
     ];
     element(0x1549_A966, &parts.concat())

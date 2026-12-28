@@ -9,16 +9,16 @@ $ErrorActionPreference = 'Stop'
 $env:CARGO_PROFILE_RELEASE_LTO = 'off'
 $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '16'
 $env:CARGO_TARGET_DIR = "$PWD\target\quick"
-cargo build --release --locked --features dev --bin rewarp-recorder
+cargo build --release --locked --features dev --bin fastrec-recorder
 if ($LASTEXITCODE) { exit 1 }
 $built = cargo test --release --locked --features dev --lib --no-run --message-format=json | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.executable -and $_.profile.test }
 if (-not $built) { Write-Error 'the test was not built' }
 
-$dir = Join-Path $env:TEMP "rewarp-live-$PID"
+$dir = Join-Path $env:TEMP "fastrec-live-$PID"
 New-Item -ItemType Directory -Force "$dir\data", "$dir\clips" | Out-Null
-Copy-Item "$env:CARGO_TARGET_DIR\release\rewarp-recorder.exe" $dir
+Copy-Item "$env:CARGO_TARGET_DIR\release\fastrec-recorder.exe" $dir
 # The recorder only listens to the program with this name.
-Copy-Item $built.executable "$dir\rewarp.exe"
+Copy-Item $built.executable "$dir\fastrec.exe"
 New-Item "$dir\portable.flag" | Out-Null
 $settings = @"
 clips_folder = '$dir\clips'
@@ -32,10 +32,10 @@ onboarding_completed = true
 $( 'save_clip', 'toggle_mic', 'add_bookmark', 'toggle_recording', 'toggle_replay', 'screenshot', 'push_to_talk' | ForEach-Object { "hotkey_$_ = 'None'`n" })
 "@
 [IO.File]::WriteAllText("$dir\data\config.toml", $settings)
-$env:REWARP_DEV_ALONE = '1'
-$recorder = Start-Process "$dir\rewarp-recorder.exe" -WindowStyle Hidden -PassThru
+$env:FASTREC_DEV_ALONE = '1'
+$recorder = Start-Process "$dir\fastrec-recorder.exe" -WindowStyle Hidden -PassThru
 try {
-    & "$dir\rewarp.exe" --ignored --nocapture --exact ipc::live::records_and_saves
+    & "$dir\fastrec.exe" --ignored --nocapture --exact ipc::live::records_and_saves
     $failed = $LASTEXITCODE
     # Closes its window, like Setup does.
     taskkill /PID $recorder.Id | Out-Null

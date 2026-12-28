@@ -151,6 +151,7 @@ mod tests {
 
     fn with(change: impl FnOnce(&mut AppConfig)) -> AppConfig {
         let mut cfg = AppConfig::default();
+        cfg.video.quality = 19;
         change(&mut cfg);
         cfg
     }

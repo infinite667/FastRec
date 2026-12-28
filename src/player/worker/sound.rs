@@ -352,11 +352,11 @@ mod tests {
     }
 
     /// How long a jump in a recording of 25 minutes stays silent:
-    /// `REWARP_TEST_CLIP=<mp4> cargo test --lib long_clips_can_be_heard -- --ignored --nocapture`
+    /// `FASTREC_TEST_CLIP=<mp4> cargo test --lib long_clips_can_be_heard -- --ignored --nocapture`
     #[test]
     #[ignore]
     fn long_clips_can_be_heard_everywhere() {
-        let Ok(path) = std::env::var("REWARP_TEST_CLIP") else { return };
+        let Ok(path) = std::env::var("FASTREC_TEST_CLIP") else { return };
         let mut s = Sound::load(path.into(), 1500.0, 0.0, Arc::default(), Arc::default());
         for at in [0.0, 1200.0, 720.0, 1450.0, 3.0] {
             let began = std::time::Instant::now();

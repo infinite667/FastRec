@@ -5,11 +5,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const COPYRIGHT: &str = "Copyright 2026 reqonn and contributors. Parts by BioBuch. GPL-3.0-only";
-const COMMENTS: &str = "Open-source game clipper (GPL-3.0)";
+const COPYRIGHT: &str = "Copyright 2026 reqonn, BioBuch, infinite667 and contributors. GPL-3.0-only";
+const COMMENTS: &str = "Open-source game and desktop clipper (GPL-3.0). A changed version of Rewarp";
 
 /// Each binary with the description Windows shows for it.
-const BINARIES: [(&str, &str); 2] = [("rewarp", "Rewarp"), ("rewarp-recorder", "Rewarp Recorder")];
+const BINARIES: [(&str, &str); 2] = [("fastrec", "FastRec"), ("fastrec-recorder", "FastRec Recorder")];
 
 const DEFAULT_PROGRAM_FILES: &str = r"C:\Program Files (x86)";
 
@@ -111,8 +111,8 @@ fn manifest_xml(version: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="reqonn.Rewarp" version="{version}"/>
-  <description>Rewarp</description>
+  <assemblyIdentity type="win32" name="infinite667.FastRec" version="{version}"/>
+  <description>FastRec</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>
@@ -160,8 +160,8 @@ fn quoted(path: &Path) -> String {
 fn version_info(binary: &str, description: &str, version: &str) -> String {
     let numbers = version.replace('.', ",");
     let values: String = [
-        ("CompanyName", "reqonn"),
-        ("ProductName", "Rewarp"),
+        ("CompanyName", "FastRec"),
+        ("ProductName", "FastRec"),
         ("FileDescription", description),
         ("FileVersion", version),
         ("ProductVersion", version),
