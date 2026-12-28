@@ -427,6 +427,41 @@ pub(super) fn full_recording(ui: &mut Ui, state: &mut FastRecUiState, now: f64) 
     });
 }
 
+/// How big new clips may be, and what that costs.
+pub(super) fn small_clips(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
+    card(ui, "Clip size", |ui| {
+        clip_size_row(ui, state, now);
+        if !state.snapshot.config.sharing.fit_clips {
+            return;
+        }
+        divider(ui);
+        row(ui, "Wait until the game is closed", tr_ui("Clips stay big while you play. For weak PCs."), |ui| {
+            if ui.add(Toggle::new(&mut state.snapshot.config.sharing.fit_after_game, color::ACCENT_DEFAULT)).changed() {
+                commit(state, now);
+            }
+        });
+    });
+}
+
+/// `0` stands for clips that stay as they were recorded.
+const CLIP_SIZES: [(u32, &str); 5] = [(10, "10 MB"), (20, "20 MB, for Discord"), (50, "50 MB"), (100, "100 MB"), (0, "Full size")];
+
+pub(super) fn clip_size_row(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
+    let sharing = &state.snapshot.config.sharing;
+    let current = if sharing.fit_clips { sharing.mb } else { 0 };
+    let desc = if sharing.fit_clips { "Compressed right after you save them. The shorter the clip, the sharper it is." } else { "Clips stay as they were recorded. Two minutes can take over 200 MB." };
+    row(ui, "New clips take at most", tr_ui(desc), |ui| {
+        if let Some(mb) = kit::choice(ui, "clip_size", current, &CLIP_SIZES, 190.0) {
+            let sharing = &mut state.snapshot.config.sharing;
+            sharing.fit_clips = mb > 0;
+            if mb > 0 {
+                sharing.mb = mb;
+            }
+            commit(state, now);
+        }
+    });
+}
+
 /// What "Copy" makes of a clip that is too big to send.
 pub(super) fn sharing(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
     card(ui, "Sharing", |ui| {

@@ -55,6 +55,15 @@ pub fn white_a(alpha: u8) -> Color32 {
     Color32::from_rgba_premultiplied(alpha, alpha, alpha, alpha)
 }
 
+/// How big a clip is, or how far it is on its way to being small.
+pub fn size_text(state: &FastRecUiState, clip: &fastrec::library::ClipRecord) -> String {
+    match state.snapshot.library.shrinking.iter().find(|s| s.id == clip.id) {
+        Some(now) if now.percent > 0 => format!("{} {}%", tr_ui("Compressing"), now.percent),
+        Some(_) => tr_ui("Waiting to be compressed").to_owned(),
+        None => super::format_file_size(clip.bytes),
+    }
+}
+
 /// The text, or its longest beginning with `…` that is not wider than `max_w`.
 pub fn fit_text_width(painter: &Painter, text: &str, font: FontId, max_w: f32) -> String {
     if text.is_empty() || max_w.is_nan() || max_w <= 0.0 {

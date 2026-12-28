@@ -22,13 +22,14 @@ pub(crate) mod mp4_stream;
 mod pcm;
 mod remade_sound;
 mod sound;
+mod stems;
 #[cfg(test)]
 mod tests;
 mod video_nals;
 
 pub(crate) use aac::AacEncoder;
 pub use edit::{
-    edit_mp4_lossless, edit_mp4_with_segments, kept_bookmarks, kept_secs, ClipEditSpec,
+    edit_mp4_lossless, edit_mp4_with_segments, replace_clip, kept_bookmarks, kept_secs, ClipEditSpec,
 };
 pub use mp4_mux::save_mp4;
 pub use mp4_parse::{
@@ -36,6 +37,8 @@ pub use mp4_parse::{
     probe_mp4_metadata, Mp4Metadata,
 };
 pub(crate) use mp4_stream::{Mp4Writer, AAC_FRAME};
+pub use stems::content_mark;
+pub(crate) use stems::{add_stems, Stem};
 pub(crate) use video_nals::{annex_b_nals, av1_sequence_header};
 
 /// Name of the track that holds all sounds together.

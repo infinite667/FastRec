@@ -27,6 +27,7 @@ use super::hardware::{effective_config, replay_budget};
 use super::lifecycle::Background;
 use super::recording::{left_folder, unfinished};
 use super::saving::KEEP_FOOTAGE_SECS;
+use super::shrink::ToShrink;
 use settings_file::SettingsFile;
 
 pub(super) type Core = Arc<Mutex<DaemonCore>>;
@@ -126,6 +127,7 @@ pub(super) struct DaemonCore {
     pub(super) disk_usage_bytes: u64,
     pub(super) storage_warning: Option<fastrec::library::StorageWarning>,
     pub(super) pending_tags: Vec<i64>,
+    pub(super) to_shrink: ToShrink,
     /// (clip, when it was deleted)
     pub(super) pending_undo: Option<(i64, i64)>,
     pub(super) last_backup_unix: i64,
@@ -236,6 +238,7 @@ impl DaemonCore {
             disk_usage_bytes: 0,
             storage_warning: None,
             pending_tags: Vec::new(),
+            to_shrink: ToShrink::default(),
             pending_undo: None,
             last_backup_unix: 0,
             backups_rev: 0,
@@ -338,6 +341,11 @@ impl DaemonCore {
             _ => self.game_since = Instant::now(),
         }
         self.remember_source();
+    }
+
+    /// A game is being played right now.
+    pub(super) fn game_in_front(&self) -> bool {
+        self.active_game.is_some() && !self.game_away
     }
 
     pub(super) fn game_is_away(&self) -> bool {

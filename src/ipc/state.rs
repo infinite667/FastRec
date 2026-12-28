@@ -80,10 +80,21 @@ pub struct LibraryState {
     /// Not in the answer of a recorder from before 2.5.4.
     #[serde(default)]
     pub warning: Option<StorageWarning>,
+    /// Clips that are still being made smaller, in this order.
+    #[serde(default)]
+    pub shrinking: Vec<Shrinking>,
     /// The clip that "Undo" brings back.
     pub undo: Option<i64>,
     pub backed_up_at: i64,
     pub backups_rev: u32,
+}
+
+/// A clip on its way to the size for a chat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shrinking {
+    pub id: i64,
+    /// 0 while it waits.
+    pub percent: u32,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

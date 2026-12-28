@@ -81,6 +81,8 @@ pub enum Request {
     Clip { id: i64, change: ClipChange },
     /// The same change to many clips, answered once.
     Clips { ids: Vec<i64>, change: ClipChange },
+    /// Makes these clips small, like new ones.
+    Shrink(Vec<i64>),
     SaveEdit(TrimEdit),
     AddEdited { path: String, source_id: i64, title: String },
     EmptyTrash,

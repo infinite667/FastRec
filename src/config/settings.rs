@@ -67,8 +67,9 @@ group! {
         gpu: String = String::new(),
         rate_control: RateControl = RateControl::Cqp,
         /// For [`RateControl::Cqp`]; lower looks better.
-        // Small enough for a chat, and hard to tell from the game itself.
-        quality: u32 = 23,
+        // Hard to tell from the game itself, and light on memory. The clip is made
+        // smaller than this anyway, see `SharingSettings::fit_clips`.
+        quality: u32 = 26,
         /// For [`RateControl::Vbr`] and `Cbr`.
         mbps: u32 = 30,
         /// For [`RateControl::Vbr`].
@@ -105,7 +106,7 @@ group! {
     SoundSettings {
         output: String = "Default System Output".to_owned(),
         output_volume: u32 = 100,
-        separate_tracks: bool = false,
+        separate_tracks: bool = true,
         /// The program that is being played.
         game: bool = true,
         /// Nothing but the game, the microphone and the programs below.
@@ -254,6 +255,10 @@ group! {
         mb: u32 = 20,
         /// Copying a bigger clip copies a smaller version of it. The clip stays as it is.
         fit_copies: bool = true,
+        /// New clips are made small enough for `mb` as soon as they are saved.
+        fit_clips: bool = true,
+        /// But not before the game is closed.
+        fit_after_game: bool = false,
         height: u32 = 0,
         fps: u32 = 0,
     }

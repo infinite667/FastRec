@@ -131,8 +131,8 @@ mod tests {
     }
 
     /// Settings there never was an old key for.
-    const NEW: [&str; 35] = [
-        "app.auto_update", "sharing.fit_copies",
+    const NEW: [&str; 37] = [
+        "app.auto_update", "sharing.fit_copies", "sharing.fit_clips", "sharing.fit_after_game",
         "sound.game", "sound.rest_volume", "sound.third.app", "sound.third.on", "sound.third.volume", "sound.fourth.app", "sound.fourth.on", "sound.fourth.volume",
         "app.own_sounds", "limits.cpu_percent", "limits.editing_mb", "limits.replay_mb",
         "library.by_game", "screenshots.bar", "screenshots.card", "screenshots.card_secs", "screenshots.copy", "screenshots.edit",
@@ -185,7 +185,6 @@ mod tests {
 
     #[test]
     fn meanings_that_changed_are_respected() {
-        assert!(!former("separate_audio_tracks = true").sound.separate_tracks);
         let marked = "audio_tracks_v2_migrated = true\nmulti_track_audio = true\n";
         assert!(former(marked).sound.separate_tracks);
         assert!(!former(&format!("{marked}separate_audio_tracks = false")).sound.separate_tracks);

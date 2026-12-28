@@ -8,11 +8,11 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 
 use super::plan::{self, Plan};
-use super::sound::Sound;
+use super::sound::{Sound, Stems};
 use super::source::{self, Info, Picker, Pixels, Source};
 use super::{CompressCodec, CompressOptions, CompressSource};
 use crate::config::VideoCodec;
-use crate::remuxer::{edit_mp4_lossless, ClipEditSpec};
+use crate::remuxer::{add_stems, edit_mp4_lossless, ClipEditSpec};
 use crate::video_out::{attempts, Backend, Gpu, MediaFoundation, Rate, Settings, Tune, VideoOut};
 
 const CANCELLED: &str = "Cancelled";
@@ -57,6 +57,8 @@ pub(super) struct Job<'a> {
     pub cancel: &'a AtomicBool,
     pub stem_gains: Option<&'a [(usize, f32)]>,
     pub force: Force,
+    /// Keeps the separate sound tracks, behind the mix.
+    pub keep_tracks: bool,
 }
 
 /// The part of the clip to encode, in seconds.
@@ -107,7 +109,14 @@ impl Job<'_> {
         let copy = if whole && self.fits_already(&info, bytes) { self.copy_as_mp4(full)? } else { None };
         let temp = match copy {
             Some(copy) => copy,
-            None => self.encode_any(&info, clip, f64::from(start), f64::from(end))?,
+            None if self.keep_tracks && whole => {
+                let stems = Stems::of(self.src, &info.sound, f64::from(end), &|| self.cancelled());
+                let small = self.encode_any(&info, clip, f64::from(start), f64::from(end), stems.bytes())?;
+                let all = Temp::new(self.out);
+                add_stems(&small.0, &all.0, &stems.mix, &stems.tracks)?;
+                all
+            }
+            None => self.encode_any(&info, clip, f64::from(start), f64::from(end), 0)?,
         };
         if self.cancelled() {
             return Err(CANCELLED.to_owned());
@@ -162,8 +171,9 @@ impl Job<'_> {
         Ok(Some(temp))
     }
 
-    /// Goes down the list of encoders until one delivers.
-    fn encode_any(&self, info: &Info, clip: CompressSource, start: f64, end: f64) -> Result<Temp, String> {
+    /// Goes down the list of encoders until one delivers. `taken` bytes of the
+    /// limit are for something else.
+    fn encode_any(&self, info: &Info, clip: CompressSource, start: f64, end: f64, taken: u64) -> Result<Temp, String> {
         let wanted = match self.options.codec {
             CompressCodec::H264 => VideoCodec::H264,
             CompressCodec::Av1 => VideoCodec::Av1,
@@ -187,7 +197,7 @@ impl Job<'_> {
                     continue;
                 }
                 let device = if gpu_frames { gpu.as_ref() } else { None };
-                match self.encode_to_size(info, clip, start, end, backend, codec, device) {
+                match self.encode_to_size(info, clip, start, end, taken, backend, codec, device) {
                     Ok(t) => return Ok(t),
                     Err(_) if self.cancelled() => return Err(CANCELLED.to_owned()),
                     Err(e) => {
@@ -202,7 +212,7 @@ impl Job<'_> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn encode_to_size(&self, info: &Info, clip: CompressSource, start: f64, end: f64, backend: Backend, codec: VideoCodec, gpu: Option<&Gpu>) -> Result<Temp, String> {
+    fn encode_to_size(&self, info: &Info, clip: CompressSource, start: f64, end: f64, taken: u64, backend: Backend, codec: VideoCodec, gpu: Option<&Gpu>) -> Result<Temp, String> {
         let options = CompressOptions {
             codec: match codec {
                 VideoCodec::H264 => CompressCodec::H264,
@@ -211,8 +221,10 @@ impl Job<'_> {
             },
             ..self.options
         };
-        let limit = plan::limit_bytes(options.max_mb) as f64;
-        let mut plan = plan::make(clip, options, !info.sound.is_empty());
+        // A little is always left for the picture, however short the rest is.
+        let whole = plan::limit_bytes(options.max_mb) as f64;
+        let limit = (whole - taken as f64).max(whole * 0.25);
+        let mut plan = plan::make_within(clip, options, !info.sound.is_empty(), limit);
         let part = Part { start, end, fps: average_fps(info, start, end, plan.fps) };
         let mut best: Option<(Temp, f64)> = None;
         let mut grown = 0;
@@ -281,6 +293,7 @@ impl Job<'_> {
         let mut out = VideoOut::open(to, settings, backend, gpu)?;
         let mut picker = Picker::new(info.fps, p.fps);
         let mut sound_secs = 0.0;
+        let mut gentle = super::Gentle::default();
         let mut next = Some(first);
         while let Some(f) = next {
             if self.cancelled() {
@@ -306,6 +319,7 @@ impl Job<'_> {
                 }
                 let pct = span.0 + (f64::from(span.1 - span.0) * (at as f64 / 1e7 / secs).clamp(0.0, 1.0)) as u32;
                 self.progress.fetch_max(pct, Ordering::AcqRel);
+                gentle.wait(at as f64 / 1e7);
             }
             next = src.next()?;
         }
@@ -375,11 +389,66 @@ mod tests {
                 cancel: &cancel,
                 stem_gains: None,
                 force: Force::default(),
+                keep_tracks: false,
             };
             let copy = job.copy_as_mp4(1.0).unwrap().expect("a copy");
             assert!(!is_mkv(&copy.0));
             assert_eq!(probe_mp4_frame_times(&copy.0).len(), 30);
         }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// 12 seconds of coloured noise with two sounds, encoded like any clip.
+    fn noisy_clip(dir: &Path) -> PathBuf {
+        let (plain, clip) = (dir.join("plain.mp4"), dir.join("clip.mp4"));
+        let (w, h) = (640_u32, 360_u32);
+        let settings = Settings { width: w, height: h, fps: 30.0, codec: VideoCodec::H264, rate: Rate::Bitrate(6_000_000), audio_bps: 192_000, secs: 12.0, tune: None };
+        let mut out = VideoOut::open(&plain, settings, Backend::Software, None).unwrap();
+        let tone = |hz: f32, level: f32| -> Vec<u8> {
+            (0..12 * 48_000).flat_map(|i| (((i as f32 * hz * std::f32::consts::TAU / 48_000.0).sin() * level) as i16).to_le_bytes().repeat(2)).collect()
+        };
+        out.push_audio(&tone(440.0, 9000.0)).unwrap();
+        let mut seed = 1_u32;
+        let mut picture = vec![255_u8; (w * h * 4) as usize];
+        for n in 0..360_i64 {
+            for block in picture.chunks_mut(64) {
+                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                block.fill((seed >> 24) as u8);
+            }
+            out.push_bgra(&picture, w as usize * 4, w, h, n * 333_333).unwrap();
+        }
+        out.finish().unwrap();
+        let stem = |name: &str, pcm: Vec<u8>| {
+            let (mut encoder, mut packets) = (crate::remuxer::AacEncoder::new(12_000).unwrap(), Vec::new());
+            encoder.push(&pcm, &mut packets);
+            encoder.finish(&mut packets);
+            crate::remuxer::Stem { name: name.into(), config: encoder.config.clone(), packets }
+        };
+        let stems = [stem("Game Audio", tone(440.0, 6000.0)), stem("Discord", vec![0; 12 * 192_000]), stem("Microphone", tone(1200.0, 3000.0))];
+        add_stems(&plain, &clip, crate::remuxer::MIX_TRACK_NAME, &stems).unwrap();
+        clip
+    }
+
+    #[test]
+    fn a_clip_shrinks_and_keeps_its_sounds_apart() {
+        let dir = std::env::temp_dir().join(format!("fastrec-shrink-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let _mf = MediaFoundation::start().unwrap();
+        let clip = noisy_clip(&dir);
+        let (before, out) = (fs::metadata(&clip).unwrap().len(), dir.join("small.mp4"));
+        assert!(before > 3 << 20, "{before}");
+        let options = CompressOptions { max_mb: 2, height: 0, fps: 0, codec: CompressCodec::Auto };
+        let size = super::super::shrink(&clip, &out, options, &Arc::default(), &AtomicBool::new(false)).unwrap();
+        assert!(size < 2 << 20 && size > 1 << 20, "{size}");
+        assert_eq!(crate::remuxer::probe_mp4_audio_track_names(&out), ["FastRec Mix", "Game Audio", "Microphone"], "without the silent one");
+        let meta = crate::remuxer::probe_mp4_metadata(&out).unwrap();
+        assert!((meta.duration_secs - 12.0).abs() < 0.2, "{}", meta.duration_secs);
+        let sounds = crate::player::decode_audio_tracks_for_export(&out, 12.0);
+        let level = |pcm: &[u8]| pcm.as_chunks::<2>().0.iter().skip(96_000).take(96_000).map(|s| i32::from(i16::from_le_bytes(*s)).abs()).max().unwrap();
+        let levels: Vec<(String, i32)> = sounds.iter().map(|(name, pcm)| (name.clone(), level(pcm))).collect();
+        assert_eq!(levels.len(), 2, "{levels:?}");
+        assert!((5000..7000).contains(&levels[0].1) && (2500..3500).contains(&levels[1].1), "{levels:?}");
         fs::remove_dir_all(&dir).unwrap();
     }
 }

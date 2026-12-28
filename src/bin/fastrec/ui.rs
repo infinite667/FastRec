@@ -46,7 +46,7 @@ use eframe::egui::{
 use game_badge::paint_game_badge;
 use helpers::{
     ease_out_cubic, fit_text_width, format_m_ss, friendly_clip_title, reveal_clip_with_toast,
-    tr_ui, white_a,
+    size_text, tr_ui, white_a,
 };
 use fastrec::ipc::Request;
 use fastrec::library::ClipRecord;

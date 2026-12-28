@@ -3,8 +3,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32};
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 
+pub mod by_app;
 mod plan;
 mod run;
 pub(crate) mod sound;
@@ -14,6 +15,32 @@ pub use plan::preview_compress;
 pub(crate) use run::Force;
 
 const EXPORTS_KEPT: usize = 8;
+
+/// A game is being played: encode a little faster than the clip plays, and not
+/// as fast as the card can.
+static GENTLY: AtomicBool = AtomicBool::new(false);
+/// Seconds of a clip per second. Half a minute then takes twenty seconds.
+const GENTLE_SPEED: f64 = 1.5;
+
+/// Holds an encode back while [`GENTLY`] is set.
+#[derive(Default)]
+struct Gentle(Option<(Instant, f64)>);
+
+impl Gentle {
+    /// Call it when the clip is encoded up to `secs`.
+    fn wait(&mut self, secs: f64) {
+        if !GENTLY.load(std::sync::atomic::Ordering::Relaxed) {
+            self.0 = None;
+            return;
+        }
+        let (since, from) = *self.0.get_or_insert_with(|| (Instant::now(), secs));
+        let due = ((secs - from) / GENTLE_SPEED).max(0.0);
+        let early = due - since.elapsed().as_secs_f64();
+        if early > 0.002 {
+            std::thread::sleep(std::time::Duration::from_secs_f64(early.min(1.0)));
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CompressCodec {
@@ -136,14 +163,35 @@ pub(crate) fn compress_with(
     stem_gains: Option<&[(usize, f32)]>,
     force: Force,
 ) -> Result<(PathBuf, u64), String> {
-    run::Job { src, out, options: o, trim, secs_hint: dur_hint, progress, cancel, stem_gains, force }
+    run::Job { src, out, options: o, trim, secs_hint: dur_hint, progress, cancel, stem_gains, force, keep_tracks: false }
         .run()
+}
+
+/// Like `compress` for a whole clip, but its separate sounds stay separate: the
+/// result takes the place of the clip in the library.
+pub fn shrink(src: &Path, out: &Path, o: CompressOptions, progress: &Arc<AtomicU32>, cancel: &AtomicBool) -> Result<u64, String> {
+    let force = Force::default();
+    run::Job { src, out, options: o, trim: None, secs_hint: 0.0, progress, cancel, stem_gains: None, force, keep_tracks: true }
+        .run()
+        .map(|(_, bytes)| bytes)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn next_to_a_game_it_takes_its_time() {
+        let (mut gentle, began) = (Gentle::default(), Instant::now());
+        gentle.wait(100.0);
+        assert!(began.elapsed() < Duration::from_millis(100));
+        GENTLY.store(true, std::sync::atomic::Ordering::Relaxed);
+        gentle.wait(100.0);
+        gentle.wait(100.3);
+        GENTLY.store(false, std::sync::atomic::Ordering::Relaxed);
+        assert!(began.elapsed() >= Duration::from_millis(195));
+    }
 
     #[test]
     fn names_leave_out_automatic_parts() {

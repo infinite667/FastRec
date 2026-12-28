@@ -81,19 +81,18 @@ fn details(ui: &mut Ui, state: &mut FastRecUiState, f: &ViewerFrame, line: Rect)
         paint_game_badge(ui, state, icon, &clip.game, color::TEXT_MUTED);
         left = icon.right() + 7.0;
     }
-    let words = details_text(clip, fastrec::win_ffi::unix_now_secs());
+    let words = details_text(clip, fastrec::win_ffi::unix_now_secs(), &crate::ui::size_text(state, clip));
     let shown = fit_text_width(ui.painter(), &words, text::body(), line.right() - left);
     let at = Pos2::new(left, line.center().y);
     ui.painter().text(at, egui::Align2::LEFT_CENTER, shown, text::body(), color::TEXT_MUTED);
 }
 
-pub(super) fn details_text(clip: &ClipRecord, unix_now: i64) -> String {
+pub(super) fn details_text(clip: &ClipRecord, unix_now: i64, size: &str) -> String {
     let age = clip.relative_time(unix_now);
     let mut quality = clip.resolution_badge();
     if clip.fps > 0 {
         quality.push_str(&format!(" {}fps", clip.fps));
     }
-    let size = format_file_size(clip.bytes);
-    let parts = [tr_ui(pages::game_label(&clip.game)), tr_ui(&age), quality.trim(), &size];
+    let parts = [tr_ui(pages::game_label(&clip.game)), tr_ui(&age), quality.trim(), size];
     parts.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join("  ·  ")
 }
