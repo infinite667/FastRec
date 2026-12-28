@@ -18,6 +18,9 @@ FastRec does not read your keyboard. It registers your hotkeys with Windows, and
 Windows tells it when one of them is pressed. Only if you turn on push to talk
 does it check whether that one key is held down, while the microphone is recorded.
 
+"Test your sound" keeps six seconds of your microphone and your PC in memory until you
+stop it. They are never written to a file.
+
 ## Reports
 
 When you press **Report a problem** (or agree after a crash), FastRec saves the

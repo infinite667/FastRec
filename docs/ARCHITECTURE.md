@@ -49,7 +49,8 @@ Shared by all three binaries.
 | `recorder` | Manual recordings: packets go to a spool file that stays until the clips are saved, so a crash or full disk loses nothing. Packets read from it (`PacketData::File`) load their bytes when written, never all at once. |
 | `audio::sessions` | Which programs play on which device, and the check that the game track really hears them (reopens, or falls back to the whole system). |
 | `audio` | Audio capture: system, game and microphone tracks. |
-| `remuxer`, `transcoder` | Writing clips to disk, lossless trims, compressing to a size limit. |
+| `audio::sound_check`, `loudness` | The sound test in Settings, with streams of its own; decibels, factors and percent. |
+| `remuxer`, `transcoder` | Writing clips to disk, lossless trims, compressing to a size limit. `transcoder::by_app` is the same in a program of its own (`fastrec.exe --shrink`), which the recorder starts for new clips (`fastrec_recorder/shrink.rs`). |
 | `enhance` | Programs for the graphics card: sharpening and HDR to ordinary colours. |
 | `gpu` | Makes graphics devices; capture, playback and encoding have one each. |
 | `video_out` | Encodes D3D11 textures or BGRA pictures plus sound into an MP4: NVENC, then Media Foundation, then the CPU. Used by `transcoder`. |

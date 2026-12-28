@@ -47,7 +47,35 @@ enum Trying {
 const PAGES: [Page; 0] = [];
 
 /// Newest first. Only what somebody notices.
-const NEWS: [News; 3] = [
+const NEWS: [News; 7] = [
+    News {
+        version: "1.1.0",
+        icon: icons::COMPRESS,
+        title: "Clips of 20 MB",
+        text: "New clips are compressed by themselves. Pick another size in Clips settings.",
+        at: Some(NavTab::Settings),
+    },
+    News {
+        version: "1.1.0",
+        icon: icons::ADJUST,
+        title: "A mixer for every clip",
+        text: "Open a clip and press Mixer: game only, mic only, or each louder and quieter.",
+        at: Some(NavTab::AllClips),
+    },
+    News {
+        version: "1.1.0",
+        icon: icons::MIC,
+        title: "Hear how you sound",
+        text: "Test your microphone against your game in Audio settings.",
+        at: Some(NavTab::Settings),
+    },
+    News {
+        version: "1.1.0",
+        icon: icons::GO,
+        title: "A new start",
+        text: "Setup looks different, and the first steps end with your first clip.",
+        at: None,
+    },
     News {
         version: "1.0.0",
         icon: icons::DESKTOP,
