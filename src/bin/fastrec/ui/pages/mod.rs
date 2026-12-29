@@ -34,7 +34,7 @@ pub(super) use shell::{render_shell, title_line};
 pub(super) use library::copy_that_fits;
 pub(super) use setup::render as render_setup;
 pub(super) use selection::render as render_selection_bar;
-pub(super) use clip_audio::{push_edit_state, track_ticks as audio_track_ticks, ticks_width as audio_ticks_width};
+pub(super) use clip_audio::{push_edit_state, track_name, track_ticks as audio_track_ticks, ticks_width as audio_ticks_width};
 pub(super) use library::{game_label, is_unknown_game, page_order};
 
 /// What the library is showing.
@@ -118,7 +118,7 @@ pub struct PagesState {
     /// Clip name being edited on its card: (clip id, text).
     pub title_edit: Option<(i64, String)>,
     /// Running "Test microphone" meter, if any.
-    pub mic_test: Option<fastrec::audio::mic_meter::MicMeter>,
+    pub sound_check: settings::Check,
     /// Free and total bytes of the drive with the clips, looked up in the
     /// background when the storage page opens.
     pub drive: Option<std::sync::Arc<std::sync::OnceLock<Option<(u64, u64)>>>>,

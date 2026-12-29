@@ -255,7 +255,7 @@ impl Muting {
     pub(super) fn plan(track_count: usize, gains: Vec<(usize, f32)>) -> Self {
         match (track_count, gains.is_empty()) {
             (_, true) => Self::Nothing,
-            (1, false) => Self::CutFirst,
+            (1, false) if gains.iter().all(|(_, gain)| *gain == 0.0) => Self::CutFirst,
             _ => Self::Gains(gains),
         }
     }

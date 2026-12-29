@@ -215,6 +215,19 @@ impl Sound {
         (played > 0).then(|| ((self.anchor as f64 + played as f64 * f64::from(rate)) / BYTES_PER_SEC) as f32)
     }
 
+    /// How loud every track is around `now`, whether it is heard or not.
+    pub(super) fn levels(&self, now: f32) -> Vec<(usize, f32)> {
+        const LOOK: usize = 9_600;
+        let from = (byte_at(now) & !3).saturating_sub(self.from);
+        let level = |track: &PreloadedAudioTrack| {
+            let end = (from + LOOK).min(track.pcm.len());
+            let piece = track.pcm.get(from..end).unwrap_or_default();
+            let most = piece.as_chunks::<2>().0.iter().map(|v| i16::from_le_bytes(*v).unsigned_abs()).max();
+            (track.info.track_idx, f32::from(most.unwrap_or(0)) / 32_768.0)
+        };
+        self.tracks.iter().map(level).collect()
+    }
+
     /// Queues sound for a picture at `now`.
     pub(super) fn feed(&mut self, now: f32, rate: f32) {
         self.want(now);

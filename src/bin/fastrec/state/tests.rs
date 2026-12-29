@@ -623,6 +623,16 @@ fn muted_tracks_beyond_the_count_are_left_out() {
     assert_eq!(state.active_stem_gains_vec(2), [(0, 0.0)]);
     assert!(state.audio_tracks_cached(1).is_empty());
 
+    state.viewer.set_db(0, 6.0);
+    state.viewer.set_db(1, 20.0);
+    state.viewer.set_db(4, 3.0);
+    assert_eq!(state.active_stem_gains_vec(2), [(0, 0.0), (1, 10.0)], "muted wins, and is remembered");
+    state.viewer.set_db(1, 0.0);
+    assert_eq!((state.viewer.db_of(0), state.viewer.db_of(1)), (6.0, 0.0));
+    state.viewer.clear_sound();
+    assert!(!state.viewer.sound_is_edited());
+
+    assert_eq!(Muting::plan(1, vec![(0, 2.0)]), Muting::Gains(vec![(0, 2.0)]));
     assert_eq!(Muting::plan(0, vec![]), Muting::Nothing);
     assert_eq!(Muting::plan(1, vec![(0, 0.0)]), Muting::CutFirst);
     assert_eq!(

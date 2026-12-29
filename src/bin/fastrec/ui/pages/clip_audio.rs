@@ -2,6 +2,7 @@
 //! playback and leaves it out of copies, exports and saved clips.
 
 use egui::{Align2, CursorIcon, Id, Pos2, Rounding, Sense, Ui, Vec2};
+use fastrec::audio::loudness;
 use fastrec::player::AudioTrackInfo;
 use fastrec::ui_kit::paint_tick;
 use fastrec::ui_kit::theme::{color, radius, space, text};
@@ -23,13 +24,22 @@ pub(in crate::ui) fn track_name<'a>(tr: &'a AudioTrackInfo, game: &str) -> &'a s
     }
 }
 
+/// The name, and the volume if it was changed.
+fn tick_text(state: &FastRecUiState, tr: &AudioTrackInfo, game: &str) -> String {
+    let name = track_name(tr, game);
+    match state.viewer.db_of(tr.track_idx) {
+        0.0 => name.to_owned(),
+        db => format!("{name}  {}", loudness::words(db)),
+    }
+}
+
 fn tick_w(ui: &Ui, name: &str) -> f32 {
     ui.painter().layout_no_wrap(name.to_owned(), text::body(), color::TEXT).size().x + 40.0
 }
 
 /// Width [`track_ticks`] needs to show every track.
-pub(in crate::ui) fn ticks_width(ui: &Ui, tracks: &[AudioTrackInfo], game: &str) -> f32 {
-    tracks.iter().map(|t| tick_w(ui, track_name(t, game)) + space::XS).sum()
+pub(in crate::ui) fn ticks_width(ui: &Ui, state: &FastRecUiState, tracks: &[AudioTrackInfo], game: &str) -> f32 {
+    tracks.iter().map(|t| tick_w(ui, &tick_text(state, t, game)) + space::XS).sum()
 }
 
 /// One tick per track, laid out in `ui` (a left-to-right row).
@@ -38,8 +48,8 @@ pub(in crate::ui) fn track_ticks(ui: &mut Ui, state: &mut FastRecUiState, tracks
     let mut changed = false;
     for tr in tracks {
         let on = !state.viewer.muted_tracks.contains(&tr.track_idx);
-        let name = track_name(tr, game);
-        let (rect, _) = ui.allocate_exact_size(Vec2::new(tick_w(ui, name), ROW_H), Sense::hover());
+        let name = tick_text(state, tr, game);
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(tick_w(ui, &name), ROW_H), Sense::hover());
         let resp = ui.interact(rect, Id::new(("page_audio_tick", tr.track_idx)), Sense::click());
         let p = ui.painter();
         if resp.hovered() {

@@ -350,6 +350,7 @@ impl Worker {
             self.link.with(|g| g.pos_secs = now);
         }
         self.sound.feed(now, self.clock.rate);
+        self.link.show_levels(|| self.sound.levels(now));
 
         if self.link.unseen.load(Ordering::Acquire) {
             self.missed = true;

@@ -99,6 +99,11 @@ fn escape(state: &mut FastRecUiState, f: &ViewerFrame, typing: bool) -> Next {
         consume(f.ctx, Key::Escape);
         return Next::Draw;
     }
+    if state.viewer.mixer_open {
+        state.viewer.mixer_open = false;
+        consume(f.ctx, Key::Escape);
+        return Next::Draw;
+    }
     // An open menu closes itself on Esc.
     if typing || menus::any_open(f.ctx, state) || state.pages.clip_menu.is_some() {
         return Next::Draw;

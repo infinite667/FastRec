@@ -7,7 +7,7 @@ use std::io::{BufReader, ErrorKind, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use super::aac::{AacEncoder, BEST_BYTES_PER_SEC};
+use super::aac::AacEncoder;
 use super::edit_sound::{shown_name, Silence, SoundCopy, SoundPlan, NO_SILENCE};
 use super::mp4_boxes::{build_aac_stsd, build_pcm_sowt_stsd, with_pasp, SOUND_RATE};
 use super::mp4_mux::{ClipFile, ClipTrack};
@@ -261,12 +261,15 @@ fn write_edit(
         stsd: with_pasp(&video.stsd_box),
         samples,
     }];
-    if let Some(sound) = remade {
-        tracks.push(writer.encode(sound)?);
+    let mut sounds = Vec::new();
+    for sound in remade {
+        sounds.push((sound.place, writer.encode(sound)?));
     }
     for copy in &copies {
-        tracks.push(writer.copy_sound(copy)?);
+        sounds.push((copy.place, writer.copy_sound(copy)?));
     }
+    sounds.sort_by_key(|(place, _)| *place);
+    tracks.extend(sounds.into_iter().map(|(_, track)| track));
     // Players only play tracks that are on, so without a mix it is the first one.
     let mut sounds = tracks.iter_mut().filter_map(|track| track.sound.as_mut());
     if !sounds.any(|(_, on)| *on) {
@@ -344,7 +347,7 @@ impl EditWriter<'_> {
         let _mf = MediaFoundation::start().ok();
         // The encoder needs a whole packet to begin with.
         let long_enough = sound.len() >= AAC_PACKET_FRAMES as usize;
-        let mut encoder = if long_enough { AacEncoder::new(BEST_BYTES_PER_SEC) } else { None };
+        let mut encoder = if long_enough { AacEncoder::new(sound.bytes_per_sec) } else { None };
         let name = std::mem::take(&mut sound.name);
         let (mut samples, mut packets) = (Vec::new(), Vec::new());
         sound.stretches(|pcm| {
@@ -371,7 +374,7 @@ impl EditWriter<'_> {
             }
             None => build_pcm_sowt_stsd(),
         };
-        Ok(ClipTrack::sound(&name, true, SOUND_RATE, stsd, samples))
+        Ok(ClipTrack::sound(&name, is_mix_track_name(&name), SOUND_RATE, stsd, samples))
     }
 }
 

@@ -5,11 +5,11 @@ mod denoise;
 mod devices;
 pub mod gate;
 pub(crate) mod limiter;
+pub mod loudness;
 mod listener;
 #[cfg(test)]
 mod live;
 pub mod mic_fx;
-pub mod mic_meter;
 pub mod out;
 pub mod own_sounds;
 mod pending;
@@ -17,6 +17,7 @@ mod program;
 mod routing;
 mod sessions;
 mod sides;
+pub mod sound_check;
 mod sounds;
 mod stream;
 mod track;
@@ -29,9 +30,10 @@ pub use stream::SoundStream;
 use std::time::{Duration, Instant};
 
 use crate::config::{AppConfig, APP_TRACKS};
-use crate::audio::mic_fx::MicFx;
+use crate::audio::mic_fx::{Louder, MicFx};
 use crate::ring_buffer::{EncodedPacket, PacketTrack};
 use devices::Way;
+use loudness::MOST_PERCENT;
 use gate::{Gate, Talks};
 use routing::{volume_of, GameRoute, Plan};
 use sessions::{Fix, SessionScan, SilenceWatch};
@@ -458,6 +460,7 @@ struct Microphone {
     off_since: Option<Instant>,
     talks: Talks,
     effects: MicFx,
+    louder: Louder,
     clock: Clock,
 }
 
@@ -470,6 +473,7 @@ impl Microphone {
             off_since: None,
             talks,
             effects: MicFx::default(),
+            louder: Louder::default(),
             clock: Clock::new(PacketTrack::MicAudio),
         }
     }
@@ -511,9 +515,11 @@ impl Microphone {
     }
 
     fn read(&mut self, cfg: &AppConfig) -> Option<EncodedPacket> {
-        let gain = cfg.sound.mic.volume.min(100) as f32 / 100.0;
-        let (raw, ended) = self.stream.as_mut()?.read(gain);
-        let pcm = self.effects.process(raw, cfg.sound.mic.noise_reduction);
+        let gain = cfg.sound.mic.volume.min(MOST_PERCENT) as f32 / 100.0;
+        // Louder comes last, where peaks are turned down and not cut off.
+        let (raw, ended) = self.stream.as_mut()?.read(gain.min(1.0));
+        let mut pcm = self.effects.process(raw, cfg.sound.mic.noise_reduction);
+        self.louder.run(&mut pcm, gain);
         let held = track::length(self.effects.held());
         let was_off = self.effects.is_off() && pcm.is_empty();
         let packet = if was_off { None } else { self.clock.stamp(&pcm, ended - held) };

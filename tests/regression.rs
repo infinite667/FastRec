@@ -338,7 +338,7 @@ fn impossible_settings_are_repaired() {
         replay: fastrec::config::ReplaySettings { after_secs: 7, ..Default::default() },
         sound: fastrec::config::SoundSettings {
             voice: fastrec::config::ProgramSound { volume: 250, ..Default::default() },
-            music: fastrec::config::ProgramSound { volume: 999, ..Default::default() },
+            music: fastrec::config::ProgramSound { volume: 9999, ..Default::default() },
             ..Default::default()
         },
         ..AppConfig::default()
@@ -346,8 +346,8 @@ fn impossible_settings_are_repaired() {
     let settings = normalize_loaded_config(settings);
     assert_eq!(settings.library.limit_gb, 10);
     assert_eq!(settings.replay.after_secs, 0);
-    assert_eq!(settings.sound.voice.volume, 100);
-    assert_eq!(settings.sound.music.volume, 100);
+    assert_eq!(settings.sound.voice.volume, 250, "louder than normal is allowed");
+    assert_eq!(settings.sound.music.volume, 1000);
     assert!(settings.replay_room((1920, 1080)).memory > 0);
 }
 

@@ -66,6 +66,16 @@ impl SoundStream {
         Self::of_microphone(&wanted(Way::In, name)?, None)
     }
 
+    /// Everything that plays on the output device with this name.
+    pub(super) fn of_chosen_output(name: &str) -> Option<Self> {
+        Self::of_output(&wanted(Way::Out, name)?)
+    }
+
+    /// What `read` gave last.
+    pub(super) fn last(&self) -> &[u8] {
+        &self.out
+    }
+
     /// The microphone with this id.
     pub(super) fn of_microphone(id: &str, gate: Option<Gate>) -> Option<Self> {
         let device = id.to_owned();

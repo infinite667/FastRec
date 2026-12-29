@@ -47,7 +47,7 @@ fn info_row(ui: &mut Ui, state: &mut FastRecUiState, f: &ViewerFrame, l: &ModalL
     };
     let fg = if trimmed { color::TEXT } else { color::TEXT_DIM };
     let mut g = ui.painter().layout_no_wrap(line, text::body(), fg);
-    if pages::audio_ticks_width(ui, l.audio_tracks(), &clip.game) + space::MD + g.size().x > rect.width() {
+    if mixer::button_width(ui) + pages::audio_ticks_width(ui, state, l.audio_tracks(), &clip.game) + space::MD + g.size().x > rect.width() {
         // Many tracks: the ticks matter more than the details.
         let short = if trimmed { format!("{span:.1}s") } else { String::new() };
         g = ui.painter().layout_no_wrap(short, text::body(), fg);
@@ -55,9 +55,10 @@ fn info_row(ui: &mut Ui, state: &mut FastRecUiState, f: &ViewerFrame, l: &ModalL
     let at = Pos2::new(rect.right() - g.size().x, rect.center().y - g.size().y / 2.0);
     let left = Rect::from_min_max(rect.min, Pos2::new(at.x - space::MD, rect.bottom()));
     ui.painter().galley(at, g, fg);
+    let left = left.with_min_x(mixer::button(ui, state, f, l.audio_tracks(), left));
     let mut tracks = ui.new_child(egui::UiBuilder::new().max_rect(left).layout(Layout::left_to_right(Align::Center)));
     tracks.set_clip_rect(left.intersect(ui.clip_rect()));
-    if pages::audio_ticks_width(ui, l.audio_tracks(), &clip.game) <= left.width() {
+    if pages::audio_ticks_width(ui, state, l.audio_tracks(), &clip.game) <= left.width() {
         pages::audio_track_ticks(&mut tracks, state, l.audio_tracks(), &clip.game);
         return;
     }

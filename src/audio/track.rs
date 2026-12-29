@@ -2,6 +2,7 @@
 //! place in time.
 
 use super::limiter::to_i16;
+use super::loudness::MOST_PERCENT;
 use super::pending::{Mixer, Pending};
 use super::stream::SoundStream;
 use crate::ring_buffer::{EncodedPacket, PacketData, PacketTrack};
@@ -44,7 +45,7 @@ impl Track {
             return None;
         }
         for s in &mut self.streams {
-            let gain = volume_pct(s).min(100) as f32 / 100.0;
+            let gain = volume_pct(s).min(MOST_PERCENT) as f32 / 100.0;
             s.read_to_pending(gain);
         }
         let mut pending: Vec<_> = self.streams.iter_mut().map(|s| &mut s.pending).collect();

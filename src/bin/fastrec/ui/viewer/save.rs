@@ -7,16 +7,19 @@ use fastrec::ipc::TrimEdit;
 pub(super) fn reset(state: &mut FastRecUiState, f: &ViewerFrame, l: &ModalLayout) {
     state.viewer.trim.from = 0.0;
     state.viewer.trim.to = f.dur;
-    state.viewer.muted_tracks.clear();
+    state.viewer.clear_sound();
     crate::ui::pages::push_edit_state(state, l.audio_tracks().len());
     f.ctx.request_repaint();
 }
 
-/// The number of tracks for the muted list. While the tracks are not known yet
-/// it still covers every muted one: an edit is never dropped in silence.
+/// The number of tracks for the edits of the sound. While the tracks are not known
+/// yet it still covers every changed one: an edit is never dropped in silence.
 fn track_count(state: &FastRecUiState, l: &ModalLayout) -> usize {
     match l.audio_tracks().len() {
-        0 => state.viewer.muted_tracks.iter().max().map_or(0, |t| t + 1),
+        0 => {
+            let louder = state.viewer.track_db.iter().map(|(t, _)| t);
+            state.viewer.muted_tracks.iter().chain(louder).max().map_or(0, |t| t + 1)
+        },
         n => n,
     }
 }

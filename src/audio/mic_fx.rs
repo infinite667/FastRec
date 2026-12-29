@@ -3,6 +3,7 @@
 //! 48 kHz stereo s16. The switch itself is in `gate`.
 
 use super::denoise::Denoise;
+use super::limiter::{to_i16, Limiter};
 use super::{gate, has_sound};
 
 #[derive(Default)]
@@ -54,8 +55,42 @@ impl MicFx {
     }
 }
 
+/// Turns the microphone up, by more than 100 %.
+#[derive(Default)]
+pub struct Louder(Limiter);
+
+impl Louder {
+    /// There is no looking ahead here: it would hold the sound back.
+    pub fn run(&mut self, pcm: &mut [u8], gain: f32) {
+        if gain <= 1.0 {
+            return;
+        }
+        let pcm = pcm.as_chunks_mut::<2>().0;
+        let mut sound: Vec<f32> = pcm.iter().map(|v| f32::from(i16::from_le_bytes(*v)) * gain).collect();
+        let frames = sound.len() / 2;
+        self.0.run(&mut sound, frames);
+        for (to, v) in pcm.iter_mut().zip(sound) {
+            *to = to_i16(v).to_le_bytes();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn louder_stays_within_what_fits() {
+        let pcm = |v: i16| v.to_le_bytes().repeat(9_600);
+        let run = |v: i16, gain: f32| {
+            let mut sound = pcm(v);
+            Louder::default().run(&mut sound, gain);
+            sound.as_chunks::<2>().0.iter().map(|v| i16::from_le_bytes(*v)).collect::<Vec<_>>()
+        };
+        assert!(run(1_000, 0.5).iter().all(|v| *v == 1_000), "quieter is done by the stream");
+        assert!(run(1_000, 10.0).iter().all(|v| *v == 10_000));
+        assert!(run(20_000, 10.0).iter().all(|v| *v > 32_000));
+    }
+
+
     use super::super::limiter::to_i16;
     use super::*;
 

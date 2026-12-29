@@ -5,6 +5,7 @@
 use super::edit_sound::NO_SOUND;
 use super::mp4_boxes::SOUND_RATE;
 use super::pcm::FRAME_BYTES;
+use crate::audio::limiter::{to_i16, Limiter, AHEAD};
 use crate::player::TrackSound;
 
 /// Samples handled at a time: five seconds.
@@ -49,6 +50,9 @@ impl<S> Layer<S> {
 
 pub(super) struct RemadeSound<S = TrackSound> {
     pub name: String,
+    /// Among the sounds of the new clip; the mix is first.
+    pub place: usize,
+    pub bytes_per_sec: u32,
     layers: Vec<Layer<S>>,
     /// First sample in the source, and how many.
     pieces: Vec<(usize, usize)>,
@@ -66,7 +70,7 @@ impl<S: Source> RemadeSound<S> {
             written += len;
             ((from * rate).round() as usize, len)
         });
-        Self { name, pieces: pieces.collect(), layers }
+        Self { name, place: 0, bytes_per_sec: super::aac::BEST_BYTES_PER_SEC, pieces: pieces.collect(), layers }
     }
 
     /// In samples.
@@ -75,11 +79,15 @@ impl<S: Source> RemadeSound<S> {
     }
 
     /// Calls `each` with 16-bit stereo sound, stretch by stretch. If it would clip
-    /// somewhere, all of it is quieter.
+    /// somewhere, all of it is quieter. But where a sound was made louder on
+    /// purpose, only its peaks are, as when it is played.
     pub fn stretches(&mut self, mut each: impl FnMut(&[u8]) -> Result<(), String>) -> Result<(), String> {
+        if self.layers.iter().any(|layer| layer.volume > 1.0) {
+            return self.limited(each);
+        }
         let limit = f64::from(i16::MAX);
-        // One layer that is not made louder cannot clip.
-        let can_clip = self.layers.len() > 1 || self.layers.iter().any(|layer| layer.volume > 1.0);
+        // One layer cannot clip.
+        let can_clip = self.layers.len() > 1;
         let mut loudest = 0.0_f64;
         if can_clip {
             self.sums(|sums| {
@@ -94,6 +102,23 @@ impl<S: Source> RemadeSound<S> {
             sound.extend(sums.iter().flat_map(|sum| ((sum * scale).round() as i16).to_le_bytes()));
             each(&sound)
         })
+    }
+
+    fn limited(&mut self, mut each: impl FnMut(&[u8]) -> Result<(), String>) -> Result<(), String> {
+        let (mut limiter, mut waiting) = (Limiter::default(), Vec::<f32>::new());
+        let mut pass_on = |waiting: &mut Vec<f32>, frames: usize| {
+            limiter.run(waiting, frames);
+            let sound: Vec<u8> = waiting.drain(..frames * 2).flat_map(|v| to_i16(v).to_le_bytes()).collect();
+            if sound.is_empty() { Ok(()) } else { each(&sound) }
+        };
+        self.sums(|sums| {
+            waiting.extend(sums.iter().map(|sum| *sum as f32));
+            // The limiter wants to know what comes next.
+            let frames = (waiting.len() / 2).saturating_sub(AHEAD);
+            pass_on(&mut waiting, frames)
+        })?;
+        let rest = waiting.len() / 2;
+        pass_on(&mut waiting, rest)
     }
 
     fn sums(&mut self, mut each: impl FnMut(&[f64]) -> Result<(), String>) -> Result<(), String> {
@@ -160,13 +185,22 @@ mod tests {
 
     #[test]
     fn layers_add_up_and_never_clip() {
-        let layers = |a, b| vec![Layer::new(Steady(a, LONG), 1.0, &[]), Layer::new(Steady(b, 48_000), 2.0, &[])];
-        let quiet = made(layers(100, 50), &[(0.0, 12.0)]);
+        let layers = |a, b| vec![Layer::new(Steady(a, LONG), 1.0, &[]), Layer::new(Steady(b, 48_000), 1.0, &[])];
+        let quiet = made(layers(100, 100), &[(0.0, 12.0)]);
         assert_eq!((quiet[0], quiet[2 * 48_000], quiet.len()), (200, 100, 12 * 96_000));
         // Too loud in the first second only, but the volume does not jump.
-        let loud = made(layers(20_000, 20_000), &[(0.0, 2.0)]);
-        assert_eq!((loud[0], loud[2 * 48_000]), (32_767, 10_922));
+        let loud = made(layers(20_000, 30_000), &[(0.0, 2.0)]);
+        assert_eq!((loud[0], loud[2 * 48_000]), (32_767, 13_107));
         assert_eq!(made(vec![Layer::new(Steady(101, LONG), 0.5, &[])], &[(0.0, 0.1)])[0], 51);
+    }
+
+    #[test]
+    fn a_louder_voice_does_not_make_the_game_quieter() {
+        let layers = vec![Layer::new(Steady(8_000, LONG), 1.0, &[]), Layer::new(Steady(6_000, 48_000), 10.0, &[])];
+        let out = made(layers, &[(0.0, 6.0)]);
+        assert!(out[..90_000].iter().all(|s| *s > 32_000), "at the limit while somebody speaks");
+        assert!(out[5 * 96_000..].iter().all(|s| *s == 8_000), "and as it was afterwards");
+        assert_eq!(made(vec![Layer::new(Steady(100, LONG), 4.0, &[])], &[(0.0, 1.0)]), vec![400; 96_000]);
     }
 
     #[test]

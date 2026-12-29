@@ -18,6 +18,7 @@ mod open_apps;
 mod performance;
 mod recording;
 mod screenshots;
+mod sound_check;
 mod sources;
 pub(super) mod setup_pages;
 
@@ -25,6 +26,7 @@ pub(crate) use app::Startup;
 pub(crate) use backups::Backups;
 pub(crate) use game_lists::TypedGame;
 pub(crate) use open_apps::OpenApps;
+pub use sound_check::Check;
 pub(in crate::ui) use kit::slider as settings_slider;
 
 use egui::{
@@ -152,7 +154,7 @@ pub(super) fn render(ui: &mut Ui, state: &mut FastRecUiState, now_secs: f64) {
     if ui.data(|d| d.get_temp::<(SettingsCategory, usize)>(prev_id)) != Some(place) {
         ui.data_mut(|d| d.insert_temp(prev_id, place));
         kit::close_dropdowns(ui.ctx());
-        state.pages.mic_test = None;
+        state.pages.sound_check.stop();
         state.pages.drive = None;
         state.settings.rebind = None;
     }

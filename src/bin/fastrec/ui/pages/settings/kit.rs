@@ -596,17 +596,6 @@ pub(super) fn small_tile(ui: &mut Ui, size: Vec2, label: &str, selected: bool) -
     resp
 }
 
-/// Live level bar (0..=1).
-pub(super) fn level_bar(ui: &mut Ui, size: Vec2, level: f32) {
-    let (r, _) = ui.allocate_exact_size(size, Sense::hover());
-    let round = Rounding::same(size.y * 0.5);
-    ui.painter().rect_filled(r, round, color::RAISED);
-    if level > 0.02 {
-        let w = (size.x * level.clamp(0.0, 1.0)).max(size.y);
-        ui.painter().rect_filled(Rect::from_min_size(r.min, Vec2::new(w, size.y)), round, color::ACCENT_DEFAULT);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::path;

@@ -20,6 +20,7 @@ mod hud;
 mod keys;
 mod layout;
 mod menus;
+mod mixer;
 mod neighbours;
 mod play;
 mod playback;
@@ -87,7 +88,7 @@ pub(in crate::ui) fn render_clip_modal(ctx: &egui::Context, state: &mut FastRecU
         now_secs,
         prev_clip_id: around.prev,
         next_clip_id: around.next,
-        has_unsaved_edits: is_trimmed(state, dur) || !state.viewer.muted_tracks.is_empty(),
+        has_unsaved_edits: is_trimmed(state, dur) || state.viewer.sound_is_edited(),
         trashed,
         modal_blocked: state.viewer.ask_discard
             || state.viewer.trim.ask_replace.is_some()

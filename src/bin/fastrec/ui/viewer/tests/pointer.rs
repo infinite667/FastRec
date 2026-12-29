@@ -126,6 +126,36 @@ fn saving_sends_the_edit_and_closes() {
 }
 
 #[test]
+fn only_what_was_chosen_in_the_mixer_is_kept() {
+    use super::mixer::Keep;
+    let track = |(track_idx, label): (usize, &str)| fastrec::player::AudioTrackInfo { track_idx, label: label.into() };
+    let named = |names: &[&str]| names.iter().copied().enumerate().map(track).collect::<Vec<_>>();
+    let keeps = |names: &[&str]| Keep::choices(&named(names), false).into_iter().map(|(keep, _)| keep).collect::<Vec<_>>();
+    assert_eq!(keeps(&["Game Audio", "Microphone"]), [Keep::All, Keep::Game, Keep::Mic]);
+    assert_eq!(keeps(&["Game Audio", "Discord", "Microphone"]), [Keep::All, Keep::Game, Keep::Pc, Keep::Mic]);
+    assert_eq!(keeps(&["Other Audio", "Microphone"]), [Keep::All, Keep::Pc, Keep::Mic]);
+    assert!(keeps(&["FastRec Mix"]).is_empty() && keeps(&["Microphone"]).is_empty());
+    let three = named(&["Game Audio", "Discord", "Microphone"]);
+    assert_eq!(Keep::Mic.muted(&three), [0, 1]);
+    assert_eq!(Keep::Game.muted(&three), [1, 2]);
+    assert_eq!(Keep::Pc.muted(&three), [2]);
+    assert!(Keep::All.muted(&three).is_empty());
+}
+
+#[test]
+fn a_changed_volume_is_an_edit_and_is_saved() {
+    let mut v = Viewer::new();
+    v.state.viewer.set_db(1, 20.0);
+    for _ in 0..4 {
+        v.frame(vec![]);
+    }
+    v.click(v.find("Save as new clip").expect("save button"));
+    let sent = v.state.sent();
+    let [Request::SaveEdit(edit)] = sent.as_slice() else { panic!("{sent:?}") };
+    assert_eq!((&edit.muted_audio_tracks, &edit.track_volumes), (&vec![], &vec![(1, 10.0)]));
+}
+
+#[test]
 fn without_the_recorder_nothing_is_saved_or_lost() {
     let mut v = Viewer::new();
     v.trim();
