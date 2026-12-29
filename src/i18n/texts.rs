@@ -24,7 +24,7 @@ pub(super) static TEXTS: &[(&str, &str, &str)] = &[
     ("League of Legends", "League of Legends", "League of Legends"),
     ("FastRec records the match now, not the client before it.", "FastRec nimmt jetzt das Match auf, nicht den Client davor.", "Το FastRec γράφει τώρα τον αγώνα και όχι το πρόγραμμα πριν από αυτόν."),
     ("More FPS while you play", "Mehr FPS beim Spielen", "Περισσότερα FPS όσο παίζεις"),
-    ("Clips are compressed after the game, or once you switch to another window.", "Clips werden nach dem Spiel komprimiert, oder sobald du zu einem anderen Fenster wechselst.", "Τα κλιπ συμπιέζονται μετά το παιχνίδι ή μόλις αλλάξεις παράθυρο."),
+    ("Clips are compressed once the game is closed. Turn it off in Clips settings.", "Clips werden komprimiert, sobald das Spiel geschlossen ist. Abschalten kannst du das in den Clip-Einstellungen.", "Τα κλιπ συμπιέζονται μόλις κλείσει το παιχνίδι. Το απενεργοποιείς στις ρυθμίσεις κλιπ."),
     ("A lighter window", "Ein leichteres Fenster", "Πιο ελαφρύ παράθυρο"),
     ("It opens faster and needs far less memory.", "Es öffnet sich schneller und braucht viel weniger Speicher.", "Ανοίγει πιο γρήγορα και χρειάζεται πολύ λιγότερη μνήμη."),
     ("Compressed clips always play", "Komprimierte Clips laufen immer", "Τα συμπιεσμένα κλιπ παίζουν πάντα"),

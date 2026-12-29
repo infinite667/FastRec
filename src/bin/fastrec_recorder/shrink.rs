@@ -99,7 +99,9 @@ pub(super) fn run_shrink_loop(core: &Core, stop: &AtomicBool) {
             continue;
         };
         match shrink(core, stop, &app, &dir, &clip, mb) {
-            Ok(done) => ready.push(done),
+            Ok(Some(done)) => ready.push(done),
+            // A game began. The clip keeps its place and is next after it.
+            Ok(None) => {}
             Err(_) if stopped(stop) => return,
             Err(e) => {
                 fastrec::log::warn("shrink", &format!("clip {} stays as it is: {e}", clip.id));
@@ -114,9 +116,7 @@ pub(super) fn run_shrink_loop(core: &Core, stop: &AtomicBool) {
 /// The next clip there is something to do for, and its limit.
 fn next(core: &Core, is_ready: impl Fn(i64) -> bool) -> Option<(ClipRecord, u32)> {
     let mut c = hold(core);
-    let in_game = c.game_in_front();
-    // Without an encoder on the card the processor does it, which a game needs.
-    if in_game && (c.config.sharing.fit_between_games || !c.hardware.has_encoder()) {
+    if waits_for_game(&c) {
         return None;
     }
     for id in c.to_shrink.waiting.clone().into_iter().filter(|id| !is_ready(*id)) {
@@ -130,16 +130,29 @@ fn next(core: &Core, is_ready: impl Fn(i64) -> bool) -> Option<(ClipRecord, u32)
     None
 }
 
-fn shrink(core: &Core, stop: &AtomicBool, app: &Path, dir: &Path, clip: &ClipRecord, mb: u32) -> Result<Ready, String> {
+/// Also while the game is only minimized: the match may go on.
+fn waits_for_game(c: &DaemonCore) -> bool {
+    // Without an encoder on the card the processor does it, which a game needs.
+    c.active_game.is_some() && c.config.sharing.fit_between_games || c.game_in_front() && !c.hardware.has_encoder()
+}
+
+/// `None` if a game came in between.
+fn shrink(core: &Core, stop: &AtomicBool, app: &Path, dir: &Path, clip: &ClipRecord, mb: u32) -> Result<Option<Ready>, String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("create folder: {e}"))?;
     let (small, file) = (dir.join(format!("{}.mp4", clip.id)), Path::new(&clip.file));
     let (began, mark) = (Instant::now(), content_mark(file));
-    by_app::ask(app, file, &small, mb, |percent| {
+    let mut waits = false;
+    let made = by_app::ask(app, file, &small, mb, |percent| {
         let mut c = hold(core);
-        c.to_shrink.now = Some(Shrinking { id: clip.id, percent });
-        let waits = c.game_in_front() && c.config.sharing.fit_between_games;
+        waits = waits_for_game(&c);
+        c.to_shrink.now = (!waits).then_some(Shrinking { id: clip.id, percent });
         (!stopped(stop) && !waits).then(|| c.game_in_front())
-    })?;
+    });
+    if waits {
+        let _ = std::fs::remove_file(&small);
+        return Ok(None);
+    }
+    made?;
     let now = std::fs::metadata(&small).map_err(|e| format!("read result: {e}"))?.len();
     fastrec::log::info(
         "shrink",
@@ -148,7 +161,7 @@ fn shrink(core: &Core, stop: &AtomicBool, app: &Path, dir: &Path, clip: &ClipRec
     if now >= clip.bytes {
         return Err("it did not get smaller".to_owned());
     }
-    Ok(Ready { id: clip.id, small, mark })
+    Ok(Some(Ready { id: clip.id, small, mark }))
 }
 
 /// Puts the small clip where the big one was. False if that has to wait, as
@@ -221,7 +234,24 @@ mod tests {
         assert_eq!(is_next(0), Some((big, 20)));
         core.hold().config.sharing.fit_between_games = true;
         core.hold().set_game_away(true);
-        assert_eq!(is_next(0), Some((big, 20)));
+        assert_eq!(is_next(0), None, "minimized in the middle of a match");
+        core.hold().active_game = None;
+        assert_eq!(is_next(0), Some((big, 20)), "closed");
+    }
+
+    #[test]
+    fn a_clip_a_game_interrupts_is_next_after_it() {
+        let core = TestCore::new();
+        let id = core.add_clip("big", 21 << 20);
+        core.hold().to_shrink.add(id);
+        let (clip, mb) = next(&core.arc(), |_| false).unwrap();
+        core.hold().track_game(&game(1, "Quake"));
+        // Stopped before the program has done anything.
+        let app = Path::new(r"C:\Windows\System32\cmd.exe");
+        let made = shrink(&core.arc(), &AtomicBool::new(false), app, &core.clips_folder().join("shrinking"), &clip, mb);
+        assert!(matches!(made, Ok(None)));
+        core.hold().active_game = None;
+        assert_eq!(next(&core.arc(), |_| false).map(|(clip, _)| clip.id), Some(id));
     }
 
     #[test]

@@ -24,7 +24,7 @@ does the same.
 - **Clips after the fact:** the last 15 seconds to 30 minutes, or a recording from start to stop
 - **Games and everything else:** leave the game for a Discord call or the browser, and FastRec records the screen you are on. Go back, and it records the game
 - **Up to 4K at 60 fps:** 720p, 1080p, 1440p, 4K or what your screen has, with 30, 60 or 120 fps
-- **Fits Discord:** new clips are compressed to 20 MB after the game or as soon as you leave it. Or pick 10, 50 or 100 MB, or keep the full size
+- **Fits Discord:** new clips are compressed to 20 MB once the game is closed. Or pick 10, 50 or 100 MB, or keep the full size
 - **Light:** your graphics card does the recording. Close the window, and only a small recorder stays. The replay keeps 24 MB in memory and the rest in temporary files
 - **Library:** sorted by game, with folders, favorites, search and a Trash
 - **Player and editor:** trim, several tracks, text, music, pictures, drawings, speed and colors
