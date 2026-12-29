@@ -38,11 +38,13 @@ pub(super) struct Prefs {
     pub tracks: f32,
     pub snap: bool,
     pub volume: f32,
+    /// New edits start with the watermark.
+    pub watermark: bool,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Self { tracks: 318.0, snap: true, volume: 1.0 }
+        Self { tracks: 318.0, snap: true, volume: 1.0, watermark: false }
     }
 }
 
@@ -222,7 +224,9 @@ pub(super) fn save(id: &str, clip: &ClipRecord, name: &str, p: &Project, media: 
     if scripted() {
         return None;
     }
-    let (to, p, fresh) = (file(id), p.clone(), Project::new(media.clone()));
+    let (to, p, mut fresh) = (file(id), p.clone(), Project::new(media.clone()));
+    // The watermark by itself is a habit, no edit.
+    fresh.watermark = p.watermark;
     let (clip, name) = (clip.clone(), name.to_owned());
     static NO: AtomicU64 = AtomicU64::new(1);
     let no = NO.fetch_add(1, Ordering::Relaxed);

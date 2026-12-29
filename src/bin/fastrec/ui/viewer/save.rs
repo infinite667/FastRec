@@ -3,6 +3,7 @@
 use super::*;
 use copy_job::CopyJob;
 use crate::state::Keep;
+use crate::ui::editor::{options_for, SaveJob};
 use fastrec::ipc::TrimEdit;
 use fastrec::library::{Made, StorageWarning};
 
@@ -41,6 +42,12 @@ pub(super) fn save_edits(state: &mut FastRecUiState, f: &ViewerFrame, l: &ModalL
         f.ctx.request_repaint();
         return;
     }
+    if !overwrite {
+        if save_new(state, f, l) {
+            state.close_clip_modal();
+        }
+        return;
+    }
     let tracks = track_count(state, l);
     let edit = TrimEdit {
         id: f.clip.id,
@@ -52,9 +59,7 @@ pub(super) fn save_edits(state: &mut FastRecUiState, f: &ViewerFrame, l: &ModalL
         audio_mute_ranges: Vec::new(),
         track_volumes: state.active_stem_gains_vec(tracks),
     };
-    if overwrite {
-        release_file(state, f.clip);
-    }
+    release_file(state, f.clip);
     state.dispatch_ipc(Request::SaveEdit(edit), f.now_secs);
     state.close_clip_modal();
 }
@@ -76,31 +81,45 @@ pub(super) fn copy(state: &mut FastRecUiState, f: &ViewerFrame, l: &ModalLayout)
     if crate::ui::pages::copy_that_fits(state, f.clip, trim, f.now_secs) {
         return;
     }
-    let text = if f.has_unsaved_edits {
-        let tracks = track_count(state, l);
-        let job = CopyJob {
-            clip_id: f.clip.id,
-            src: f.clip.file.clone().into(),
-            dir: std::env::temp_dir(),
-            unix_secs: fastrec::win_ffi::unix_now_secs(),
-            range: (state.viewer.trim.from, state.viewer.trim.to),
-            muted: state.effective_muted_tracks(tracks),
-            volumes: state.active_stem_gains_vec(tracks),
-        };
-        let keep = Keep {
-            made: Made::Edited,
-            clips_root: state.snapshot.config.library.folder.clone().into(),
-            source_id: f.clip.id,
-            title: f.clip.title.clone(),
-            note: String::new(),
-        };
-        let ctx = f.ctx.clone();
-        state.waiting.copy = Some(job.start(keep, move || ctx.request_repaint()));
-        "Copying your edited clip..."
-    } else if fastrec::win_ffi::copy_file_to_clipboard(&f.clip.file) {
+    if f.has_unsaved_edits {
+        save_new(state, f, l);
+        return;
+    }
+    let text = if fastrec::win_ffi::copy_file_to_clipboard(&f.clip.file) {
         "Copied video file to clipboard"
     } else {
         "Failed to copy video to clipboard"
     };
     state.banner = Some((text.to_owned(), f.now_secs));
+}
+
+/// Makes the edited clip in the background: into Projects and onto the
+/// clipboard. False while another one is being made.
+fn save_new(state: &mut FastRecUiState, f: &ViewerFrame, l: &ModalLayout) -> bool {
+    if state.editor_save.is_some() {
+        return false;
+    }
+    let (tracks, clip) = (track_count(state, l), f.clip);
+    let job = CopyJob {
+        clip_id: clip.id,
+        src: clip.file.clone().into(),
+        secs: clip.secs,
+        dir: std::env::temp_dir(),
+        unix_secs: fastrec::win_ffi::unix_now_secs(),
+        range: (state.viewer.trim.from, state.viewer.trim.to),
+        muted: state.effective_muted_tracks(tracks),
+        volumes: state.active_stem_gains_vec(tracks),
+    };
+    let keep = Keep {
+        made: Made::Edited,
+        clips_root: state.snapshot.config.library.folder.clone().into(),
+        source_id: clip.id,
+        title: clip.title.clone(),
+        note: String::new(),
+        marks: clip.marks.clone(),
+    };
+    let o = options_for(&clip.codec, clip.width.max(clip.height));
+    state.banner = None;
+    state.editor_save = Some(SaveJob::start(f.ctx, move |progress, cancel| job.make(keep, o, progress, cancel)));
+    true
 }

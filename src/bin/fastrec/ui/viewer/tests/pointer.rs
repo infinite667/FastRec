@@ -110,18 +110,22 @@ fn dragging_the_line_seeks_and_holds_the_controls() {
 }
 
 #[test]
-fn saving_sends_the_edit_and_closes() {
+fn replacing_sends_the_edit_and_closes() {
     let mut v = Viewer::new();
     v.trim();
     v.state.viewer.muted_tracks = vec![1, 5];
     for _ in 0..4 {
         v.frame(vec![]);
     }
-    v.click(v.find("Save as new clip").expect("save button"));
+    v.click(v.find("Replace original").expect("replace button"));
+    for _ in 0..12 {
+        v.frame(vec![]);
+    }
+    v.click(v.find("Replace").expect("the question"));
     assert_eq!(v.open_id(), None);
     let sent = v.state.sent();
     let [Request::SaveEdit(edit)] = sent.as_slice() else { panic!("{sent:?}") };
-    assert_eq!((edit.id, edit.start_secs, edit.end_secs, edit.overwrite), (2, 3.0, 15.0, false));
+    assert_eq!((edit.id, edit.start_secs, edit.end_secs, edit.overwrite), (2, 3.0, 15.0, true));
     assert_eq!((&edit.muted_audio_tracks, &edit.track_volumes), (&vec![1, 5], &vec![(1, 0.0), (5, 0.0)]));
 }
 
@@ -149,10 +153,33 @@ fn a_changed_volume_is_an_edit_and_is_saved() {
     for _ in 0..4 {
         v.frame(vec![]);
     }
-    v.click(v.find("Save as new clip").expect("save button"));
+    v.click(v.find("Replace original").expect("replace button"));
+    for _ in 0..12 {
+        v.frame(vec![]);
+    }
+    v.click(v.find("Replace").expect("the question"));
     let sent = v.state.sent();
     let [Request::SaveEdit(edit)] = sent.as_slice() else { panic!("{sent:?}") };
     assert_eq!((&edit.muted_audio_tracks, &edit.track_volumes), (&vec![], &vec![(1, 10.0)]));
+}
+
+#[test]
+fn a_new_clip_is_made_in_the_background() {
+    let mut v = Viewer::new();
+    v.trim();
+    for _ in 0..4 {
+        v.frame(vec![]);
+    }
+    let save = v.find("Save as new clip").expect("save button");
+    // Not while another one is being made.
+    v.state.editor_save = Some(crate::ui::editor::SaveJob::for_tests());
+    v.click(save);
+    assert_eq!(v.open_id(), Some(2));
+    v.state.editor_save = None;
+    v.frame(vec![]);
+    v.click(save);
+    assert_eq!(v.open_id(), None);
+    assert!(v.state.editor_save.is_some() && v.state.sent().is_empty());
 }
 
 #[test]

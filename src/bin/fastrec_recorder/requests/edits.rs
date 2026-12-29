@@ -2,7 +2,7 @@
 //! The core is only locked to look things up and to enter the result.
 
 use fastrec::ipc::TrimEdit;
-use fastrec::library::{ClipRecord, Made};
+use fastrec::library::{ClipRecord, Made, Mark};
 use fastrec::remuxer::{edit_mp4_with_segments, kept_bookmarks, probe_mp4_metadata, ClipEditSpec};
 
 use super::*;
@@ -100,7 +100,7 @@ fn in_place(from: &Path, now: i64) -> PathBuf {
 
 /// Enters a file into the library that the window has made: an edit or a
 /// compressed clip.
-pub(super) fn add_edited(core: &Core, path: &Path, source_id: i64, title: &str) -> Answer {
+pub(super) fn add_edited(core: &Core, path: &Path, source_id: i64, title: &str, marks: &[Mark]) -> Answer {
     let failed = |e| format!("Could not add the edited clip: {e}");
     let meta = probe_mp4_metadata(path).map_err(failed)?;
     let (source, root) = source_of(core, source_id)?;
@@ -114,6 +114,8 @@ pub(super) fn add_edited(core: &Core, path: &Path, source_id: i64, title: &str) 
     // As long as the original: its moments are where they were.
     if let Some(source) = source.as_ref().filter(|s| compressed && (s.secs - meta.duration_secs).abs() < 0.5) {
         let _ = g.library.set_bookmarks(clip.id, &source.marks);
+    } else if !marks.is_empty() {
+        let _ = g.library.set_bookmarks(clip.id, marks);
     }
     g.tag_later(clip.id);
     g.clips_dirty = true;

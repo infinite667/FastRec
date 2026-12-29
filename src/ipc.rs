@@ -17,7 +17,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use crate::config::{AppConfig, WindowSettings};
-use crate::library::ExternalClipSource;
+use crate::library::{ExternalClipSource, Mark};
 
 pub const RECORDER_EXE: &str = "fastrec-recorder.exe";
 
@@ -84,7 +84,7 @@ pub enum Request {
     /// Makes these clips small, like new ones.
     Shrink(Vec<i64>),
     SaveEdit(TrimEdit),
-    AddEdited { path: String, source_id: i64, title: String },
+    AddEdited { path: String, source_id: i64, title: String, marks: Vec<Mark> },
     EmptyTrash,
 
     MoveLibrary { to: String },

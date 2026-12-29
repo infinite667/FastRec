@@ -63,7 +63,7 @@ impl From<&crate::library::ClipRecord> for ClipTag {
 }
 
 /// One top-level box: (offset, total size, type, header length).
-fn boxes(f: &mut File) -> std::io::Result<Vec<(u64, u64, [u8; 4], u64)>> {
+pub(crate) fn boxes(f: &mut File) -> std::io::Result<Vec<(u64, u64, [u8; 4], u64)>> {
     let len = f.metadata()?.len();
     let mut out = Vec::new();
     let mut off = 0_u64;

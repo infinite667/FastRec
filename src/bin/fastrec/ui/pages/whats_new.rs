@@ -47,7 +47,14 @@ enum Trying {
 const PAGES: [Page; 0] = [];
 
 /// Newest first. Only what somebody notices.
-const NEWS: [News; 16] = [
+const NEWS: [News; 17] = [
+    News {
+        version: "1.4.2",
+        icon: icons::FRAME,
+        title: "Outro and watermark",
+        text: "Edited clips end with a FastRec outro. The watermark is in the editor, under Frame.",
+        at: Some(NavTab::Projects),
+    },
     News {
         version: "1.4.1",
         icon: icons::PROJECTS,

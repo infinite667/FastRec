@@ -113,7 +113,7 @@ fn clip_buttons(
     step: Step,
 ) -> Option<Action> {
     let word = |s| if step == Step::Icons { "" } else { tr_ui(s) };
-    let copy = Button::secondary(word("Copy")).icon(icons::COPY).enabled(state.waiting.copy.is_none());
+    let copy = Button::secondary(word("Copy")).icon(icons::COPY).enabled(!f.has_unsaved_edits || state.editor_save.is_none());
     if ui.add(copy).on_hover_text(tr_ui("Copy the video, ready to paste")).clicked() {
         save::copy(state, f, l);
     }
@@ -146,7 +146,7 @@ fn edit_buttons(
     ui.add_space(16.0);
     // Barely visible buttons must not take a click meant for something else.
     let live = f.has_unsaved_edits && shown >= 0.5;
-    if ui.add(Button::accent(tr_ui("Save as new clip"))).clicked() && live {
+    if ui.add(Button::accent(tr_ui("Save as new clip")).enabled(state.editor_save.is_none())).clicked() && live {
         chosen = Some(Action::Save { overwrite: false });
     }
     if ui.add(Button::secondary(tr_ui("Replace original"))).clicked() && live {

@@ -198,7 +198,7 @@ impl FastRecUiState {
             return false;
         }
         // Over in a moment.
-        if self.is_sending() || self.waiting.export.is_some() || self.waiting.copy.is_some() {
+        if self.is_sending() || self.waiting.export.is_some() {
             return false;
         }
         let Some((info, start)) = self.updates.ready.take() else {
@@ -210,19 +210,6 @@ impl FastRecUiState {
                 self.update_failed(info, error);
                 false
             }
-        }
-    }
-
-    pub(super) fn take_edited_copy(&mut self, now_secs: f64) {
-        let Some(result) = self.waiting.copy.as_ref().and_then(finished) else {
-            return;
-        };
-        self.waiting.copy = None;
-        match result {
-            Ok(kept) if kept.saved && !kept.on_clipboard => self.show_banner("Saved in Projects", now_secs),
-            Ok(kept) if kept.saved => self.show_banner("Edited clip copied and saved in Projects", now_secs),
-            Ok(_) => self.show_banner("Edited clip copied but not saved in Projects", now_secs),
-            Err(error) => self.show_banner(format!("Nothing was copied: {error}"), now_secs),
         }
     }
 }
@@ -312,6 +299,9 @@ impl CompressJob {
         if self.cancel.load(Ordering::Relaxed) {
             return Err("Cancelled".to_owned());
         }
+        if self.trim.is_none() {
+            fastrec::editor::outro::carry(&self.source, &path);
+        }
         Ok(self.keep.file(&path, true))
     }
 
@@ -389,6 +379,7 @@ impl FastRecUiState {
                 source_id: clip.id,
                 title: clip.title.clone(),
                 note: format!("{}MB", o.max_mb),
+                marks: Vec::new(),
             },
             progress: Arc::default(),
             cancel: Arc::default(),

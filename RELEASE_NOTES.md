@@ -1,6 +1,8 @@
-Edited and compressed clips are saved by themselves.
+Outro and watermark for edited clips, and edited and compressed clips are saved by themselves.
 
 ### New
+- Edited clips end with a FastRec outro
+- FastRec watermark in the video editor, under Frame. It is off until you turn it on
 - Edited and compressed clips are saved in your clips folder, under `Projects\EDITED` and `Projects\COMPRESSED`, and copied
 - Projects page: Edited on top, Compressed below
 - After compressing: delete the original or keep both. The original goes to the Trash

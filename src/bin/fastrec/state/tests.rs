@@ -735,11 +735,6 @@ fn copies_are_told() {
         assert_eq!(banner(&state), text);
         assert!(state.waiting.export.is_none());
     }
-    let (tx, rx) = channel();
-    state.waiting.copy = Some(rx);
-    tx.send(Err("locked".into())).unwrap();
-    state.poll_background_ipc(&ctx, 1.0);
-    assert_eq!(banner(&state), "Nothing was copied: locked");
 }
 
 #[test]

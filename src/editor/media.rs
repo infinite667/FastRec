@@ -29,7 +29,7 @@ pub fn video(path: &Path, name: &str) -> Result<Media, String> {
     Ok(Media {
         path: path.to_string_lossy().into_owned(),
         name: name.to_owned(),
-        secs: f64::from(i.secs),
+        secs: super::outro::length_without(path, f64::from(i.secs)),
         width: i.width,
         height: i.height,
         fps: i.fps,

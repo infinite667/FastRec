@@ -32,6 +32,9 @@ pub struct Project {
     /// them. Empty = the ready-made mix.
     #[serde(default)]
     pub tracks: Vec<(usize, f32)>,
+    /// The FastRec watermark in the corner.
+    #[serde(default)]
+    pub watermark: bool,
     next_id: u64,
 }
 
@@ -57,6 +60,7 @@ impl Project {
             shape: Shape::Original,
             edges: Edges::Black,
             tracks: Vec::new(),
+            watermark: false,
             next_id: 1,
         };
         p.add_media(media, 0);

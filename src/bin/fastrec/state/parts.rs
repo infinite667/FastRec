@@ -151,7 +151,6 @@ pub struct RenameDialog {
 pub struct Waiting {
     /// (copied, failed)
     pub export: Option<Receiver<(usize, usize)>>,
-    pub copy: Option<Receiver<Result<super::Kept, String>>>,
     /// Percent of a running compress job.
     pub compress: Option<Arc<AtomicU32>>,
     /// Whether the original goes now that there is a compressed one.
