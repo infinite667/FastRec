@@ -561,6 +561,19 @@ mod tests {
         assert!(near(at(20, 10), Color32::from_rgb(10, 20, 130)), "{:?}", at(20, 10));
     }
 
+    /// Radeon chips showed white dots where the noise made it darker than black.
+    #[test]
+    fn dark_pictures_stay_dark() {
+        let mut painter = on_a_picture();
+        let all = Rect::from_min_size(pos2(0.0, 0.0), vec2(40.0, 20.0));
+        for dark in [Color32::BLACK, Color32::from_rgb(1, 0, 1), Color32::from_black_alpha(1), Color32::TRANSPARENT] {
+            let picture = change(1, ColorImage::new([40, 20], dark), None, TextureOptions::LINEAR);
+            painter.paint(SIZE, 1.0, Color32::BLACK, &[block(all, all, TextureId::Managed(1), Color32::WHITE)], &picture).unwrap();
+            let image = painter.read().unwrap();
+            assert!(image.pixels.iter().all(|&dot| near(dot, Color32::from_rgb(1, 0, 1))), "{dark:?}");
+        }
+    }
+
     #[test]
     fn a_picture_can_change_in_parts_and_go() {
         let mut painter = on_a_picture();

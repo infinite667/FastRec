@@ -1,8 +1,8 @@
 A lighter window, League of Legends matches and bug fixes.
 
 ### Improved
-- FastRec's window needs less memory
-- The window draws with Direct3D 11 instead of OpenGL
+- More FPS in games: clips are compressed after the game or when you switch away
+- FastRec's window opens faster and needs far less memory
 
 ### Fixed
 - League of Legends: the client was recorded instead of the match
