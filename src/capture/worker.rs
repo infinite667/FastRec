@@ -195,8 +195,8 @@ impl Worker {
     fn next_job(&mut self) -> Option<EncodeJob> {
         let usual = 10_000_000 / self.quality.fps.max(1) as i64;
         // Packets are for the replay, so a few milliseconds do not matter. Some
-        // encoders keep the last one until the next picture, so asking often is
-        // for nothing, and costs more than all the rest here.
+        // encoders keep the last one until the next picture, so asking often only
+        // wakes the processor for nothing.
         let mut pause = FIRST_LOOK;
         let job = loop {
             if self.stop.load(Ordering::Acquire) {
