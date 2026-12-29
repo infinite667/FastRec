@@ -174,7 +174,7 @@ impl Job<'_> {
     /// Goes down the list of encoders until one delivers. `taken` bytes of the
     /// limit are for something else.
     fn encode_any(&self, info: &Info, clip: CompressSource, start: f64, end: f64, taken: u64) -> Result<Temp, String> {
-        let wanted = match self.options.codec {
+        let wanted = match self.options.codec.chosen(crate::capture::plays_hevc()) {
             CompressCodec::H264 => VideoCodec::H264,
             CompressCodec::Av1 => VideoCodec::Av1,
             _ => VideoCodec::Hevc,

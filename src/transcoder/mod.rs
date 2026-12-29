@@ -44,11 +44,23 @@ impl Gentle {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CompressCodec {
-    /// The best that plays in Discord and browsers.
+    /// The best that plays on this PC, in Discord and in browsers.
     Auto,
     H264,
     Hevc,
     Av1,
+}
+
+impl CompressCodec {
+    /// What automatic stands for. HEVC looks better at the same size, but a
+    /// clip that does not play on the PC it was made on is worth nothing.
+    fn chosen(self, plays_hevc: bool) -> Self {
+        match self {
+            Self::Auto if plays_hevc => Self::Hevc,
+            Self::Auto => Self::H264,
+            other => other,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -191,6 +203,15 @@ mod tests {
         gentle.wait(100.3);
         GENTLY.store(false, std::sync::atomic::Ordering::Relaxed);
         assert!(began.elapsed() >= Duration::from_millis(195));
+    }
+
+    #[test]
+    fn a_small_clip_plays_on_this_pc() {
+        assert_eq!(CompressCodec::Auto.chosen(false), CompressCodec::H264);
+        assert_eq!(CompressCodec::Auto.chosen(true), CompressCodec::Hevc);
+        // Whoever asks for one gets it.
+        assert_eq!(CompressCodec::Hevc.chosen(false), CompressCodec::Hevc);
+        assert_eq!(CompressCodec::Av1.chosen(false), CompressCodec::Av1);
     }
 
     #[test]

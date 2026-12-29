@@ -472,6 +472,17 @@ pub(super) fn software_h264_encoders() -> Vec<IMFActivate> {
     mf::transforms(MFT_CATEGORY_VIDEO_ENCODER, MFT_ENUM_FLAG_SYNCMFT, None, makes)
 }
 
+/// Whether HEVC clips play on this PC. Many cards make them, but Windows only
+/// plays them with an extension from its store. Looked up once.
+pub fn plays_hevc() -> bool {
+    static PLAYS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *PLAYS.get_or_init(|| {
+        let _com = mf::Com::start();
+        mf::keep_running();
+        has_decoder(MFVideoFormat_HEVC)
+    })
+}
+
 fn has_decoder(format: GUID) -> bool {
     let flags = MFT_ENUM_FLAG_HARDWARE | MFT_ENUM_FLAG_ASYNCMFT | MFT_ENUM_FLAG_SYNCMFT;
     !mf::transforms(MFT_CATEGORY_VIDEO_DECODER, flags, Some(video_type(format)), None).is_empty()

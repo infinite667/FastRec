@@ -47,7 +47,14 @@ enum Trying {
 const PAGES: [Page; 0] = [];
 
 /// Newest first. Only what somebody notices.
-const NEWS: [News; 9] = [
+const NEWS: [News; 10] = [
+    News {
+        version: "1.2.1",
+        icon: icons::COMPRESS,
+        title: "Compressed clips always play",
+        text: "They no longer need an extension from the Microsoft Store.",
+        at: None,
+    },
     News {
         version: "1.2.0",
         icon: icons::COLORS,

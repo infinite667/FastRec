@@ -23,7 +23,7 @@ mod fullscreen_test;
 #[cfg(test)]
 mod quality_test;
 
-pub use hardware::{detect_hardware, detect_hardware_anew, is_eco_active, Codecs, Gpu, HardwareInfo};
+pub use hardware::{detect_hardware, detect_hardware_anew, is_eco_active, plays_hevc, Codecs, Gpu, HardwareInfo};
 pub use probe::probe_encode_budget;
 
 // Many of these are here for the modules above, which start with `use super::*`.

@@ -1,17 +1,9 @@
-Lighter, smaller, and in new colors: purple, black and white.
-
-### New
-- New colors for the app, its icon and the installer
-
-### Improved
-- The instant replay keeps 24 MB in memory, the rest waits in temporary files
-- Records a screen on which nothing moves less often, which saves processor time
-- The window lets go of memory when nobody uses it for a minute
-- Smaller download and app files
+Clips that FastRec compresses always play on your PC now.
 
 ### Fixed
-- The recording was set up a second time when you first switched to another window, which cost graphics memory
-- Removing FastRec while its window was only just opening left files behind
+- Clips were compressed to HEVC even where Windows can't play it, and asked for the "HEVC Video Extensions". They are H.264 there now, and so are saved edits
+
+Clips that are already HEVC stay as they are. They play in VLC, or in FastRec with the extension.
 
 **To install or update:** run `FastRec-Setup-x64.exe` below. Your clips and settings stay.
 
