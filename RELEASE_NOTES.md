@@ -7,6 +7,4 @@ Clips that are already HEVC stay as they are. They play in VLC, or in FastRec wi
 
 **To install or update:** run `FastRec-Setup-x64.exe` below. Your clips and settings stay.
 
-FastRec is a changed version of [Rewarp by reqonn](https://github.com/reqonn/Rewarp).
-
 [Report a problem](https://github.com/infinite667/FastRec/issues) · [Privacy](https://github.com/infinite667/FastRec/blob/main/docs/PRIVACY.md)

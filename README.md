@@ -70,16 +70,6 @@ files when no game is in front. Those files delete themselves, and nothing becom
 until you press the key. If you would rather record games only,
 choose **Settings > Clips > What to record > Games**.
 
-## Where it comes from
-
-FastRec is a **changed version of [Rewarp](https://github.com/reqonn/Rewarp) by reqonn**, based on Rewarp
-2.5.6. The recorder, the library and the editors are Rewarp's work, and FastRec would not
-exist without them. Rewarp is inspired by [Rewind](https://github.com/BioBuch/Rewind) by BioBuch and has
-parts of it. FastRec is a separate project: please report its bugs here, not there.
-
-New in FastRec: recording that follows you to any window, the dial and the whole look, copies
-that fit Discord, updates that install themselves, and smaller clips by default.
-
 ## Build it
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) shows how the parts fit
@@ -87,5 +77,5 @@ together, [DESIGN.md](DESIGN.md) what it should look like.
 
 ## License
 
-[GPL v3](LICENSE) with the [extra terms](NOTICE.md) of Rewarp: keep the credit, say that it is
-changed, use your own name and logo.
+[GPL v3](LICENSE) with [extra terms](NOTICE.md). FastRec is a changed version of
+[Rewarp](https://github.com/reqonn/Rewarp) by reqonn.
