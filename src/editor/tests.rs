@@ -761,6 +761,7 @@ fn an_edit_ends_with_the_outro() {
         p.parts[0].end = p.parts[0].start + 1.0;
         let out = dir.join("out.mp4");
         let o = super::render::Options { outro: true, ..Default::default() };
+        assert_eq!(p.top_fps(), 60, "smooth, though a photo has no frame rate");
         super::render::render(&p, &out, o, &AtomicU32::new(0), &AtomicBool::new(false)).unwrap();
         let _mf = crate::video_out::MediaFoundation::start().unwrap();
         let whole = f64::from(crate::transcoder::source::probe(&out, 0.0).unwrap().secs);
@@ -777,7 +778,7 @@ fn an_edit_ends_with_the_outro() {
         };
         let [r, g, b, _] = at(0.5, 0.1, 0.1);
         assert!(r > 150 && g < 80 && b < 80, "the clip: {r} {g} {b}");
-        let [r, g, b, _] = at(1.1, 0.1, 0.1);
+        let [r, g, b, _] = at(1.15, 0.1, 0.1);
         assert!((15..150).contains(&r) && g < 60 && b < 60, "goes dark: {r} {g} {b}");
         let dark = at(4.0, 0.05, 0.05);
         assert!(dark[..3].iter().all(|c| *c < 40), "{dark:?}");
