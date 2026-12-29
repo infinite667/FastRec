@@ -25,6 +25,8 @@ fn kind_of(class: &str) -> Option<Kind> {
         "sdl_app" | "glfw30" | "lwjgl" | "cryengine" => Kind::Engine,
         // Chrome and everything built on it, Firefox.
         "chrome_widgetwin_1" | "mozillawindowclass" => Kind::App,
+        // The League client: lobby and shop. A match has a window of its own.
+        "rclient" => Kind::App,
         // Explorer, both consoles, the Task Manager.
         "cabinetwclass" | "consolewindowclass" | "cascadia_hosting_window_class" => Kind::App,
         "taskmanagerwindow" | "applicationframewindow" | "windows.ui.core.corewindow" => Kind::App,
@@ -45,7 +47,13 @@ fn is_app_title(title: &str) -> bool {
         "program manager", "notification center", "snipping tool",
         "xaml explorer", "taskbarextendeduiflyout",
     ];
-    is_whole || has_part.iter().any(|part| title.contains(part))
+    is_whole || title.ends_with(" launcher") || has_part.iter().any(|part| title.contains(part))
+}
+
+/// Programs that carry the name of a game but only lead to it.
+fn is_client(exe: &str) -> bool {
+    let name = normalize_game_entry(exe).to_ascii_lowercase();
+    ["leagueclient", "riotclient"].iter().any(|client| name.starts_with(client))
 }
 
 /// Endings Unreal Engine gives its programs, longest first.
@@ -123,6 +131,10 @@ pub(super) fn judge_program(
     let Some(exe) = exe else { return by_look };
     let is_ours = ["fastrec.exe", crate::ipc::RECORDER_EXE, "rewarp.exe", "rewarp-recorder.exe"].iter().any(|own| exe.eq_ignore_ascii_case(own));
     if is_ours || is_browser(exe) || ignored.iter().any(|entry| entry_matches(entry, exe)) {
+        return None;
+    }
+    // Unless the user added just this program.
+    if is_client(exe) && !custom.iter().any(|entry| normalize_game_entry(entry).eq_ignore_ascii_case(exe)) {
         return None;
     }
     let program = |display_name| Look { exe_name: normalize_game_entry(exe), display_name };
@@ -241,6 +253,27 @@ mod tests {
         assert_eq!(shown("FastRec", "x", true), None);
         assert_eq!(shown("Steam", "SDL_app", false), None);
         assert_eq!(shown("OBS Studio 31", "x", true), None);
+    }
+
+    #[test]
+    fn a_match_is_recorded_and_not_its_client() {
+        // Both are called League of Legends.
+        let client = judge_look("League of Legends", "RCLIENT", false, &[], &[]);
+        assert_eq!(judge_program(client.clone(), None, &[], &[]), None);
+        assert_eq!(judge_program(client, Some("LeagueClientUx.exe"), &[], &[]), None);
+        let full = judge_look("League of Legends", "Other", true, &[], &[]);
+        assert_eq!(judge_program(full, Some("LeagueClientUxRender.exe"), &[], &[]), None);
+        let game = judge_look("League of Legends (TM) Client", "RiotWindowClass", false, &[], &[]);
+        assert_eq!(judge_program(game, Some("League of Legends.exe"), &[], &[]).unwrap().display_name, "League of Legends");
+        // Who adds "League of Legends" means the game as well.
+        let custom = list(&["League of Legends"]);
+        let client = judge_look("League of Legends", "RCLIENT", false, &custom, &[]);
+        assert_eq!(judge_program(client, Some("LeagueClientUx.exe"), &custom, &[]), None);
+        let custom = list(&["LeagueClientUx.exe"]);
+        assert!(judge_program(Verdict::No, Some("LeagueClientUx.exe"), &custom, &[]).is_some(), "picked by hand");
+
+        assert_eq!(shown("Minecraft Launcher", "Qt5", true), None);
+        assert_eq!(shown("Minecraft 1.21", "GLFW30", false).as_deref(), Some("Minecraft"));
     }
 
     #[test]
