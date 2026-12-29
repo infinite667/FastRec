@@ -36,11 +36,14 @@ impl CarefulSink {
             VideoCodec::Av1 => Kind::Av1,
             VideoCodec::Hevc => return Err("no HEVC encoder for the processor".to_owned()),
         };
-        let Rate::Bitrate(bps) = s.rate else { return Err("only for a size".to_owned()) };
+        let (bps, crf) = match s.rate {
+            Rate::Bitrate(bps) => (bps, 0),
+            Rate::Quality(crf) => (0, crf),
+        };
         let cores = crate::limits::cores();
         let pixels = f64::from(s.width) * f64::from(s.height) * s.fps * s.secs;
         let effort = effort(kind, pixels, cores);
-        let setup = Setup { kind, width: s.width, height: s.height, fps: s.fps, bps, key_secs: key_secs(kind), effort, cores, pass };
+        let setup = Setup { kind, width: s.width, height: s.height, fps: s.fps, bps, crf, key_secs: key_secs(kind), effort, cores, pass };
         let mut enc = Encoder::open(setup)?;
         let file = match pass {
             Pass::Look(_) => None,

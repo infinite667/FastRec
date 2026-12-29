@@ -10,7 +10,7 @@ use std::sync::Arc;
 use super::plan::{self, Plan};
 use super::sound::{Sound, Stems};
 use super::source::{self, Info, Picker, Pixels, Source};
-use super::{CompressCodec, CompressOptions, CompressSource};
+use super::{KEEP, CompressCodec, CompressOptions, CompressSource};
 use crate::codecs::{forget_notes, Pass};
 use crate::config::VideoCodec;
 use crate::remuxer::{add_stems, edit_mp4_lossless, ClipEditSpec};
@@ -153,7 +153,9 @@ impl Job<'_> {
             CompressCodec::H264 => codec == "H.264",
             CompressCodec::Av1 => codec == "AV1",
         };
-        codec_ok
+        // Whether it fits shows only once it is made.
+        self.options.max_mb != KEEP
+            && codec_ok
             && self.stem_gains.is_none()
             && (o.height == 0 || o.height >= info.width.min(info.height))
             && (o.fps == 0 || o.fps >= info.fps)
@@ -161,7 +163,7 @@ impl Job<'_> {
     }
 
     fn is_small_enough(&self, bytes: u64) -> bool {
-        bytes as f64 <= plan::limit_bytes(self.options.max_mb) as f64 * plan::CEILING
+        self.options.max_mb == KEEP || bytes as f64 <= plan::limit_bytes(self.options.max_mb) as f64 * plan::CEILING
     }
 
     /// The clip with its pictures and sound as they are. An MKV is packed anew,
@@ -237,6 +239,9 @@ impl Job<'_> {
             },
             ..self.options
         };
+        if options.max_mb == KEEP {
+            return self.encode_kept(info, clip, start, end, backend, options, codec, gpu);
+        }
         // A little is always left for the picture, however short the rest is.
         let whole = plan::limit_bytes(options.max_mb) as f64;
         let limit = (whole - taken as f64).max(whole * 0.25);
@@ -307,6 +312,29 @@ impl Job<'_> {
         best.map(|b| b.0).ok_or_else(|| format!("The clip does not fit into {} MB", options.max_mb))
     }
 
+    /// In one go: the size is what the picture needs. A clip that would grow by it
+    /// stays as it is.
+    #[allow(clippy::too_many_arguments)]
+    fn encode_kept(&self, info: &Info, clip: CompressSource, start: f64, end: f64, backend: Backend, options: CompressOptions, codec: VideoCodec, gpu: Option<&Gpu>) -> Result<Temp, String> {
+        let plan = plan::make_kept(clip, options, !info.sound.is_empty(), backend == Backend::Careful);
+        let part = Part { start, end, fps: average_fps(info, start, end, plan.fps) };
+        let temp = Temp::new(self.out);
+        self.encode_once(info, &part, plan, backend, codec, gpu, &temp.0, (1, 99), Pass::Only)?;
+        let size = fs::metadata(&temp.0).map_err(|e| format!("read result: {e}"))?.len();
+        crate::log::info(
+            "transcode",
+            &format!("{}x{}@{} quality {} -> {:.2} MB", plan.width, plan.height, plan.fps, plan.crf.unwrap_or(0), size as f64 / 1_048_576.0),
+        );
+        let whole = clip.secs > clip.full_secs - 0.04 && self.stem_gains.is_none();
+        let same = crate::remuxer::probe_mp4_metadata(self.src).is_ok_and(|m| m.codec == "H.264" || codec == VideoCodec::Av1 && m.codec == "AV1");
+        if whole && same && size >= clip.bytes {
+            if let Some(copy) = self.copy_as_mp4(clip.full_secs)? {
+                return Ok(copy);
+            }
+        }
+        Ok(temp)
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn encode_once(&self, info: &Info, part: &Part, p: Plan, backend: Backend, codec: VideoCodec, gpu: Option<&Gpu>, to: &Path, span: (u32, u32), pass: Pass) -> Result<(), String> {
         let mut src = Source::open(self.src, info, gpu, part.start)?;
@@ -332,7 +360,7 @@ impl Job<'_> {
             height: p.height,
             fps: part.fps,
             codec,
-            rate: Rate::Bitrate(p.video_bps),
+            rate: p.crf.map_or(Rate::Bitrate(p.video_bps), Rate::Quality),
             audio_bps: if sound.is_some() { p.audio_bps } else { 0 },
             secs,
             tune: self.force.tune,
@@ -500,6 +528,10 @@ mod tests {
             let options = CompressOptions { max_mb: 1, codec: CompressCodec::H264, ..options };
             super::super::compress(&out, &again, options, None, 10.0, &Arc::default(), &AtomicBool::new(false), None).unwrap();
         }
+        // No size: noise takes a lot then, but never more than the clip has.
+        let (out, options) = (dir.join("kept.mp4"), CompressOptions { max_mb: KEEP, height: 0, fps: 0, codec: CompressCodec::H264 });
+        let (_, size) = super::super::compress(&clip, &out, options, None, 12.0, &Arc::default(), &AtomicBool::new(false), None).unwrap();
+        assert!(size > 2 << 20 && size <= fs::metadata(&clip).unwrap().len(), "{size}");
         let left = fs::read_dir(&dir).unwrap().flatten().filter(|f| f.file_name().to_string_lossy().contains(".tmp.")).count();
         assert_eq!(left, 0, "nothing is left behind");
         fs::remove_dir_all(&dir).unwrap();

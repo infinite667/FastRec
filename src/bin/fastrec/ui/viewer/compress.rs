@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::ui::pages::widgets::{segmented_in, typed_stepper, Typed};
-use fastrec::transcoder::{preview_compress, CompressCodec, CompressOptions, CompressPreview, CompressSource};
+use fastrec::transcoder::{preview_compress, CompressCodec, CompressOptions, CompressPreview, CompressSource, KEEP};
 use fastrec::ui_kit::theme::{color, radius, space, text};
 use fastrec::ui_kit::{icons, Button};
 
@@ -88,7 +88,10 @@ fn card(ctx: &egui::Context, state: &mut FastRecUiState, f: &ViewerFrame, anchor
     let picked = Id::new(("compress_picked", clip.id));
     let start = if f64::from(saved) < now_mb { saved } else { useful.unwrap_or(saved) };
     let before = saved_options(state, ctx.data(|d| d.get_temp::<u32>(picked)).unwrap_or(start));
+    let keeps = Id::new(("compress_keeps", clip.id));
+    let keep = ctx.data(|d| d.get_temp::<bool>(keeps)).unwrap_or(state.snapshot.config.sharing.keep_quality);
     let mut o = before;
+    let mut kept = keep;
     let mut go = false;
     let edited = f.has_unsaved_edits;
     let area = egui::Area::new(Id::new("compress_card"))
@@ -119,18 +122,27 @@ fn card(ctx: &egui::Context, state: &mut FastRecUiState, f: &ViewerFrame, anchor
                         });
                     });
                     ui.add_space(space::MD);
-                    tiles(ui, now_mb, &mut o.max_mb);
+                    keep_tile(ui, &mut kept);
+                    ui.add_space(space::SM);
+                    let size = o.max_mb;
+                    tiles(ui, now_mb, &mut o.max_mb, &mut kept);
                     ui.add_space(space::MD);
                     custom_size(ui, &mut o.max_mb);
+                    if o.max_mb != size {
+                        kept = false;
+                    }
                     if fastrec::codecs::there() {
                         ui.add_space(space::SM);
-                        look(ui, &mut o.codec);
+                        look(ui, &mut o.codec, kept);
                     }
                     more_options(ui, clip, &mut o);
                     ui.add_space(space::MD);
                     // Only a smaller picture or frame rate is worth doing then.
+                    if kept {
+                        o.max_mb = KEEP;
+                    }
                     let p = plan(clip, secs, edited, o);
-                    let fits = f64::from(o.max_mb) >= now_mb;
+                    let fits = if kept { p.mb >= now_mb * 0.97 } else { f64::from(o.max_mb) >= now_mb };
                     let same = p.width.min(p.height) >= clip.width.min(clip.height) && p.fps >= clip.fps;
                     let pointless = fits && same;
                     result_line(ui, &p, pointless);
@@ -140,10 +152,15 @@ fn card(ctx: &egui::Context, state: &mut FastRecUiState, f: &ViewerFrame, anchor
                 });
         });
     fastrec::ui_kit::settle(&area.response);
-    if o != before {
-        ctx.data_mut(|d| d.insert_temp(picked, o.max_mb));
+    let mb = if kept { before.max_mb } else { o.max_mb };
+    if (CompressOptions { max_mb: mb, ..o }) != before || kept != keep {
+        ctx.data_mut(|d| {
+            d.insert_temp(picked, mb);
+            d.insert_temp(keeps, kept);
+        });
         let c = &mut state.snapshot.config;
-        c.sharing.last_mb = o.max_mb;
+        c.sharing.last_mb = mb;
+        c.sharing.keep_quality = kept;
         c.sharing.height = o.height;
         c.sharing.fps = o.fps;
         c.sharing.best_quality = o.codec == CompressCodec::Av1;
@@ -168,13 +185,30 @@ fn show_mb(mb: f64) -> String {
     if mb >= 100.0 { format!("{mb:.0} MB") } else { format!("{mb:.1} MB") }
 }
 
-fn tiles(ui: &mut Ui, now_mb: f64, mb: &mut u32) {
+/// No size of your own: as small as it gets without looking worse.
+fn keep_tile(ui: &mut Ui, on: &mut bool) {
+    let (r, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), TILE_H), Sense::click());
+    let p = ui.painter();
+    p.rect_filled(r, Rounding::same(radius::MD), if resp.hovered() { color::MENU_HOVER } else { color::RAISED });
+    if *on {
+        p.rect_filled(r, Rounding::same(radius::MD), color::ACCENT_SOFT);
+    }
+    let fg = if *on { color::ACCENT_DEFAULT } else { color::TEXT };
+    p.text(r.center() - Vec2::new(0.0, 9.0), egui::Align2::CENTER_CENTER, tr_ui("Keep the quality"), text::label(), fg);
+    let what = tr_ui("The smallest file that still looks like the original");
+    p.text(r.center() + Vec2::new(0.0, 10.0), egui::Align2::CENTER_CENTER, what, FontId::new(11.0, text::caption().family), color::TEXT_MUTED);
+    if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+        *on = true;
+    }
+}
+
+fn tiles(ui: &mut Ui, now_mb: f64, mb: &mut u32, kept: &mut bool) {
     let gap = space::SM;
     let w = (ui.available_width() - gap * 3.0) / 4.0;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = gap;
         for (size, use_for) in SIZES {
-            let on = *mb == size;
+            let on = *mb == size && !*kept;
             let fits = f64::from(size) >= now_mb;
             let (r, resp) = ui.allocate_exact_size(Vec2::new(w, TILE_H), Sense::click());
             let p = ui.painter();
@@ -187,7 +221,7 @@ fn tiles(ui: &mut Ui, now_mb: f64, mb: &mut u32) {
             p.text(r.center() - Vec2::new(0.0, 9.0), egui::Align2::CENTER_CENTER, format!("{size} MB"), text::label(), fg);
             p.text(r.center() + Vec2::new(0.0, 10.0), egui::Align2::CENTER_CENTER, tr_ui(use_for), FontId::new(11.0, text::caption().family), quiet);
             if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
-                *mb = size;
+                (*mb, *kept) = (size, false);
             }
         }
     });
@@ -218,14 +252,16 @@ fn custom_size(ui: &mut Ui, mb: &mut u32) {
     }
 }
 
-/// Sharper, or sure to play.
-fn look(ui: &mut Ui, codec: &mut CompressCodec) {
-    let kinds = [(CompressCodec::H264, "Plays everywhere"), (CompressCodec::Av1, "Best quality")];
+/// AV1 or H.264: better for its size, or sure to play. `kept`: the quality is the
+/// same for both, so the size differs.
+fn look(ui: &mut Ui, codec: &mut CompressCodec, kept: bool) {
+    let kinds = [(CompressCodec::H264, "Plays everywhere"), (CompressCodec::Av1, if kept { "Smallest file" } else { "Best quality" })];
     let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_H), Sense::hover());
     if let Some(picked) = segmented_in(ui, r, "compress_look", &kinds, *codec) {
         *codec = picked;
     }
     let what = match codec {
+        CompressCodec::Av1 if kept => "Much smaller, but older phones and TVs can't play it.",
         CompressCodec::Av1 => "Much sharper, but older phones and TVs can't play it.",
         _ => "For every phone, PC, TV and app.",
     };

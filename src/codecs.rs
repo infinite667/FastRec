@@ -135,8 +135,10 @@ pub struct Setup<'a> {
     pub width: u32,
     pub height: u32,
     pub fps: f64,
-    /// Average bits per second.
+    /// Average bits per second. 0 = whatever `crf` takes.
     pub bps: u32,
+    /// Constant quality, lower is better: about 18 to 28 for x264, 25 to 45 for SVT-AV1.
+    pub crf: u8,
     pub key_secs: f64,
     pub effort: i32,
     pub cores: usize,
@@ -193,8 +195,8 @@ impl Encoder {
             height: s.height as i32,
             fps_num: (s.fps * 1000.0).round() as i32,
             fps_den: 1000,
-            kbps: (s.bps / 1000).max(1) as i32,
-            quality: 0,
+            kbps: if s.bps > 0 { (s.bps / 1000).max(1) as i32 } else { 0 },
+            quality: i32::from(s.crf) * 10,
             key_frames: (s.key_secs * s.fps).round().max(1.0) as i32,
             effort: s.effort,
             cores: s.cores as i32,
@@ -340,7 +342,7 @@ pub(super) mod tests {
     }
 
     pub fn encode(kind: Kind, bps: u32, pass: Pass, frames: usize) -> (Vec<u8>, Vec<Coded>) {
-        let setup = Setup { kind, width: W as u32, height: H as u32, fps: 30.0, bps, key_secs: 1.0, effort: if kind == Kind::Av1 { 10 } else { 2 }, cores: 2, pass };
+        let setup = Setup { kind, width: W as u32, height: H as u32, fps: 30.0, bps, crf: 0, key_secs: 1.0, effort: if kind == Kind::Av1 { 10 } else { 2 }, cores: 2, pass };
         let mut e = Encoder::open(setup).unwrap();
         let header = e.header().unwrap();
         let mut done = Vec::new();
@@ -409,7 +411,7 @@ pub(super) mod tests {
             return;
         }
         for kind in [Kind::H264, Kind::Av1] {
-            let setup = Setup { kind, width: W as u32, height: H as u32, fps: 30.0, bps: 500_000, key_secs: 2.0, effort: 6, cores: 0, pass: Pass::Only };
+            let setup = Setup { kind, width: W as u32, height: H as u32, fps: 30.0, bps: 500_000, crf: 0, key_secs: 2.0, effort: 6, cores: 0, pass: Pass::Only };
             let mut e = Encoder::open(setup).unwrap();
             let mut done = Vec::new();
             (0..20).for_each(|n| e.frame(&picture(n), W, &mut done).unwrap());

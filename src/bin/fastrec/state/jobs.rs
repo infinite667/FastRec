@@ -12,7 +12,7 @@ use fastrec::editor::render::Options;
 use fastrec::ipc::ClipChange;
 use fastrec::library::{ClipRecord, Made};
 use fastrec::remuxer::{kept_bookmarks, ClipEditSpec};
-use fastrec::transcoder::CompressOptions;
+use fastrec::transcoder::{CompressOptions, KEEP};
 use fastrec::updater::ReleaseInfo;
 
 use super::{AskOriginal, FastRecUiState, Keep, Kept, MadeBefore, UpdateStatus};
@@ -368,7 +368,7 @@ impl FastRecUiState {
                 clips_root: PathBuf::from(&self.snapshot.config.library.folder),
                 source_id: clip.id,
                 title: clip.title.clone(),
-                note: format!("{}MB", o.max_mb),
+                note: if o.max_mb == KEEP { "QUALITY".to_owned() } else { format!("{}MB", o.max_mb) },
                 marks: clip.marks.clone(),
             },
             progress: Arc::default(),

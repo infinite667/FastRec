@@ -1,7 +1,8 @@
-Much sharper small clips, and nothing shows over your game when you take a screenshot.
+Small clips that look like the original, and nothing shows over your game when you take a screenshot.
 
 ### New
-- Compress has two choices: **Plays everywhere** (H.264) and **Best quality** (AV1), which is much sharper at the same size
+- **Keep the quality** in Compress: FastRec finds the smallest size at which the clip still looks like the original
+- Compress in AV1, which is much smaller or sharper, or in H.264, which plays everywhere
 - AV1 clips play in FastRec without an extension from the Microsoft Store
 
 ### Improved

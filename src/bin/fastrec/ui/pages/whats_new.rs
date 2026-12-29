@@ -51,8 +51,8 @@ const NEWS: [News; 19] = [
     News {
         version: "1.5.0",
         icon: icons::COMPRESS,
-        title: "Sharper small clips",
-        text: "In Compress, pick \"Best quality\" for the sharpest picture, or \"Plays everywhere\".",
+        title: "Small clips that look like the original",
+        text: "In Compress, \"Keep the quality\" finds the smallest size by itself.",
         at: Some(NavTab::AllClips),
     },
     News {

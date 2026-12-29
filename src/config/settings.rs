@@ -257,8 +257,11 @@ group! {
         last_mb: u32 = 20,
         height: u32 = 0,
         fps: u32 = 0,
+        /// A clip is made as small as it gets while it still looks like the original,
+        /// instead of `last_mb`.
+        keep_quality: bool = true,
         /// Clips made smaller look their best (AV1), instead of playing everywhere (H.264).
-        best_quality: bool = false,
+        best_quality: bool = true,
     }
 }
 

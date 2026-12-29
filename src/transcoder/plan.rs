@@ -1,7 +1,7 @@
 //! Decides how a clip is compressed: picture size, frame rate and bitrate for
 //! a size limit. Pure arithmetic, no files, cheap enough to run every UI frame.
 
-use super::{CompressCodec, CompressOptions, CompressPreview, CompressSource};
+use super::{KEEP, CompressCodec, CompressOptions, CompressPreview, CompressSource};
 use crate::remuxer::{mp4_stream::index_bytes, AAC_FRAME};
 
 /// Share of the limit a result aims for.
@@ -17,6 +17,9 @@ const HEIGHTS: [u32; 8] = [2160, 1440, 1080, 900, 720, 540, 480, 360];
 /// Frame rates tried when the rate is automatic.
 const RATES: [u32; 5] = [120, 60, 30, 24, 15];
 const MIN_VIDEO_BPS: f64 = 60_000.0;
+/// Constant qualities that score 95 of 100 (VMAF) on fast games in 1080p.
+const AV1_KEEPS: u8 = 32;
+const H264_KEEPS: u8 = 24;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Plan {
@@ -24,6 +27,8 @@ pub(super) struct Plan {
     pub height: u32,
     pub fps: u32,
     pub video_bps: u32,
+    /// Constant quality instead of a bitrate, which is only an estimate then.
+    pub crf: Option<u8>,
     /// 0 for a clip without sound.
     pub audio_bps: u32,
     /// Size the whole file should get.
@@ -140,7 +145,7 @@ pub(super) fn make_within(s: CompressSource, o: CompressOptions, has_audio: bool
             let aim = if video < most { video * secs / 8.0 + other } else { aim };
             let q = quality(codec, &s, width, height, fps, video) as f32;
             if best.is_none_or(|b| q > b.quality) {
-                best = Some(Plan { width, height, fps, video_bps: video as u32, audio_bps: audio, aim, quality: q });
+                best = Some(Plan { width, height, fps, video_bps: video as u32, crf: None, audio_bps: audio, aim, quality: q });
             }
         }
     }
@@ -198,6 +203,31 @@ pub(super) fn make_to_share(s: CompressSource, o: CompressOptions, has_audio: bo
     plans.find(|(_, share)| *share >= BLUR).map_or_else(|| make_within(s, o, has_audio, limit), |(plan, _)| plan)
 }
 
+/// The smallest copy that still looks like the original: its size and frame rate,
+/// and a constant quality. `careful`: made by the encoders on the processor.
+pub(super) fn make_kept(s: CompressSource, o: CompressOptions, has_audio: bool, careful: bool) -> Plan {
+    let secs = f64::from(s.secs.max(0.3));
+    let (width, height) = scaled(&s, o.height, o.codec);
+    let fps = if o.fps > 0 { o.fps.min(s.fps) } else { s.fps }.clamp(1, 480);
+    // A little less where the pixels are too small to see them one by one.
+    let fine = u8::from(width.min(height) > 1080);
+    let (crf, full) = match (o.codec, careful) {
+        (CompressCodec::Av1, true) => (AV1_KEEPS + 3 * fine, 3.0e6),
+        (_, true) => (H264_KEEPS + 2 * fine, 5.0e6),
+        _ => (23 + 2 * fine, 8.0e6),
+    };
+    let audio_bps = if has_audio { 192_000 } else { 0 };
+    let other = other_bytes(secs, fps, audio_bps);
+    let pixels = f64::from(width) * f64::from(height) / (1920.0 * 1080.0);
+    let guess = full * pixels.powf(0.75) * (f64::from(fps) / 60.0).powf(0.6);
+    let own = match s.bytes {
+        0 => f64::MAX,
+        b => b as f64 * (secs / f64::from(s.full_secs.max(0.3))).min(1.0),
+    };
+    let video = guess.min(((own - other) * 8.0 / secs).max(MIN_VIDEO_BPS));
+    Plan { width, height, fps, video_bps: video as u32, crf: Some(crf), audio_bps, aim: video * secs / 8.0 + other, quality: 1.0 }
+}
+
 /// Whether a clip has hardly more bytes than [`make_full_size`] would give it,
 /// so that compressing it again would only cost quality.
 pub fn is_lean(s: CompressSource) -> bool {
@@ -239,7 +269,7 @@ pub fn preview_compress(clip: CompressSource, o: CompressOptions) -> CompressPre
 
 fn preview_with(clip: CompressSource, o: CompressOptions, plays_hevc: bool) -> CompressPreview {
     let o = CompressOptions { codec: o.codec.chosen(plays_hevc), ..o };
-    let p = make(clip, o, true);
+    let p = if o.max_mb == KEEP { make_kept(clip, o, true, crate::codecs::there()) } else { make(clip, o, true) };
     let secs = f64::from(clip.secs.max(0.3));
     let bytes = f64::from(p.video_bps) * secs / 8.0 + other_bytes(secs, p.fps, p.audio_bps);
     CompressPreview {
@@ -308,6 +338,19 @@ mod tests {
         let p = make_to_share(clip(1920, 1080, 60, 120.0, 20.0), CompressOptions { codec: CompressCodec::Av1, ..auto(20) }, true, limit_bytes(20) as f64);
         assert_eq!((p.height, p.fps, p.audio_bps), (1080, 30, 160_000));
         assert!(p.quality > 0.7, "{p:?}");
+    }
+
+    #[test]
+    fn keeping_the_quality_keeps_size_and_rate() {
+        let c = clip(1920, 1080, 60, 120.0, 23.0);
+        let kept = |codec, c| make_kept(c, CompressOptions { codec, ..auto(KEEP) }, true, true);
+        let (av1, h264) = (kept(CompressCodec::Av1, c), kept(CompressCodec::H264, c));
+        assert_eq!((av1.width, av1.height, av1.fps, av1.crf), (1920, 1080, 60, Some(AV1_KEEPS)));
+        assert!(av1.aim < h264.aim && h264.aim < c.bytes as f64);
+        // From 1440p on a little less is not seen.
+        assert!(kept(CompressCodec::Av1, clip(2560, 1440, 60, 60.0, 40.0)).crf > av1.crf);
+        // A small clip does not grow.
+        assert!(kept(CompressCodec::Av1, clip(1920, 1080, 60, 60.0, 1.0)).aim <= 1.02 * 7.5e6);
     }
 
     #[test]

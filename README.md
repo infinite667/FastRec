@@ -117,14 +117,14 @@ No clip is compressed by itself. It stays as it was recorded, and your game does
 </div>
 
 1. Open a clip and press **Compress**.
-2. Pick 10, 20, 30 or 50 MB, or type your own size. FastRec shows the resolution, the frame rate and the size you will get.
+2. Pick **Keep the quality**, which finds the smallest size at which the clip still looks like the original. Or pick 10, 20, 30 or 50 MB, or type your own size. FastRec shows the resolution, the frame rate and the size you will get.
 3. Pick how it is made:
    - **Plays everywhere** makes H.264, which every phone, PC, TV and app can play.
-   - **Best quality** makes AV1, which is much sharper at the same size. Older phones and TVs can't play it.
+   - **Smallest file** (**Best quality** when you pick a size) makes AV1, which is much smaller, or much sharper at the same size. Older phones and TVs can't play it.
 4. Press **Compress and copy**, then paste it into your chat. The compressed clip is also saved under **Projects**.
 5. FastRec asks whether to delete the original or keep both.
 
-The clip keeps its resolution. It goes down to 30 FPS first, and gets a smaller picture only where it would be a blur otherwise. An original you delete waits in the Trash first.
+The clip keeps its resolution. For a size you picked it goes down to 30 FPS first, and gets a smaller picture only where it would be a blur otherwise. An original you delete waits in the Trash first.
 
 <div align="center">
 <img src="docs/images/projects.jpg" width="820" alt="The Projects page with edited clips on top and compressed clips below">

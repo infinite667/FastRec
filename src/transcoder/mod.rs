@@ -43,9 +43,13 @@ impl CompressCodec {
     }
 }
 
+/// For [`CompressOptions::max_mb`]: no limit, the picture counts.
+pub const KEEP: u32 = 0;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CompressOptions {
-    /// Limit in MB of 1 048 576 bytes. The result is always below it.
+    /// Limit in MB of 1 048 576 bytes. The result is always below it. [`KEEP`]:
+    /// as small as it gets while it still looks like the original.
     pub max_mb: u32,
     /// Short side of the picture; 0 is automatic. Never larger than the clip.
     pub height: u32,
@@ -90,7 +94,7 @@ pub fn compress_path(title: &str, clip_id: i64, o: CompressOptions) -> PathBuf {
 /// The clip's number keeps clips with the same title apart.
 fn file_name(title: &str, clip_id: i64, o: CompressOptions) -> String {
     let title = if title.is_empty() { "clip" } else { title };
-    let mut name = format!("{title}_{clip_id}_{}mb", o.max_mb);
+    let mut name = format!("{title}_{clip_id}_{}", if o.max_mb == KEEP { "quality".to_owned() } else { format!("{}mb", o.max_mb) });
     if o.height > 0 {
         name.push_str(&format!("_{}p", o.height));
     }
@@ -194,6 +198,7 @@ mod tests {
         let auto = CompressOptions { max_mb: 10, height: 0, fps: 0, codec: CompressCodec::Auto };
         assert_eq!(file_name("Ace", 1, auto), "Ace_1_10mb.mp4");
         assert_eq!(file_name("", 42, auto), "clip_42_10mb.mp4");
+        assert_eq!(file_name("Ace", 1, CompressOptions { max_mb: KEEP, ..auto }), "Ace_1_quality.mp4");
         let full = CompressOptions { height: 720, fps: 60, codec: CompressCodec::H264, ..auto };
         assert_eq!(file_name("Ace", 1, full), "Ace_1_10mb_720p_60fps_h264.mp4");
     }
