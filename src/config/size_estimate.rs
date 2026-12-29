@@ -11,7 +11,7 @@ const SPARE_MB: u64 = 16;
 const SMALLEST_RING_MB: u64 = 48;
 /// In memory unless the user sets another limit. The rest waits in temporary
 /// files, which Windows keeps in the memory nobody else needs.
-const USUAL_MB: u64 = 64;
+const USUAL_MB: u64 = 24;
 /// The ring may always grow to this, also when the PC's memory is unknown.
 const CEILING_FLOOR_MB: u64 = 1024;
 
@@ -167,7 +167,7 @@ mod tests {
         let cfg = with(change);
         assert_eq!(cfg.estimated_clip_mb(FULL_HD), clip);
         assert_eq!(cfg.needed_mb(FULL_HD), ram);
-        assert_eq!(cfg.replay_ram_estimate_mb(FULL_HD), ram.min(64));
+        assert_eq!(cfg.replay_ram_estimate_mb(FULL_HD), ram.min(24));
         assert_eq!(cfg.ring_budget_mb(FULL_HD, 32 * GB), ring);
     }
 
@@ -250,7 +250,7 @@ mod tests {
             c.video.rate_control = RateControl::Cbr;
             c.video.mbps = 0;
         });
-        assert_eq!(tiny.replay_room(FULL_HD).memory as u64, 48 * BYTES_PER_MB);
+        assert_eq!(tiny.replay_room(FULL_HD).alone as u64, 48 * BYTES_PER_MB);
         let huge = with(|c| {
             c.video.rate_control = RateControl::Cbr;
             c.video.mbps = u32::MAX;
@@ -273,7 +273,7 @@ mod tests {
     #[test]
     fn most_of_the_replay_waits_outside_the_memory() {
         let room = with(|c| c.replay.length = ClipLength::Min2).replay_room(FULL_HD);
-        assert_eq!(room.memory, 64 << 20);
+        assert_eq!(room.memory, 24 << 20);
         assert!(room.alone > 400 << 20, "a full drive does not shorten the clip");
     }
 

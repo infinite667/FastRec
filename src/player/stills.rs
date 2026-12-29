@@ -68,6 +68,11 @@ pub fn decode_poster(path: &Path, max_w: u32, at_secs: f32) -> Option<ColorImage
     r.seek_and_land(at_secs, &FrameBufferPool::new(), &AtomicBool::new(false), None).map(|(_, picture)| picture)
 }
 
+/// Lets go of the graphics device for video until something plays again.
+pub fn free_device() {
+    super::blitter::free_device();
+}
+
 /// Makes the graphics device for video in the background: 0.3-0.4 s that
 /// the first picture would wait for.
 pub fn prewarm_device() {

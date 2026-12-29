@@ -7,6 +7,11 @@ use egui::{Color32, FontFamily, FontId, Pos2, Rect, RichText};
 pub use egui_phosphor::fill as glyph;
 use egui_phosphor::bold;
 
+/// The icons that FastRec shows, out of the 1,500 there are. `tools/icons.py`
+/// makes these from the names below.
+pub const FILLED: &[u8] = include_bytes!("../../assets/icons/fill.ttf");
+pub const OUTLINED: &[u8] = include_bytes!("../../assets/icons/bold.ttf");
+
 /// Font family holding Phosphor Bold. Plain line symbols (check, x, plus,
 /// caret, dots) come from Bold because the Fill style draws them as filled
 /// squares. Both fonts use the same code points, so always paint icons
@@ -214,4 +219,40 @@ pub fn paint(painter: &egui::Painter, center: Pos2, icon: &str, size: f32, color
         return rect;
     }
     paint_glyph(painter, center, icon, font(icon, size), color)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ab_glyph::{Font, FontRef};
+
+    /// Every source file, as an icon may be named anywhere.
+    fn sources(folder: &std::path::Path) -> String {
+        std::fs::read_dir(folder).unwrap().flatten().map(|entry| match entry.path() {
+            folder if folder.is_dir() => sources(&folder),
+            file => std::fs::read_to_string(file).unwrap_or_default(),
+        }).collect()
+    }
+
+    #[test]
+    fn every_icon_in_use_is_in_the_small_fonts() {
+        let text = sources(std::path::Path::new("src"));
+        let named = |module: &str, all: &[(&str, &'static str)]| -> Vec<char> {
+            text.split(module).skip(1).filter_map(|rest| {
+                let name: String = rest.chars().take_while(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == '_').collect();
+                all.iter().find(|(n, _)| *n == name).and_then(|(_, icon)| icon.chars().next())
+            }).collect()
+        };
+        let lines = [FAVORITE_OUTLINE, POINTER_LINE, PEN, MARKER, ERASER, BLUR, ADJUST, NUMBER, IMAGE];
+        let mut outlined = named("bold::", bold::ICONS);
+        outlined.extend(lines.iter().filter_map(|l| l.trim_start_matches("line:").chars().next()));
+        let filled = named("glyph::", glyph::ICONS);
+        assert!(filled.len() > 40 && outlined.len() > 30);
+        for (font, icons) in [(FILLED, filled), (OUTLINED, outlined)] {
+            let font = FontRef::try_from_slice(font).unwrap();
+            for icon in icons {
+                assert_ne!(font.glyph_id(icon).0, 0, "{icon:?} is missing: run tools/icons.py");
+            }
+        }
+    }
 }

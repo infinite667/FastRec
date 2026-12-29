@@ -23,8 +23,9 @@ dev = []
 
 [dependencies]
 ab_glyph = "0.2"
-eframe = "0.29"
-egui = "0.29"
+# Without its fonts: those of Windows are used.
+eframe = { version = "0.29", default-features = false, features = ["accesskit", "glow"] }
+egui = { version = "0.29", default-features = false }
 egui-phosphor = { version = "0.7", default-features = false, features = ["fill", "bold"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 rten = "0.28"
@@ -102,3 +103,77 @@ lto = "fat"
 strip = "symbols"
 codegen-units = 1
 panic = "unwind"
+
+# Small where speed is not felt: Setup and every update get smaller. The parts
+# that work through pictures, sound or footage stay as fast as they can be.
+[profile.release.package."*"]
+opt-level = "s"
+
+[profile.release.package.ab_glyph]
+opt-level = 3
+
+[profile.release.package.ab_glyph_rasterizer]
+opt-level = 3
+
+[profile.release.package.bytemuck]
+opt-level = 3
+
+[profile.release.package.color_quant]
+opt-level = 3
+
+[profile.release.package.crc32fast]
+opt-level = 3
+
+[profile.release.package.ecolor]
+opt-level = 3
+
+[profile.release.package.emath]
+opt-level = 3
+
+[profile.release.package.epaint]
+opt-level = 3
+
+[profile.release.package.fdeflate]
+opt-level = 3
+
+[profile.release.package.image]
+opt-level = 3
+
+[profile.release.package.image-webp]
+opt-level = 3
+
+[profile.release.package.libsqlite3-sys]
+opt-level = 3
+
+[profile.release.package.memchr]
+opt-level = 3
+
+[profile.release.package.miniz_oxide]
+opt-level = 3
+
+[profile.release.package.nnnoiseless]
+opt-level = 3
+
+[profile.release.package.png]
+opt-level = 3
+
+[profile.release.package.rten]
+opt-level = 3
+
+[profile.release.package.rten-gemm]
+opt-level = 3
+
+[profile.release.package.rten-simd]
+opt-level = 3
+
+[profile.release.package.rten-tensor]
+opt-level = 3
+
+[profile.release.package.rten-vecmath]
+opt-level = 3
+
+[profile.release.package.zune-core]
+opt-level = 3
+
+[profile.release.package.zune-jpeg]
+opt-level = 3

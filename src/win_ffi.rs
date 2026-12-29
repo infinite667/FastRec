@@ -99,6 +99,7 @@ struct PowerStatus {
 #[link(name = "kernel32")]
 extern "system" {
     fn K32GetProcessMemoryInfo(process: *mut c_void, out: *mut MemoryCounters, size: u32) -> i32;
+    fn K32EmptyWorkingSet(process: *mut c_void) -> i32;
     fn GetSystemPowerStatus(out: *mut PowerStatus) -> i32;
 }
 
@@ -186,6 +187,13 @@ pub fn current_process_ram_mb() -> f32 {
 /// Memory that belongs to this process alone, in MiB; 0 if unknown.
 pub fn private_memory_mb() -> u64 {
     memory_counters().map_or(0, |c| c.private as u64 >> 20)
+}
+
+/// Hands what this program holds but does not use right now back to Windows.
+/// What is used again comes back by itself, mostly without the drive.
+pub fn give_memory_back() {
+    // SAFETY: the pseudo handle of this process is always good.
+    let _ = unsafe { K32EmptyWorkingSet(GetCurrentProcess().0) };
 }
 
 /// Memory of the PC that is free, in MiB; 0 if unknown.

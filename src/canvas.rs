@@ -216,8 +216,7 @@ impl Drop for Canvas {
 fn load_icons() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        for set in [egui_phosphor::Variant::Fill, egui_phosphor::Variant::Bold] {
-            let font = set.font_data().font;
+        for font in [crate::ui_kit::icons::FILLED, crate::ui_kit::icons::OUTLINED] {
             let mut found = 0;
             // SAFETY: the bytes are read during the call; Windows makes a copy.
             unsafe { AddFontMemResourceEx(font.as_ptr().cast(), font.len() as u32, None, &raw mut found) };

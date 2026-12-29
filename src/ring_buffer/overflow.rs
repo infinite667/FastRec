@@ -11,9 +11,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 /// A file goes once the last packet in it has expired, so small files give
 /// their space back sooner.
-const FILE_BYTES: u64 = 64 << 20;
+const FILE_BYTES: u64 = 32 << 20;
 /// Moved at once. Few enough that a slow drive cannot hold things up for long.
-const STEP: usize = 8 << 20;
+const STEP: usize = 4 << 20;
 /// Left alone on the drive.
 const RESERVE: u64 = 2 << 30;
 const ENDING: &str = "replay";

@@ -283,7 +283,15 @@ impl App {
             IdleStep::LookAgainIn(secs) => {
                 ctx.request_repaint_after(Duration::from_secs_f64(secs));
             }
-            IdleStep::Free => player::free_frames(),
+            IdleStep::Free(next) => {
+                player::free_frames();
+                ctx.request_repaint_after(Duration::from_secs_f64(next));
+            }
+            IdleStep::Rest => {
+                player::free_device();
+                win_ffi::give_memory_back();
+            }
+            IdleStep::Wake => player::prewarm_device(),
         }
     }
 

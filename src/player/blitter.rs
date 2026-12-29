@@ -56,6 +56,12 @@ unsafe impl Send for Card {}
 
 static CARD: Mutex<Option<Card>> = Mutex::new(None);
 
+/// Lets go of the graphics device once no clip uses it any more. The driver
+/// holds a lot of memory for one. The next clip makes a new one.
+pub(super) fn free_device() {
+    let _gone = card_slot().take();
+}
+
 impl Card {
     /// The shared device. Makes a new one if there is none or it was lost.
     fn shared() -> Option<Self> {

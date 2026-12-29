@@ -4,11 +4,12 @@ use super::{find_own_main_hwnd, os_to_wide_null, to_wide_null, verbatim_path, wi
 use std::ffi::OsString;
 use std::io::ErrorKind;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use windows::core::{w, PCWSTR};
-use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL};
+use windows::Win32::Foundation::{CloseHandle, GlobalFree, HANDLE, HGLOBAL};
 use windows::Win32::Storage::FileSystem::{
     GetFileAttributesW, SetFileAttributesW, FILE_ATTRIBUTE_HIDDEN, FILE_FLAGS_AND_ATTRIBUTES,
     INVALID_FILE_ATTRIBUTES,
@@ -17,7 +18,10 @@ use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
-use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE};
+use windows::Win32::System::Memory::{
+    CreateFileMappingW, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, MapViewOfFile, FILE_MAP_COPY, GMEM_MOVEABLE,
+    PAGE_WRITECOPY,
+};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
     SHFileOperationW, SHOpenFolderAndSelectItems, SHParseDisplayName, ShellExecuteW, FOF_ALLOWUNDO,
@@ -34,6 +38,22 @@ pub fn open_windows_settings(page: &'static str) {
     let page = to_wide_null(page);
     // SAFETY: the text lives until the call returns.
     unsafe { ShellExecuteW(None, w!("open"), PCWSTR(page.as_ptr()), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
+}
+
+/// A file as memory that may be changed, while the file stays as it is. Only
+/// the parts that are looked at get loaded, and Windows can drop them again.
+/// Stays until the program ends.
+pub fn map_file(path: &Path) -> Option<&'static mut [u8]> {
+    let file = std::fs::File::open(path).ok()?;
+    let len = usize::try_from(file.metadata().ok()?.len()).ok().filter(|len| *len > 0)?;
+    // SAFETY: the view is as long as the file, belongs to nobody else and is
+    // never unmapped. It holds on to the file by itself, so both handles may go.
+    unsafe {
+        let mapping = CreateFileMappingW(HANDLE(file.as_raw_handle()), None, PAGE_WRITECOPY, 0, 0, None).ok()?;
+        let view = MapViewOfFile(mapping, FILE_MAP_COPY, 0, 0, len);
+        let _ = CloseHandle(mapping);
+        (!view.Value.is_null()).then(|| std::slice::from_raw_parts_mut(view.Value.cast::<u8>(), len))
+    }
 }
 
 /// Clipboard format for a list of files.
@@ -443,6 +463,19 @@ mod tests {
             .metadata()
             .expect("file")
             .file_attributes()
+    }
+
+    #[test]
+    fn a_file_in_memory_can_change_without_the_file() {
+        let folder = TempFolder::new("map_file");
+        let path = folder.0.join("letters.ttf");
+        std::fs::write(&path, b"abc").unwrap();
+        let bytes = map_file(&path).unwrap();
+        bytes[1] = b'X';
+        assert_eq!((&bytes[..], std::fs::read(&path).unwrap()), (&b"aXc"[..], b"abc".to_vec()));
+        assert!(map_file(&folder.0.join("missing.ttf")).is_none());
+        std::fs::write(folder.0.join("empty.ttf"), b"").unwrap();
+        assert!(map_file(&folder.0.join("empty.ttf")).is_none());
     }
 
     #[test]
