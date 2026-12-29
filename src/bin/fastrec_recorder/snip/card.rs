@@ -12,6 +12,7 @@ use fastrec::config::{AppLanguage, ScreenshotCard};
 use fastrec::i18n::tr;
 use fastrec::screenshot::RawFrame;
 use fastrec::ui_kit::icons;
+use fastrec::ui_kit::theme::{color, rgb};
 use fastrec::screenshot::trash;
 use fastrec::win_ffi::reveal_in_explorer;
 use windows::core::w;
@@ -33,11 +34,11 @@ const STAYS_AFTER: Duration = Duration::from_secs(2);
 /// The menu goes when the pointer has been away from it for this long.
 const MENU_STAYS: Duration = Duration::from_millis(700);
 
-const BACK: Rgb = [18, 37, 41];
-const INSET: Rgb = [5, 14, 17];
-const HOVER: Rgb = [54, 84, 90];
-const TEXT: Rgb = [240, 236, 224];
-const MUTED: Rgb = [160, 178, 177];
+const BACK: Rgb = rgb(color::SURFACE);
+const INSET: Rgb = rgb(color::INSET);
+const HOVER: Rgb = rgb(color::GREY_BUTTON_HOVER);
+const TEXT: Rgb = rgb(color::TEXT);
+const MUTED: Rgb = rgb(color::TEXT_MUTED);
 
 
 #[derive(Clone, Copy, PartialEq, Debug)]

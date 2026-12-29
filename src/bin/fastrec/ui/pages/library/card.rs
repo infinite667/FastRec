@@ -206,7 +206,7 @@ pub(in crate::ui) fn clip_card(
             se: radius::MD,
         }, Color32::from_black_alpha(dim));
     }
-    // Selected, or with its menu open: an orange outline. Hover: a thin, soft edge (no wash).
+    // Selected, or with its menu open: a purple outline. Hover: a thin, soft edge (no wash).
     let its_menu = state.pages.clip_menu.is_some_and(|(id, _)| id == clip.id);
     if selected || its_menu {
         widgets::chosen_edge(&p, card);

@@ -220,7 +220,7 @@ pub(super) fn quality_popout(ctx: &egui::Context, state: &mut FastRecUiState, an
         }
         ui.add_space(space::XS);
         popout_heading(ui, "Frame rate");
-        // Frame rate: three buttons, the chosen one orange.
+        // Frame rate: three buttons, the chosen one purple.
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = space::XS;
             let w = (ui.available_width() - space::XS * 2.0) / 3.0;

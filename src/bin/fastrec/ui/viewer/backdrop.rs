@@ -92,7 +92,7 @@ pub(super) fn paint_backdrop(ui: &mut Ui, state: &FastRecUiState, l: &ModalLayou
 /// `opened`: how far the opening is, 0 to 1.
 pub(super) fn paint(ui: &Ui, picture: Option<&egui::TextureHandle>, screen: Rect, opened: f32) {
     let painter = ui.painter();
-    let veil = |alpha: f32| Color32::from_rgba_unmultiplied(6, 8, 13, (alpha * opened) as u8);
+    let veil = |alpha: f32| Color32::from_rgba_unmultiplied(8, 7, 11, (alpha * opened) as u8);
     let Some(tex) = picture else {
         painter.rect_filled(screen, 0.0, veil(218.0));
         return;

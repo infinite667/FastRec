@@ -37,7 +37,7 @@ pub(in crate::ui) fn header(ui: &mut Ui, state: &mut FastRecUiState, view: &Libr
 pub(in crate::ui) fn filter_button(ui: &mut Ui, label: &str, active: bool) -> egui::Response {
     let g = ui.painter().layout_no_wrap(label.to_owned(), text::body(), Color32::PLACEHOLDER);
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(g.size().x + space::MD * 2.0 + 18.0, 32.0), Sense::click());
-    // An active filter is orange, so nobody wonders where the clips went.
+    // An active filter is purple, so nobody wonders where the clips went.
     let fill = match (active, resp.hovered()) {
         (true, _) => color::ACCENT_SOFT,
         (false, true) => color::HOVER,

@@ -31,7 +31,7 @@ impl Widget for Toggle<'_> {
             let t = ui.ctx().animate_bool_with_time(response.id, on, 0.12);
             let track = lerp(color::HOVER, self.accent, t);
             let on_knob = super::theme::contrasting_text(self.accent);
-            let knob = lerp(Color32::from_rgb(128, 152, 154), on_knob, t);
+            let knob = lerp(color::TEXT_DIM, on_knob, t);
             let r = rect.height() / 2.0;
             let painter = ui.painter();
             painter.rect_filled(rect, Rounding::same(r), track);

@@ -475,7 +475,7 @@ pub(in crate::ui) fn chosen_edge(p: &egui::Painter, card: Rect) {
 }
 
 /// The box for choosing a card: no background, just a clean outline, filled
-/// orange with a tick when chosen. A faint shadow keeps it readable on a picture.
+/// purple with a tick when chosen. A faint shadow keeps it readable on a picture.
 pub(in crate::ui) fn tick_box(p: &egui::Painter, center: Pos2, on: bool, hot: bool) {
     let (r, round) = (Rect::from_center_size(center, Vec2::splat(22.0)), Rounding::same(6.0));
     if on {

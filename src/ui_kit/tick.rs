@@ -1,4 +1,4 @@
-//! The tick box: orange with a check when on, an empty outline when off.
+//! The tick box: purple with a check when on, an empty outline when off.
 //! Painted only; the row it sits in handles the click.
 
 use egui::{Painter, Pos2, Rect, Rounding, Stroke, Vec2};
