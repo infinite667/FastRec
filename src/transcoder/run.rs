@@ -279,6 +279,10 @@ impl Job<'_> {
             if fits && best.as_ref().is_none_or(|b| size > b.1) {
                 best = Some((temp, size));
             }
+            // Another try takes as long as the first one.
+            if slow && pass > 0 && best.is_some() {
+                break;
+            }
             // Too big must be redone; too small is tried again once, or
             // twice when far off (short clips of still pictures).
             let Some(bps) = plan::corrected(&plan, size, limit) else { break };
@@ -294,8 +298,9 @@ impl Job<'_> {
             }
             plan.video_bps = bps;
             // An encoder can only leave out so much. What is still too much for
-            // it a second time needs a smaller picture.
-            if !fits && pass > 0 && self.options.height == 0 && !self.stays {
+            // it a second time needs a smaller picture. Not after one that did fit: then
+            // the next bitrate was only too high.
+            if best.is_none() && pass > 0 && self.options.height == 0 && !self.stays {
                 (plan.width, plan.height) = plan::smaller(plan.width, plan.height);
             }
         }
@@ -480,11 +485,12 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let _mf = MediaFoundation::start().unwrap();
         let clip = noisy_clip(&dir);
+        // Pure noise, which no encoder meets a size with.
         for (codec, name) in [(CompressCodec::H264, "H.264"), (CompressCodec::Av1, "AV1")] {
             let (out, options) = (dir.join(format!("{name}.mp4")), CompressOptions { max_mb: 2, height: 0, fps: 0, codec });
             let part = Some((1.0, 11.0));
             let (_, size) = super::super::compress(&clip, &out, options, part, 12.0, &Arc::default(), &AtomicBool::new(false), None).unwrap();
-            assert!(size < 2 << 20 && size > (2 << 20) * 8 / 10, "{name}: {size}");
+            assert!(size < 2 << 20 && size > (2 << 20) * 6 / 10, "{name}: {size}");
             let meta = crate::remuxer::probe_mp4_metadata(&out).unwrap();
             assert_eq!((meta.codec.as_str(), meta.width, meta.height), (name, 640, 360));
             assert!((meta.duration_secs - 10.0).abs() < 0.2, "{name}: {}", meta.duration_secs);
