@@ -1,6 +1,8 @@
 //! What happens to a picture between the source and the encoder: cutting,
 //! scaling, sharpening, and handing copies to whoever wants to look at it.
 
+use std::time::{Duration, Instant};
+
 use super::*;
 
 /// A picture for the encoder. `slot` goes back when it has been read.
@@ -40,9 +42,14 @@ pub(super) struct Stage {
 /// A source picture kept because the whole pool was in use.
 pub(super) struct Spare {
     pub(super) tex: ID3D11Texture2D,
-    /// False once it was used or is out of date; the memory is kept.
+    /// False once it was used or is out of date.
     pub(super) waiting: bool,
+    pub(super) kept_at: Instant,
 }
+
+/// As large as the whole screen, so it goes when it was not needed for this
+/// long. While the encoder can't keep up it stays.
+pub(super) const SPARE_STAYS: Duration = Duration::from_secs(10);
 
 impl Stage {
     pub(super) fn new(
@@ -115,6 +122,7 @@ impl Stage {
         if picture.is_none() {
             self.keep_for_later(&tex);
         }
+        self.spare.take_if(|spare| !spare.waiting && spare.kept_at.elapsed() >= SPARE_STAYS);
         Some(picture)
     }
 
@@ -183,12 +191,13 @@ impl Stage {
         if !self.spare.as_ref().is_some_and(fits) {
             let desc = surface::picture_desc((from.Width, from.Height), from.Format);
             self.spare =
-                surface::new_texture(&self.device, &desc).ok().map(|tex| Spare { tex, waiting: false });
+                surface::new_texture(&self.device, &desc).ok().map(|tex| Spare { tex, waiting: false, kept_at: Instant::now() });
         }
         if let Some(spare) = &mut self.spare {
             // SAFETY: both have the same size and format.
             unsafe { self.context.CopyResource(&spare.tex, tex) };
             spare.waiting = true;
+            spare.kept_at = Instant::now();
         }
     }
 

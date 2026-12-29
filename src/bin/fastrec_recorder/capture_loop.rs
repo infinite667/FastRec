@@ -172,10 +172,10 @@ struct OpenedFor {
     eco: fastrec::config::EcoMode,
     window: Option<isize>,
     window_is_there: bool,
-    monitor: String,
     area: Option<ScreenArea>,
     /// The handle of the recorded screen. It is a new one after the screen was
-    /// unplugged, and the old one then shows a still picture for ever.
+    /// unplugged, and the old one then shows a still picture for ever. Its name
+    /// does not count: until the screen in use is known there is none.
     screen: Option<isize>,
     cursor: bool,
 }
@@ -194,7 +194,6 @@ impl OpenedFor {
             eco: cfg.video.eco,
             window: live.window,
             window_is_there: live.window.is_some_and(is_window_alive),
-            monitor: cfg.video.screen.clone(),
             area: live.area.clone(),
             screen,
             cursor: cfg.video.pointer,
@@ -543,5 +542,32 @@ impl Capture {
             g.capture_codec = Some(codec);
             news.into_iter().for_each(|n| g.push_event(n));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn learning_the_name_of_the_same_screen_changes_nothing() {
+        let on = |name: &str, screen: isize| {
+            let mut cfg = AppConfig::default();
+            cfg.video.screen = name.to_owned();
+            let live = Live {
+                cfg,
+                hardware: HardwareInfo::default(),
+                card_is_back: 0,
+                capturing: true,
+                window: None,
+                recording: false,
+                area: None,
+                taken: Instant::now(),
+            };
+            OpenedFor::new(&live, Some(screen))
+        };
+        assert!(on("", 1) == on(r"\\.\DISPLAY1", 1), "as after every start");
+        assert!(on("", 1) != on(r"\\.\DISPLAY2", 2), "another screen");
+        assert!(on(r"\\.\DISPLAY1", 1) != on(r"\\.\DISPLAY1", 3), "plugged in again");
     }
 }
