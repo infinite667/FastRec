@@ -123,7 +123,7 @@ fn save_wanted(core: &Core, wanted: Wanted, title: Option<String>) -> Result<(),
             root: PathBuf::from(&c.config.library.folder),
             layout: c.config.library.layout(),
             // Small clips are always MP4: that is what a chat plays.
-            container: if c.config.sharing.fit_clips { ContainerFormat::Mp4 } else { live.video.container },
+            container: if c.config.sharing.fit_new_clips { ContainerFormat::Mp4 } else { live.video.container },
             separate_audio: live.sound.app_names(),
             marks: c.bookmarks.iter().copied().collect(),
         };
@@ -199,7 +199,7 @@ fn write_clip(core: &Core, job: &ClipJob, parts: &[FootagePart], now: i64) {
                 if let Some(id) = clip.id {
                     let mut c = hold(core);
                     c.push_event(format!("Saved clip: {}", clip.title));
-                    if c.config.sharing.fit_clips {
+                    if c.config.sharing.fit_new_clips {
                         c.to_shrink.add(id);
                     }
                 }

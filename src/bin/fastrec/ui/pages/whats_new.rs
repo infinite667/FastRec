@@ -52,7 +52,7 @@ const NEWS: [News; 15] = [
         version: "1.3.3",
         icon: icons::QUALITY,
         title: "Clips keep their resolution",
-        text: "Long ones go down to 30 FPS instead and can be bigger.",
+        text: "Compress goes down to 30 FPS before it makes the picture smaller.",
         at: Some(NavTab::Settings),
     },
     News {
@@ -66,7 +66,7 @@ const NEWS: [News; 15] = [
         version: "1.3.0",
         icon: icons::QUALITY,
         title: "More FPS while you play",
-        text: "Clips are compressed slowly during a game, and faster after it.",
+        text: "FastRec only compresses a clip when you press Compress.",
         at: Some(NavTab::Settings),
     },
     News {

@@ -10,7 +10,9 @@ use fastrec::transcoder::{by_app, is_lean, CompressSource};
 
 use super::*;
 
-const LIST_FILE: &str = "to_shrink.json";
+const LIST_FILE: &str = "to_compress.json";
+/// Up to 1.3.2 every new clip was on it, which nobody asked for.
+const FORMER_LIST: &str = "to_shrink.json";
 const LOOK_EVERY: Duration = Duration::from_secs(5);
 /// Megabytes per second of a long clip that it may have in any case: about
 /// three minutes fit into 20 MB, and an hour in there would be a blur.
@@ -31,6 +33,7 @@ pub(super) struct ToShrink {
 impl ToShrink {
     /// Those left over when FastRec was closed are done after the next start.
     pub(super) fn load(data_dir: &Path) -> Self {
+        let _ = std::fs::remove_file(data_dir.join(FORMER_LIST));
         let file = data_dir.join(LIST_FILE);
         let waiting = std::fs::read(&file).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default();
         Self { file: Some(file), waiting, now: None }
@@ -136,8 +139,7 @@ fn next(core: &Core, is_ready: impl Fn(i64) -> bool) -> Option<(ClipRecord, u32)
 
 /// A game that is only minimized counts too: the match may go on.
 fn waits_for_game(c: &DaemonCore) -> bool {
-    // Without an encoder on the card the processor does it, which a game needs.
-    c.game_is_open() && !c.config.sharing.fit_in_games || c.game_in_front() && !c.hardware.has_encoder()
+    c.game_is_open()
 }
 
 /// `None` if a game came in between.
@@ -150,7 +152,7 @@ fn shrink(core: &Core, stop: &AtomicBool, app: &Path, dir: &Path, clip: &ClipRec
         let mut c = hold(core);
         waits = waits_for_game(&c);
         c.to_shrink.now = (!waits).then_some(Shrinking { id: clip.id, percent });
-        (!stopped(stop) && !waits).then(|| c.game_is_open())
+        !stopped(stop) && !waits
     });
     if waits {
         let _ = std::fs::remove_file(&small);
@@ -233,9 +235,7 @@ mod tests {
         assert_eq!(core.hold().snapshot().library.shrinking, [Shrinking { id: big, percent: 0 }], "nothing to do for the others");
         assert_eq!(is_next(big), None, "it waits for its place");
         core.hold().track_game(&game(1, "Quake"));
-        assert_eq!(is_next(0), Some((big, 20)), "slowly");
-        core.hold().config.sharing.fit_in_games = false;
-        assert_eq!(is_next(0), None);
+        assert_eq!(is_next(0), None, "it would cost the game FPS");
         core.hold().set_game_away(true);
         assert_eq!(is_next(0), None, "minimized in the middle of a match");
         core.hold().active_game = None;
@@ -249,7 +249,6 @@ mod tests {
         let core = TestCore::new();
         let id = core.add_clip("big", 21 << 20);
         core.hold().to_shrink.add(id);
-        core.hold().config.sharing.fit_in_games = false;
         let (clip, mb) = next(&core.arc(), |_| false).unwrap();
         core.hold().track_game(&game(1, "Quake"));
         // Stopped before the program has done anything.

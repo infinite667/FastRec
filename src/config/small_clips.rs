@@ -10,7 +10,7 @@ const FORMER_QUALITY: u64 = 23;
 
 pub(super) fn from_big_clips(tree: &mut Tree) {
     let saved_by_1_0 = tree.get("sharing").and_then(Value::as_object).is_some_and(|sharing| {
-        sharing.contains_key("fit_copies") && !sharing.contains_key("fit_clips")
+        sharing.contains_key("fit_copies") && !["fit_clips", "fit_new_clips"].iter().any(|key| sharing.contains_key(*key))
     });
     if !saved_by_1_0 {
         return;
@@ -40,20 +40,20 @@ mod tests {
         let read = |text: &str| from_toml(text).unwrap().config;
         let old = "[video]\nquality = 23\n[sound]\ngame = true\nseparate_tracks = false\n[sharing]\nfit_copies = true\nmb = 250\n";
         let cfg = read(old);
-        assert!(cfg.sharing.fit_clips && cfg.sound.separate_tracks);
+        assert!(cfg.sound.separate_tracks);
         assert_eq!((cfg.video.quality, cfg.sharing.mb, cfg.sharing.last_mb), (26, 20, 250));
         assert_eq!(read(&old.replace("23", "19")).video.quality, 19, "chosen by hand");
         // Saved by this version, so it is what the user wants.
-        let own = read(&format!("{old}fit_clips = false\n"));
-        assert!(!own.sharing.fit_clips && !own.sound.separate_tracks);
+        let own = read(&format!("{old}fit_new_clips = true\n"));
+        assert!(own.sharing.fit_new_clips && !own.sound.separate_tracks);
         assert_eq!((own.video.quality, own.sharing.mb), (23, 250));
     }
 
     #[test]
-    fn clips_are_compressed_during_games_after_the_update() {
-        let read = |line: &str| from_toml(&format!("[sharing]\nfit_copies = true\nfit_clips = true\n{line}\n")).unwrap();
-        let old = read("fit_after_game = true\nfit_between_games = true");
-        assert!(old.config.sharing.fit_in_games && old.reset_keys.is_empty());
-        assert!(!read("fit_in_games = false").config.sharing.fit_in_games, "chosen since then");
+    fn clips_stay_as_recorded_after_the_update() {
+        let read = |line: &str| from_toml(&format!("[sharing]\nfit_copies = true\n{line}\n")).unwrap();
+        let old = read("fit_clips = true\nfit_between_games = true");
+        assert!(!old.config.sharing.fit_new_clips && old.reset_keys.is_empty());
+        assert!(read("fit_new_clips = true").config.sharing.fit_new_clips, "chosen since then");
     }
 }

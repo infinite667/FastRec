@@ -85,7 +85,7 @@ pub(super) fn trim(core: &Core, edit: &TrimEdit) -> Answer {
     g.clips_dirty = true;
     g.push_event(format!("Exported edited clip: {}", clip.title));
     // One that is small already is only looked at.
-    if g.config.sharing.fit_clips {
+    if g.config.sharing.fit_new_clips {
         g.to_shrink.add(clip.id);
     }
     done(&mut g, format!("Saved {}", clip.title))

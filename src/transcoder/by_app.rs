@@ -1,14 +1,13 @@
 //! The recorder has the app make a clip small. So the recorder stays as light
 //! as it is, and nothing that goes wrong with a clip can touch the recording.
 //!
-//! The recorder writes one letter at a time: `g` while a game is open, `f` when
-//! none is. When it is gone, so is the reason to go on. The app answers
+//! When the recorder is gone, so is the reason to go on. The app answers
 //! with lines: how far it is in percent, and at the end `done` or what failed.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::windows::process::CommandExt;
 use std::path::Path;
-use std::process::{ChildStdin, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -21,9 +20,9 @@ pub const ARG: &str = "--shrink";
 const DONE: &str = "done";
 const LOOK_EVERY: Duration = Duration::from_millis(500);
 
-/// Has `app` make a small copy of `clip` at `out`. `ask` is called again and
-/// again with the percentage, and says whether to go gently, or `None` to stop.
-pub fn ask(app: &Path, clip: &Path, out: &Path, mb: u32, mut ask: impl FnMut(u32) -> Option<bool>) -> Result<(), String> {
+/// Has `app` make a small copy of `clip` at `out`. `go_on` is called again and
+/// again with the percentage; `false` stops it.
+pub fn ask(app: &Path, clip: &Path, out: &Path, mb: u32, mut go_on: impl FnMut(u32) -> bool) -> Result<(), String> {
     use windows::Win32::System::Threading::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW};
     let mut child = Command::new(app)
         .arg(ARG)
@@ -45,23 +44,12 @@ pub fn ask(app: &Path, clip: &Path, out: &Path, mb: u32, mut ask: impl FnMut(u32
             }
         }
     });
-    let mut input = child.stdin.take();
-    let say = |input: &mut Option<ChildStdin>, letter: &[u8]| {
-        let _ = input.as_mut().map(|i| i.write_all(letter).and_then(|()| i.flush()));
-    };
-    let (mut percent, mut last, mut gently) = (0, String::new(), None);
+    let (mut percent, mut last) = (0, String::new());
     loop {
-        match ask(percent) {
-            Some(now) if gently != Some(now) => {
-                say(&mut input, if now { b"g" } else { b"f" });
-                gently = Some(now);
-            }
-            Some(_) => {}
-            None => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err("Cancelled".to_owned());
-            }
+        if !go_on(percent) {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("Cancelled".to_owned());
         }
         match lines.recv_timeout(LOOK_EVERY) {
             Ok(line) => match line.parse() {
@@ -90,12 +78,8 @@ pub fn answer(args: &[String]) -> bool {
     let (cancel, progress) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicU32::new(0)));
     let stop = cancel.clone();
     std::thread::spawn(move || {
-        for letter in std::io::stdin().lock().bytes() {
-            match letter {
-                Ok(letter) => super::GENTLY.store(letter == b'g', Ordering::Relaxed),
-                Err(_) => break,
-            }
-        }
+        // Nothing is ever written there: it ends when the recorder does.
+        let _ = std::io::stdin().lock().read(&mut [0]);
         stop.store(true, Ordering::Release);
     });
     let shown = progress.clone();
@@ -137,14 +121,14 @@ mod tests {
     #[test]
     fn without_the_app_the_clip_stays() {
         let file = Path::new("C:/no/such");
-        assert!(ask(&file.with_extension("exe"), file, file, 20, |_| Some(false)).unwrap_err().starts_with("start "));
+        assert!(ask(&file.with_extension("exe"), file, file, 20, |_| true).unwrap_err().starts_with("start "));
     }
 
     #[test]
     fn what_another_program_says_is_an_error() {
         // It writes something of its own and ends at once.
         let cmd = Path::new(r"C:\windows\system32\cmd.exe");
-        let answer = ask(cmd, Path::new("/c"), Path::new("echo"), 5, |_| Some(true));
+        let answer = ask(cmd, Path::new("/c"), Path::new("echo"), 5, |_| true);
         assert!(answer.is_err(), "{answer:?}");
     }
 }

@@ -8,9 +8,9 @@ use fastrec::transcoder::{preview_compress, CompressCodec, CompressOptions, Comp
 use fastrec::ui_kit::theme::{color, radius, space, text};
 use fastrec::ui_kit::{icons, Button};
 
-/// Sizes to pick from, and what they are good for. The first two are what
+/// Sizes to pick from, and what they are good for. 20 and 50 MB are what
 /// Discord allows for free and with Nitro Basic.
-pub(crate) const SIZES: [(u32, &str); 4] = [(20, "Discord"), (50, "Nitro Basic"), (100, "Sharp"), (250, "Flawless")];
+pub(crate) const SIZES: [(u32, &str); 4] = [(10, "Small"), (20, "Discord"), (30, "Sharper"), (50, "Nitro Basic")];
 const CUSTOM: std::ops::RangeInclusive<u32> = 5..=1000;
 /// Bytes in a megabyte as shown everywhere in the app (and by Windows).
 const MB: f64 = 1_048_576.0;

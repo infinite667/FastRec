@@ -66,8 +66,7 @@ group! {
         gpu: String = String::new(),
         rate_control: RateControl = RateControl::Cqp,
         /// For [`RateControl::Cqp`]; lower looks better.
-        // Hard to tell from the game itself, and light on memory. The clip is made
-        // smaller than this anyway, see `SharingSettings::fit_clips`.
+        // Hard to tell from the game itself, and light on memory.
         quality: u32 = 26,
         /// For [`RateControl::Vbr`] and `Cbr`.
         mbps: u32 = 30,
@@ -254,12 +253,10 @@ group! {
         mb: u32 = 20,
         /// Copying a bigger clip copies a smaller version of it. The clip stays as it is.
         fit_copies: bool = true,
-        /// New clips are made small enough for `mb` as soon as they are saved.
-        fit_clips: bool = true,
-        /// Also while a game is open, but slowly. Otherwise they wait until it is
-        /// closed. `fit_after_game` and `fit_between_games` are from versions
-        /// that could not do it slowly enough, and are not read any more.
-        fit_in_games: bool = true,
+        /// New clips are made small enough for `mb` by themselves, once no game is
+        /// open. Up to 1.3.2 this was on as `fit_clips`. That name is not read any
+        /// more: a saved `true` was nearly always the starting value.
+        fit_new_clips: bool = false,
         /// The size picked last to compress a single clip.
         last_mb: u32 = 20,
         height: u32 = 0,
