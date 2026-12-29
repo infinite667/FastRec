@@ -449,8 +449,8 @@ const CLIP_SIZES: [(u32, &str); 5] = [(10, "10 MB"), (20, "20 MB, for Discord"),
 pub(super) fn clip_size_row(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
     let sharing = &state.snapshot.config.sharing;
     let current = if sharing.fit_clips { sharing.mb } else { 0 };
-    let desc = if sharing.fit_clips { "Compressed right after you save them. The shorter the clip, the sharper it is." } else { "Clips stay as they were recorded. Two minutes can take over 200 MB." };
-    row(ui, "New clips take at most", tr_ui(desc), |ui| {
+    let desc = if sharing.fit_clips { "Compressed after you save them. The resolution stays; long clips go down to 30 FPS and can be bigger." } else { "Clips stay as they were recorded. Two minutes can take over 200 MB." };
+    row(ui, "Size of new clips", tr_ui(desc), |ui| {
         if let Some(mb) = kit::choice(ui, "clip_size", current, &CLIP_SIZES, 190.0) {
             let sharing = &mut state.snapshot.config.sharing;
             sharing.fit_clips = mb > 0;

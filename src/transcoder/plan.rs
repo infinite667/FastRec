@@ -144,6 +144,39 @@ pub(super) fn make_within(s: CompressSource, o: CompressOptions, has_audio: bool
     best.expect("at least one size and rate")
 }
 
+/// For a clip that takes the place of the recorded one: its picture stays as
+/// large as it was set. When the limit is too tight for it the frame rate goes
+/// down, to 30 at the least, and after that the file may be bigger than the
+/// limit. Returns the limit that counts.
+pub(super) fn make_full_size(s: CompressSource, o: CompressOptions, has_audio: bool, limit: f64) -> (Plan, f64) {
+    let codec = if o.codec == CompressCodec::Auto { CompressCodec::Hevc } else { o.codec };
+    let (width, height) = scaled(&s, 0, codec);
+    let plan = |fps, limit| make_within(s, CompressOptions { height: width.min(height), fps, ..o }, has_audio, limit);
+    let own = s.fps.clamp(1, 480);
+    let lowest = own.min(30);
+    for fps in [own, 60, 30].into_iter().filter(|fps| *fps <= own) {
+        let plan = plan(fps, limit);
+        if f64::from(plan.video_bps) >= need(codec, width, height, fps) {
+            return (plan, limit);
+        }
+    }
+    let secs = f64::from(s.secs.max(0.3));
+    let sound = if has_audio { audio_bps(f64::MAX) } else { 0 };
+    let bytes = need(codec, width, height, lowest) * secs / 8.0 + other_bytes(secs, lowest, sound);
+    let limit = limit.max(bytes / AIM);
+    (plan(lowest, limit), limit)
+}
+
+/// Whether a clip has hardly more bytes than [`make_full_size`] would give it,
+/// so that compressing it again would only cost quality.
+pub fn is_lean(s: CompressSource) -> bool {
+    let secs = f64::from(s.secs.max(0.3));
+    // Up to three sounds, and an encoder never hits the size exactly.
+    let sounds = other_bytes(secs, s.fps, 3 * audio_bps(f64::MAX));
+    let video = need(CompressCodec::H264, s.width, s.height, s.fps) * secs / 8.0;
+    s.fps <= 30 && s.bytes as f64 <= (video + sounds) * 1.1
+}
+
 /// The video bitrate for another try after a result of `size` bytes, or
 /// `None` when the result is good (or cannot get any better).
 pub(super) fn corrected(p: &Plan, size: f64, limit: f64) -> Option<u32> {
@@ -217,6 +250,35 @@ mod tests {
             let p = make(clip(1920, 1080, 60, secs, 20.0), auto(20), true);
             assert_eq!((p.width, p.height, p.fps), (1920, 1080, 60), "{secs} s");
         }
+    }
+
+    #[test]
+    fn a_clip_that_stays_keeps_its_picture() {
+        let h264 = CompressOptions { codec: CompressCodec::H264, ..auto(20) };
+        let limit = limit_bytes(20) as f64;
+        for (w, h) in [(1920, 1080), (2560, 1440), (3840, 2160), (1080, 1920)] {
+            for secs in [10.0, 30.0, 60.0, 120.0, 600.0] {
+                let (p, allowed) = make_full_size(clip(w, h, 60, secs, 60.0), h264, true, limit);
+                assert_eq!((p.width, p.height), (w, h), "{secs} s");
+                assert!(p.fps == 60 || p.fps == 30, "{p:?}");
+                assert!(f64::from(p.video_bps) >= need(CompressCodec::H264, w, h, p.fps) * 0.99, "a blur: {p:?}");
+                assert!(allowed >= limit && (p.fps == 30 || allowed == limit), "{p:?}");
+            }
+        }
+        let full_hd = |secs| make_full_size(clip(1920, 1080, 60, secs, 20.0), h264, true, limit);
+        assert_eq!(full_hd(30.0).0.fps, 60);
+        let (minute, allowed) = full_hd(60.0);
+        assert_eq!((minute.fps, allowed == limit), (30, true), "a minute still fits Discord");
+        assert!((30.0..40.0).contains(&(full_hd(120.0).1 / 1_048_576.0)), "two minutes");
+    }
+
+    #[test]
+    fn a_compressed_clip_is_not_compressed_again() {
+        let limit = limit_bytes(20) as f64;
+        let long = clip(1920, 1080, 60, 120.0, 20.0);
+        assert!(!is_lean(long));
+        let (p, allowed) = make_full_size(long, CompressOptions { codec: CompressCodec::H264, ..auto(20) }, true, limit);
+        assert!(is_lean(CompressSource { fps: p.fps, bytes: allowed as u64, ..long }));
     }
 
     #[test]
