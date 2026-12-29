@@ -74,12 +74,33 @@ enum Encoder {
     Windows,
 }
 
+fn format_of(codec: VideoCodec) -> GUID {
+    match codec {
+        VideoCodec::H264 => MFVideoFormat_H264,
+        VideoCodec::Hevc => MFVideoFormat_HEVC,
+        VideoCodec::Av1 => MFVideoFormat_AV1,
+    }
+}
+
+/// Enough bits per second for the quality: 17 million at 22 in 1080p60.
+fn bits_for(s: &Settings) -> u32 {
+    match s.rate {
+        Rate::Bitrate(bps) => bps,
+        Rate::Quality(q) => {
+            let bits = f64::from(s.width) * f64::from(s.height) * s.fps * 0.14 * 2_f64.powf((22.0 - f64::from(q)) / 6.0);
+            bits.clamp(1e6, 1e8) as u32
+        }
+    }
+}
+
 /// What we ask of the encoder. Encoders ignore what they don't know, but some
 /// refuse the whole set, so there is a smaller one to fall back to.
 unsafe fn encoder_options(s: &Settings, full: bool, kind: Encoder) -> Result<IMFAttributes, String> {
     let a = attributes(12)?;
     let set = |k: &GUID, v: u32| a.SetUINT32(k, v).map_err(err("encoder option"));
-    match s.rate {
+    // Windows' own hardly writes what changes when asked for a quality.
+    let rate = if kind == Encoder::Windows { Rate::Bitrate(bits_for(s)) } else { s.rate };
+    match rate {
         Rate::Bitrate(bps) => {
             set(&CODECAPI_AVEncCommonRateControlMode, eAVEncCommonRateControlMode_PeakConstrainedVBR.0 as u32)?;
             set(&CODECAPI_AVEncCommonMeanBitRate, bps)?;
@@ -114,6 +135,8 @@ unsafe fn encoder_options(s: &Settings, full: bool, kind: Encoder) -> Result<IMF
 
 impl MfSink {
     pub fn open(path: &Path, s: &Settings, hardware: bool, gpu: Option<&Gpu>) -> Result<Self, String> {
+        // Without one, Windows would quietly take its own encoder.
+        let hardware = hardware && crate::capture::a_card_encodes(format_of(s.codec));
         let gpu = gpu.filter(|_| hardware);
         let encoder = match gpu {
             _ if !hardware => Encoder::Windows,
@@ -134,11 +157,6 @@ impl MfSink {
 
     unsafe fn open_with(path: &Path, s: &Settings, encoder: Encoder, gpu: Option<&Gpu>) -> Result<Self, String> {
         let hardware = encoder != Encoder::Windows;
-        let kind = match s.codec {
-            VideoCodec::H264 => MFVideoFormat_H264,
-            VideoCodec::Hevc => MFVideoFormat_HEVC,
-            VideoCodec::Av1 => MFVideoFormat_AV1,
-        };
         let _ = std::fs::remove_file(path);
         let a = attributes(4)?;
         let _ = a.SetUINT32(&MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, u32::from(hardware));
@@ -152,10 +170,10 @@ impl MfSink {
         let wide = to_wide_null(&path.to_string_lossy());
         let writer = MFCreateSinkWriterFromURL(PCWSTR(wide.as_ptr()), None, &a).map_err(err("sink writer"))?;
 
-        let out = video_type(s, &kind).map_err(err("video type"))?;
+        let out = video_type(s, &format_of(s.codec)).map_err(err("video type"))?;
         let bps = match s.rate {
             Rate::Bitrate(b) => b,
-            Rate::Quality(_) => 20_000_000,
+            Rate::Quality(_) => bits_for(s).max(20_000_000),
         };
         out.SetUINT32(&MF_MT_AVG_BITRATE, bps).map_err(err("bitrate"))?;
         let profile = match s.codec {

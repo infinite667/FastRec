@@ -24,6 +24,7 @@ mod fullscreen_test;
 mod quality_test;
 
 pub use hardware::{detect_hardware, detect_hardware_anew, is_eco_active, plays_hevc, Codecs, Gpu, HardwareInfo};
+pub(crate) use hardware::a_card_encodes;
 pub use probe::probe_encode_budget;
 
 // Many of these are here for the modules above, which start with `use super::*`.

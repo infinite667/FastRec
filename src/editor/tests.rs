@@ -777,21 +777,6 @@ fn an_edit_ends_with_the_outro() {
         };
         let [r, g, b, _] = at(0.5, 0.1, 0.1);
         assert!(r > 150 && g < 80 && b < 80, "the clip: {r} {g} {b}");
-        let last = vec![100; (w * h * 3 / 2) as usize];
-        for gpu in [None, crate::video_out::Gpu::new().ok()] {
-            let mut film = super::outro::Outro::open((w, h), gpu.as_ref()).unwrap();
-            for n in 0..20 {
-                let d = film.picture(gpu.as_ref(), f64::from(n) / 15.0, Some(&last)).unwrap();
-                eprint!("{}={},{} ", n, d[(w * h / 10 + w / 10) as usize], d[(w * h / 2 + w / 2) as usize]);
-            }
-            eprintln!("gpu {}", gpu.is_some());
-        }
-        let mut src = crate::transcoder::source::Source::open(&out, &crate::transcoder::source::probe(&out, 0.0).unwrap(), None, 0.0).unwrap();
-        while let Some(f) = src.next().unwrap() {
-            if let crate::transcoder::source::Pixels::Memory(d, ..) = src.pixels(&f).unwrap() {
-                eprint!("{}:{} ", f.pts_100ns / 10_000, d[(w * h / 10 + w / 10) as usize]);
-            }
-        }
         // Darker and darker, and gone after a third of a second.
         let red: Vec<u8> = (0..14).map(|n| at(0.95 + f64::from(n) * 0.04, 0.1, 0.1)[0]).collect();
         assert!(red.windows(2).all(|w| w[1] <= w[0].saturating_add(4)), "{red:?}");
