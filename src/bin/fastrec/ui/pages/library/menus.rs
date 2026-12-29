@@ -126,6 +126,7 @@ pub(in crate::ui) fn render_clip_menu(ctx: &egui::Context, state: &mut FastRecUi
         CopyWhole,
         Reveal,
         Compress(u32),
+        Shrink,
         Details,
         Favorite,
         MoveTo(String),
@@ -167,6 +168,12 @@ pub(in crate::ui) fn render_clip_menu(ctx: &egui::Context, state: &mut FastRecUi
                 act = Some(Act::CopyWhole);
             }
             exp_at = menu_submenu(ui, "export", "Compress");
+        }
+        let limit = state.snapshot.config.sharing.mb;
+        let waits = |id: i64| state.snapshot.library.shrinking.iter().any(|s| s.id == id);
+        let big = chosen(state, &targets).any(|c| crate::ui::size_now_mb(c, c.secs) >= f64::from(limit) && !waits(c.id));
+        if big && menu_item(ui, "Make it small for good", ItemKind::Normal, Some(&format!("{limit} MB"))) {
+            act = Some(Act::Shrink);
         }
         menu_divider(ui);
         let fav = !many && clip.favorite;
@@ -238,6 +245,7 @@ pub(in crate::ui) fn render_clip_menu(ctx: &egui::Context, state: &mut FastRecUi
                 let o = crate::ui::compress_options(state, mb);
                 state.start_compress(&clip, o, None, now_secs)
             },
+            Act::Shrink => state.dispatch_ipc(fastrec::ipc::Request::Shrink(targets.clone()), now_secs),
             Act::Details => state.pages.details = Some(clip.id),
             Act::Favorite => {
                 star_clips(state, &targets, many || !clip.favorite, now_secs);

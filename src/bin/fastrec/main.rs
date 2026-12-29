@@ -19,7 +19,7 @@ use std::sync::atomic::Ordering;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if fastrec::read_text::by_app::answer(&args) {
+    if fastrec::read_text::by_app::answer(&args) || fastrec::transcoder::by_app::answer(&args) {
         return;
     }
     dev::boot_mark("main");

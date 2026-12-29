@@ -21,6 +21,7 @@ mod saving;
 #[cfg(feature = "auto-clips")]
 mod screen_words;
 mod screenshot;
+mod shrink;
 mod snip;
 mod talk_key;
 #[cfg(test)]
@@ -193,6 +194,7 @@ impl Threads {
         ];
         let mut others = vec![
             always("upkeep", |core, stop| upkeep::run_upkeep(core, stop)),
+            always("shrink", |core, stop| shrink::run_shrink_loop(core, stop)),
             always("discord", |core, stop| run_discord_rpc_loop(core, stop)),
             #[cfg(feature = "auto-clips")]
             always("auto clips", |core, stop| auto_clips::run_auto_clips_loop(core, stop)),

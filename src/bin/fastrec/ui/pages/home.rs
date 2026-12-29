@@ -381,7 +381,7 @@ fn latest(ui: &mut Ui, state: &mut FastRecUiState, rect: Rect, dial: Pos2, cut: 
     let room = (row.width() * 0.9).min(560.0);
     let font = text::reading(if rect.height() > 330.0 { 32.0 } else { 24.0 });
     let ago = clip.relative_time(fastrec::win_ffi::unix_now_secs());
-    let size = crate::ui::format_file_size(clip.bytes);
+    let size = crate::ui::size_text(state, clip);
     let line = format!("{}  \u{b7}  {}  \u{b7}  {}  \u{b7}  {size}", library::game_label(&clip.game), tr_ui(&ago), clip.duration_str());
     let y = row.top() - space::LG - 9.0;
     let mut x = left;

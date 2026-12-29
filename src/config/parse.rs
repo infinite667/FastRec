@@ -58,6 +58,7 @@ fn toml_reason(text: &str, err: &toml::de::Error) -> String {
 
 pub(super) fn from_tree(mut tree: Tree) -> Result<Parsed, String> {
     super::one_list::from_two_lists(&mut tree);
+    super::small_clips::from_big_clips(&mut tree);
     let has_max = tree.get("video").is_some_and(|video| video.get("max_mbps").is_some());
     let mut reset_keys = Vec::new();
     let mut config = match read(tree.clone()) {

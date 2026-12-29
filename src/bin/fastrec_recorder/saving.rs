@@ -10,7 +10,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use fastrec::audio::{play, Chime};
-use fastrec::config::AppConfig;
+use fastrec::config::{AppConfig, ContainerFormat};
 use fastrec::i18n::tr_dyn;
 use fastrec::library::StorageWarning;
 use fastrec::log;
@@ -122,7 +122,8 @@ fn save_wanted(core: &Core, wanted: Wanted, title: Option<String>) -> Result<(),
             kind: Kind::Clip,
             root: PathBuf::from(&c.config.library.folder),
             layout: c.config.library.layout(),
-            container: live.video.container,
+            // Small clips are always MP4: that is what a chat plays.
+            container: if c.config.sharing.fit_clips { ContainerFormat::Mp4 } else { live.video.container },
             separate_audio: live.sound.app_names(),
             marks: c.bookmarks.iter().copied().collect(),
         };
@@ -195,8 +196,12 @@ fn write_clip(core: &Core, job: &ClipJob, parts: &[FootagePart], now: i64) {
             Ok(clip) => {
                 written += 1;
                 newest_clip = clip.id.or(newest_clip);
-                if clip.id.is_some() {
-                    hold(core).push_event(format!("Saved clip: {}", clip.title));
+                if let Some(id) = clip.id {
+                    let mut c = hold(core);
+                    c.push_event(format!("Saved clip: {}", clip.title));
+                    if c.config.sharing.fit_clips {
+                        c.to_shrink.add(id);
+                    }
                 }
             }
             Err(e) => {

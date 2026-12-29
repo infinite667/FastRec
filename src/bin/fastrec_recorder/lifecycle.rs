@@ -67,6 +67,7 @@ pub(super) fn stop_workers(stop: &AtomicBool) {
     GAME_CHANGE.wake();
     source_changed();
     FIRST_PACKET.wake();
+    super::shrink::NEW_WORK.wake();
 }
 
 /// A flag that is set for as long as this lives, also when a panic ends it.

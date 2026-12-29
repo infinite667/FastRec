@@ -186,7 +186,7 @@ pub(in crate::ui) fn clip_card(
     if !unknown {
         crate::ui::paint_game_badge(ui, state, badge, &clip.game, color::TEXT_DIM);
     }
-    let size = crate::ui::format_file_size(clip.bytes);
+    let size = crate::ui::size_text(state, clip);
     let mut meta = format!("{}  \u{b7}  {}  \u{b7}  {size}", game_label(&clip.game), tr_ui(&clip.relative_time(now_unix)));
     if let Some(f) = &clip.collection {
         if !trash && !matches!(&state.pages.view, LibraryView::Folder(v) if v == f) {

@@ -99,6 +99,14 @@ pub(super) fn check_cancelled(spec: &ClipEditSpec) -> Result<(), String> {
     }
 }
 
+/// Puts the file `new` in the place of `clip`, from any drive. `new` stays.
+pub fn replace_clip(new: &Path, clip: &Path) -> Result<(), String> {
+    let temp = TempFile::beside(clip, "mp4.trimtmp");
+    fs::copy(new, &temp.path).map_err(|e| format!("copy clip: {e}"))?;
+    File::options().write(true).open(&temp.path).and_then(|f| f.sync_all()).map_err(|e| format!("copy clip: {e}"))?;
+    put_in_place(temp, clip)
+}
+
 /// Gives the finished file its name. A clip that has the name already steps aside first and
 /// is deleted last, so there is a whole clip on the disk at every moment.
 pub(super) fn put_in_place(temp: TempFile, dst: &Path) -> Result<(), String> {

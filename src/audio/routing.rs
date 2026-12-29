@@ -130,7 +130,7 @@ mod tests {
         let all = [app(1, "game.exe"), app(2, "Discord.exe"), app(3, "brave.exe")];
         let plan = |game: bool, rest: bool, running: Option<u32>| {
             let mut cfg = AppConfig::default();
-            (cfg.sound.game, cfg.sound.only_game) = (game, !rest);
+            (cfg.sound.game, cfg.sound.only_game, cfg.sound.separate_tracks) = (game, !rest, false);
             let plan = Plan::new(&all, &cfg, running);
             (plan.game, plan.programs[0].clone())
         };
@@ -165,7 +165,7 @@ mod tests {
         let app = |pid, exe: &str| SessionScan::of(pid, exe);
         let all = [app(1, "game.exe"), app(2, "Discord.exe"), app(3, "brave.exe")];
         let mut cfg = AppConfig::default();
-        (cfg.sound.output_volume, cfg.sound.rest_volume) = (80, 100);
+        (cfg.sound.output_volume, cfg.sound.rest_volume, cfg.sound.separate_tracks) = (80, 100, false);
         let route = |cfg: &AppConfig, running| Plan::new(&all, cfg, running).game;
         assert_eq!(route(&cfg, Some(1)), GameRoute::Both(1));
         assert_eq!(route(&cfg, None), GameRoute::Everything);

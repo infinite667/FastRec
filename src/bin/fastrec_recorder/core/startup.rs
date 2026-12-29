@@ -38,6 +38,7 @@ impl DaemonCore {
 
         let mut core = Self::assemble(data_dir, config, hardware, opened.library);
         core.manual_source = on_desktop.then(|| DESKTOP.to_owned());
+        core.to_shrink = crate::shrink::ToShrink::load(&core.data_dir);
         core.library_was_lost = opened.lost;
         core.library_in_memory = opened.in_memory;
         core.set_sounds(outputs, inputs, Vec::new());

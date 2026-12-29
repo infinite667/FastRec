@@ -3,6 +3,16 @@
 #[rustfmt::skip]
 pub(super) static TEXTS: &[(&str, &str, &str)] = &[
     ("Home", "Start", "Αρχική"),
+    ("Clip size", "Clipgröße", "Μέγεθος κλιπ"),
+    ("New clips take at most", "Neue Clips brauchen höchstens", "Τα νέα κλιπ πιάνουν το πολύ"),
+    ("Compressed right after you save them. The shorter the clip, the sharper it is.", "Werden direkt nach dem Speichern komprimiert. Je kürzer der Clip, desto schärfer.", "Συμπιέζονται αμέσως μόλις τα αποθηκεύσεις. Όσο πιο μικρό το κλιπ, τόσο πιο καθαρό."),
+    ("Clips stay as they were recorded. Two minutes can take over 200 MB.", "Clips bleiben, wie sie aufgenommen wurden. Zwei Minuten können über 200 MB brauchen.", "Τα κλιπ μένουν όπως γράφτηκαν. Δύο λεπτά μπορεί να πιάσουν πάνω από 200 MB."),
+    ("20 MB, for Discord", "20 MB, für Discord", "20 MB, για Discord"),
+    ("Full size", "Volle Größe", "Πλήρες μέγεθος"),
+    ("Wait until the game is closed", "Warten, bis das Spiel geschlossen ist", "Αναμονή μέχρι να κλείσει το παιχνίδι"),
+    ("Clips stay big while you play. For weak PCs.", "Clips bleiben groß, solange du spielst. Für schwache PCs.", "Τα κλιπ μένουν μεγάλα όσο παίζεις. Για αδύναμους υπολογιστές."),
+    ("Waiting to be compressed", "Wartet auf Komprimierung", "Αναμονή για συμπίεση"),
+    ("Make it small for good", "Dauerhaft verkleinern", "Μόνιμη σμίκρυνση"),
     ("Sharing", "Teilen", "Κοινοποίηση"),
     ("Copied clips fit Discord", "Kopierte Clips passen in Discord", "Τα αντιγραμμένα κλιπ χωράνε στο Discord"),
     ("Copy makes a smaller version of a clip over", "Kopieren macht eine kleinere Version von Clips über", "Η αντιγραφή κάνει μικρότερη έκδοση για κλιπ πάνω από"),

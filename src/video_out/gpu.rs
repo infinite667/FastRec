@@ -11,7 +11,7 @@ use windows::Win32::Graphics::Direct3D11::*;
 use windows::Win32::Graphics::Dxgi::Common::{
     DXGI_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_NV12, DXGI_RATIONAL, 
 };
-use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIAdapter, IDXGIFactory1};
+use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIAdapter, IDXGIDevice, IDXGIFactory1};
 use windows::Win32::Media::MediaFoundation::IMFDXGIDeviceManager;
 
 use super::PictureIn;
@@ -31,6 +31,9 @@ pub struct Gpu {
 fn err(what: &'static str) -> impl Fn(windows::core::Error) -> String {
     move |e| format!("{what}: {e}")
 }
+
+/// This process gives way to all others at the graphics card.
+pub static LAST_IN_LINE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 impl Gpu {
     /// Prefers an NVIDIA GPU in laptops with two; otherwise the main one.
@@ -57,6 +60,10 @@ impl Gpu {
         // SAFETY: plain COM calls, results checked.
         unsafe {
             use_from_any_thread(device);
+            if LAST_IN_LINE.load(std::sync::atomic::Ordering::Relaxed) {
+                let device: Option<IDXGIDevice> = device.cast().ok();
+                let _ = device.map(|d| d.SetGPUThreadPriority(-7));
+            }
             let context = device.GetImmediateContext().map_err(err("D3D11 context"))?;
             let manager = share_with_media_foundation(device).map_err(err("device manager"))?;
             Ok(Self {

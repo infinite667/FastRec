@@ -164,6 +164,11 @@ fn answer(request: Request, core: &Core) -> Answer {
             c.forget_undo(|_| true);
             say(&mut c, "Trash emptied")
         }
+        Request::Shrink(ids) => {
+            let mut c = hold(core);
+            ids.into_iter().for_each(|id| c.to_shrink.add(id));
+            plain(&mut c)
+        }
         Request::SaveEdit(edit) => edits::trim(core, &edit),
         Request::AddEdited { path, source_id, title } => {
             edits::add_edited(core, Path::new(&path), source_id, title.trim())

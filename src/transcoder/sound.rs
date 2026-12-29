@@ -7,9 +7,14 @@ use std::path::Path;
 use windows::Win32::Media::MediaFoundation::*;
 
 use super::source::{open_reader, seek};
+use crate::remuxer::{is_mix_track_name, probe_mp4_audio_track_names, AacEncoder, Stem, MIX_TRACK_NAME};
 use crate::audio::limiter::{to_i16, Limiter, AHEAD};
 
 const RATE: i64 = 48_000;
+/// The least that Windows' encoder knows. Plenty for one sound by itself.
+const STEM_BYTES_PER_SEC: u32 = 12_000;
+/// Below this nobody hears anything: -66 dB.
+const SILENT: u16 = 16;
 
 struct Track {
     reader: IMFSourceReader,
@@ -21,6 +26,54 @@ struct Track {
     end: i64,
     start: i64,
     done: bool,
+}
+
+/// The separate sounds of a clip, small, and what to call all of them together.
+#[derive(Default)]
+pub(crate) struct Stems {
+    pub mix: String,
+    pub tracks: Vec<Stem>,
+}
+
+impl Stems {
+    /// Leaves out tracks in which nothing is heard. One that is left alone is
+    /// the same as the mix, so then there is only that one.
+    pub(crate) fn of(path: &Path, streams: &[u32], secs: f64, cancelled: &dyn Fn() -> bool) -> Self {
+        let names = probe_mp4_audio_track_names(path);
+        let has_mix = names.len() >= 2 && is_mix_track_name(&names[0]);
+        let first = names.first().filter(|n| !n.is_empty()).cloned().unwrap_or_else(|| MIX_TRACK_NAME.to_owned());
+        let apart = if has_mix { &names[1..] } else { &names[..] };
+        if apart.len() < 2 {
+            return Self { mix: apart.first().cloned().unwrap_or(first), tracks: Vec::new() };
+        }
+        let alone = |n: usize| (0..apart.len()).map(|i| (i, f32::from(u8::from(i == n)))).collect::<Vec<_>>();
+        let mut tracks: Vec<Stem> = Vec::new();
+        for (n, name) in apart.iter().enumerate() {
+            let Some(mut sound) = Sound::open(path, streams, 0, secs, Some(&alone(n))) else { continue };
+            let Some(mut encoder) = AacEncoder::new(STEM_BYTES_PER_SEC) else { continue };
+            let (mut packets, mut heard) = (Vec::new(), false);
+            while let Some(pcm) = sound.read(48_000) {
+                if cancelled() {
+                    return Self::default();
+                }
+                heard = heard || pcm.as_chunks::<2>().0.iter().any(|s| i16::from_le_bytes(*s).unsigned_abs() > SILENT);
+                encoder.push(&pcm, &mut packets);
+            }
+            encoder.finish(&mut packets);
+            if heard {
+                tracks.push(Stem { name: name.clone(), config: encoder.config.clone(), packets });
+            }
+        }
+        match tracks.len() {
+            0 => Self { mix: MIX_TRACK_NAME.to_owned(), tracks },
+            1 => Self { mix: tracks.remove(0).name, tracks },
+            _ => Self { mix: MIX_TRACK_NAME.to_owned(), tracks },
+        }
+    }
+
+    pub(crate) fn bytes(&self) -> u64 {
+        self.tracks.iter().map(Stem::bytes).sum()
+    }
 }
 
 pub struct Sound {

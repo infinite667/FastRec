@@ -4,6 +4,7 @@
 
 mod app_tracks;
 mod one_list;
+mod small_clips;
 mod choices;
 mod clip_length;
 mod encoder_load;
