@@ -41,7 +41,8 @@ and a whole-file format buries the real change. Format only what you touch.
 2. **Theme tokens only.** Colours, spacing, radii and font sizes come from
    `ui_kit::theme`. No new `Color32::from_rgb(..)` or magic numbers in screens.
 3. **Icons by name.** Use `ui_kit::icons::SETTINGS`, not raw glyphs, so an icon
-   can be swapped in one place.
+   can be swapped in one place. Only icons in use are part of the program: after
+   naming a new one, run `python tools/icons.py`.
 4. **Every confirmation is a `ConfirmDialog`.** Title is a question, buttons
    name the action, destructive actions use `.destructive()`. Any other dialog
    window uses `ui_kit::modal` (dimmed backdrop, Esc and outside-click close,
