@@ -25,8 +25,9 @@ fn effort(kind: Kind, pixels: f64, cores: usize) -> i32 {
     // Pixels in a second that one core of a laptop from 2021 gets done with 6.
     let speed = if kind == Kind::H264 { 7.9e6 } else { 4.9e6 };
     let secs = pixels / speed / cores.clamp(1, 16) as f64;
-    if kind == Kind::Av1 && secs * 1.55 <= PATIENCE {
-        return if secs * 1.55 * 1.55 <= PATIENCE { 4 } else { 5 };
+    // Only for what is quick anyway: nobody waits longer than for the usual clip.
+    if kind == Kind::Av1 && secs * 1.55 <= PATIENCE / 2.0 {
+        return if secs * 1.55 * 1.55 <= PATIENCE / 2.0 { 4 } else { 5 };
     }
     // Each step is about 1.4 times as fast as the one before.
     let steps = ((secs / PATIENCE).max(1.0).ln() / 1.4_f64.ln()).ceil().min(4.0) as i32;
@@ -138,8 +139,9 @@ mod tests {
         assert_eq!(two_minutes(1920.0, 1080.0, 60.0, 12), 8);
         assert_eq!(two_minutes(1920.0, 1080.0, 30.0, 4), 9);
         assert_eq!(two_minutes(3840.0, 2160.0, 60.0, 4), 10);
-        // A minute is done in time with more care.
-        assert_eq!(effort(Kind::Av1, 1920.0 * 1080.0 * 30.0 * 65.0, 12), 4);
+        // Half a minute is done in time with more care.
+        assert_eq!(effort(Kind::Av1, 1920.0 * 1080.0 * 30.0 * 70.0, 12), 6);
+        assert_eq!(effort(Kind::Av1, 1920.0 * 1080.0 * 30.0 * 30.0, 12), 4);
         assert_eq!(effort(Kind::H264, 1920.0 * 1080.0 * 30.0 * 120.0, 12), 6);
         assert_eq!(effort(Kind::H264, 1920.0 * 1080.0 * 30.0 * 1800.0, 12), 2);
     }
