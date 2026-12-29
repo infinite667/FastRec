@@ -116,7 +116,6 @@ impl Project {
 
     /// The highest frame rate among the clips used.
     pub fn top_fps(&self) -> u32 {
-        // Photos have none; what moves over them should still be smooth.
-        self.all_parts().map(|p| self.media[p.media].fps).filter(|fps| *fps > 0).max().unwrap_or(60).clamp(10, 240)
+        self.all_parts().map(|p| self.media[p.media].fps).max().unwrap_or(60).clamp(10, 240)
     }
 }
