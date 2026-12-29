@@ -25,7 +25,7 @@ does the same.
 - **Games and everything else:** leave the game for a Discord call or the browser, and FastRec records the screen you are on. Go back, and it records the game
 - **Up to 4K at 60 fps:** 720p, 1080p, 1440p, 4K or what your screen has, with 30, 60 or 120 fps
 - **Fits Discord:** new clips are compressed to 20 MB right after you save them. Or pick 10, 50 or 100 MB, or keep the full size
-- **Light:** your graphics card does the recording. Close the window, and only a small recorder stays
+- **Light:** your graphics card does the recording. Close the window, and only a small recorder stays. The replay keeps 24 MB in memory and the rest in temporary files
 - **Library:** sorted by game, with folders, favorites, search and a Trash
 - **Player and editor:** trim, several tracks, text, music, pictures, drawings, speed and colors
 - **Screenshots:** <kbd>F7</kbd> for an area, a window or a screen, with a photo editor and copy text
@@ -65,8 +65,9 @@ All of them can be changed in the settings.
 
 ## Only games, please
 
-Out of the box, FastRec keeps the last seconds of your screen in memory when no game is
-in front. Nothing is saved until you press the key. If you would rather record games only,
+Out of the box, FastRec keeps the last seconds of your screen in memory and in temporary
+files when no game is in front. Those files delete themselves, and nothing becomes a clip
+until you press the key. If you would rather record games only,
 choose **Settings > Clips > What to record > Games**.
 
 ## Where it comes from
