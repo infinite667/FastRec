@@ -19,8 +19,8 @@ pub fn float_shadow(blur: f32) -> Shadow {
 
 fn visuals() -> Visuals {
     let mut v = Visuals::dark();
-    v.panel_fill = Color32::from_rgb(12, 27, 30);
-    v.extreme_bg_color = Color32::from_rgb(8, 20, 23);
+    v.panel_fill = color::BG;
+    v.extreme_bg_color = color::INSET;
     v.window_rounding = Rounding::same(16.0);
     v.menu_rounding = Rounding::same(14.0);
     // Tooltips take their back, line and shadow from these three.
@@ -29,12 +29,11 @@ fn visuals() -> Visuals {
     v.popup_shadow = float_shadow(16.0);
     v.text_cursor.stroke = Stroke::new(1.0_f32, color::TEXT);
 
-    let grey = Color32::from_rgb;
     let w = &mut v.widgets;
     for (widget, fill, line) in [
-        (&mut w.noninteractive, grey(20, 40, 44), grey(41, 66, 71)),
-        (&mut w.inactive, grey(26, 49, 54), grey(46, 73, 78)),
-        (&mut w.hovered, grey(35, 62, 67), grey(74, 104, 108)),
+        (&mut w.noninteractive, color::SURFACE, color::LINE),
+        (&mut w.inactive, color::RAISED, color::LINE),
+        (&mut w.hovered, color::HOVER, color::CARD_EDGE_HOVER),
     ] {
         widget.bg_fill = fill;
         widget.weak_bg_fill = fill;

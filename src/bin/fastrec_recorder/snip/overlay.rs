@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use fastrec::canvas::{Canvas, Font};
 use fastrec::config::AppLanguage;
 use fastrec::screenshot::RawFrame;
+use fastrec::ui_kit::theme::{color, rgb};
 use windows::core::w;
 use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
@@ -33,9 +34,9 @@ use super::choice::{overlap, Choice, Shape};
 const DIMMED: f32 = 0.6;
 const FADE_IN: Duration = Duration::from_millis(110);
 const FRAME: [u8; 3] = [214, 214, 219];
-const ACCENT: [u8; 3] = [255, 128, 56];
-const PILL: [u8; 3] = [18, 37, 41];
-const TEXT: [u8; 3] = [240, 236, 224];
+const ACCENT: [u8; 3] = rgb(color::ACCENT_DEFAULT);
+const PILL: [u8; 3] = rgb(color::SURFACE);
+const TEXT: [u8; 3] = rgb(color::TEXT);
 
 /// What was chosen.
 #[derive(Debug, Clone, Copy, PartialEq)]

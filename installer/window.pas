@@ -5,16 +5,16 @@
 
 const
   { The colours of the app (src/ui_kit/theme.rs), as $BBGGRR. }
-  ColorBack = $1E1B0C;
-  ColorSide = $141106;
-  ColorDial = $292512;
-  ColorDialLine = $47422A;
-  ColorTick = $5D5829;
-  ColorLine = $35301B;
-  ColorText = $E0ECF0;
-  ColorMuted = $B1B2A0;
-  ColorAccent = $3880FF;
-  ColorOnAccent = $080E14;
+  ColorBack = $150F10;
+  ColorSide = $0B0708;
+  ColorDial = $201719;
+  ColorDialLine = $4A353A;
+  ColorTick = $78545C;
+  ColorLine = $2E2124;
+  ColorText = $FFF5F7;
+  ColorMuted = $C9B5BA;
+  ColorAccent = $FF5C8F;
+  ColorOnAccent = $FFFFFF;
 
   { The choices, from top to bottom. }
   DesktopSwitch = 0;

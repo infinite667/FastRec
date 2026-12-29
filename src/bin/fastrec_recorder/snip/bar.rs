@@ -6,21 +6,22 @@ use fastrec::canvas::{Canvas, Font, Rgb};
 use fastrec::config::AppLanguage;
 use fastrec::i18n::tr;
 use fastrec::ui_kit::icons;
+use fastrec::ui_kit::theme::{color, rgb};
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Gdi::{DRAW_TEXT_FORMAT, DT_CENTER, DT_LEFT, DT_NOCLIP, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER};
 
 use super::choice::Shape;
 
-const BACK: Rgb = [18, 37, 41];
+const BACK: Rgb = rgb(color::SURFACE);
 /// Behind the buttons of which one is chosen.
-const GROOVE: Rgb = [8, 20, 23];
+const GROOVE: Rgb = rgb(color::INSET);
 /// A fine line around everything, so it stands out on dark pictures too.
-const RIM_INK: Rgb = [54, 84, 90];
-const LIT: Rgb = [42, 69, 75];
-const CHOSEN: Rgb = [54, 84, 90];
-const TEXT: Rgb = [240, 236, 224];
-const MUTED: Rgb = [160, 178, 177];
-const ACCENT: Rgb = [255, 128, 56];
+const RIM_INK: Rgb = rgb(color::GREY_BUTTON_HOVER);
+const LIT: Rgb = rgb(color::GREY_BUTTON);
+const CHOSEN: Rgb = rgb(color::GREY_BUTTON_HOVER);
+const TEXT: Rgb = rgb(color::TEXT);
+const MUTED: Rgb = rgb(color::TEXT_MUTED);
+const ACCENT: Rgb = rgb(color::ACCENT_DEFAULT);
 
 /// In points.
 const HIGH: f32 = 36.0;

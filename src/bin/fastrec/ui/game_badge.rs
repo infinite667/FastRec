@@ -1,8 +1,9 @@
 use crate::art;
 use crate::state::FastRecUiState;
 use eframe::egui::{pos2, vec2, Color32, Painter, Pos2, Rect, Rounding, Shape, Stroke, Ui};
+use fastrec::ui_kit::theme::color;
 
-const DESKTOP_GREY: Color32 = Color32::from_rgb(186, 196, 214);
+const DESKTOP_GREY: Color32 = color::TEXT_MUTED;
 const WHOLE_PICTURE: Rect = Rect { min: Pos2::ZERO, max: pos2(1.0, 1.0) };
 
 /// The icon of a game, the desktop or FastRec itself, in the middle of `rect`.

@@ -3,24 +3,24 @@ name: FastRec
 description: Local-only Windows clipper for games and the desktop
 source-of-truth: src/ui_kit/theme.rs
 colors:
-  bg: "#0c1b1e"
-  side: "#061114"
-  surface: "#122529"
-  raised: "#1a3136"
-  hover: "#233e43"
-  popover: "#172c31"
-  line: "#294247"
-  line-soft: "#1b3035"
-  text: "#f0ece0"
-  text-muted: "#a0b2b1"
-  text-dim: "#688081"
-  primary: "#f0ece0"
-  on-primary: "#140e08"
+  bg: "#100f15"
+  side: "#08070b"
+  surface: "#191720"
+  raised: "#24212f"
+  hover: "#302c3e"
+  popover: "#1d1b26"
+  line: "#3a354a"
+  line-soft: "#24212e"
+  text: "#f7f5ff"
+  text-muted: "#bab5c9"
+  text-dim: "#827c96"
+  primary: "#f7f5ff"
+  on-primary: "#100d18"
   danger: "#ff4d4d"
   danger-bg: "rgba(255,50,50,0.16)"
-  success: "#3ecf8e"
-  favorite: "#ffd166"
-  accent-default: "#ff8038"
+  favorite: "#c4a6ff"
+  accent-default: "#9b70ff"
+  accent-button: "#8052ef, white letters"
 typography:
   caption: "Segoe UI 12 regular"
   body: "Segoe UI 13 regular"
@@ -43,7 +43,7 @@ sizes:
   button: "34px (28px small)"
   dialog-width: "360px"
   toggle: "34x20px"
-icons: "Phosphor Fill (egui-phosphor), 18px, petrol grey"
+icons: "Phosphor Fill (egui-phosphor), 18px, grey"
 ---
 
 # FastRec design
@@ -54,8 +54,8 @@ wins; update this file in the same change.
 ## The idea
 
 FastRec keeps the last seconds, so it looks like the thing that measures them: a
-stopwatch. Petrol dials, bone-white marks, and **one orange hand that points at what
-counts now**. Four parts carry it, all from `ui_kit::dial`:
+stopwatch, in three colours: black dials, white marks, and **one purple hand that points
+at what counts now**. Four parts carry it, all from `ui_kit::dial`:
 
 - **The dial** on Home. A turn is the length of a clip. The hand is this moment, and
   the marks behind it are the seconds a clip would have, the oldest ones dimmest.
@@ -75,9 +75,9 @@ Every mark means something. Do not use rulers as decoration.
 1. **Tone, not outlines.** Panels are told apart by background shade
    (`bg` → `side` → `surface` → `raised`). Borders are only used on floating
    layers: dialogs, menus, popovers.
-2. **Petrol chrome, colourful content.** Navigation, buttons and icons are
-   petrol or bone. Colour comes from clip thumbnails and game art.
-3. **One accent, used sparingly.** Orange (`#ff8038`) is the hand: it marks
+2. **Black and white chrome, colourful content.** Navigation, buttons and icons are
+   black, grey or white. Colour comes from clip thumbnails and game art.
+3. **One accent, used sparingly.** Purple (`#9b70ff`) is the hand: it marks
    what is on or chosen (switches, ticks, the picked tile or filter, the open
    tool) and the main action of a screen. Sliders and handles are white, other
    buttons white or grey. The editor's tracks have a hue each, see

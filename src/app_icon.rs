@@ -1,9 +1,9 @@
 //! The logo, drawn at any size.
 
 /// The tile, the letter, and the dot of "recording" as the middle bar of the F.
-const TILE: [f32; 3] = [11.0, 36.0, 41.0];
-const LETTER: [f32; 3] = [240.0, 236.0, 224.0];
-const DOT: [f32; 3] = [255.0, 128.0, 56.0];
+const TILE: [f32; 3] = [20.0, 17.0, 28.0];
+const LETTER: [f32; 3] = [247.0, 245.0, 255.0];
+const DOT: [f32; 3] = [143.0, 92.0, 255.0];
 
 /// How far the letter leans, as on something that moves.
 const LEAN: f32 = 0.22;

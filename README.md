@@ -15,7 +15,7 @@ A light clipper for Windows, written in Rust. No account. No overlay. No uploads
 
 ## The dial
 
-One turn is the length of your clip. The orange hand is this moment, and the lit marks
+One turn is the length of your clip. The purple hand is this moment, and the lit marks
 behind it are the seconds you would keep if you pressed <kbd>F8</kbd> now. Click the dial and it
 does the same.
 

@@ -9,7 +9,7 @@ use super::theme::{color, grey_button, radius, size, space, text};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ButtonKind {
-    /// Orange, for saving your work. At most one on screen.
+    /// Purple, for saving your work. At most one on screen.
     Accent,
     /// The main action on a screen or dialog. White, at most one per view.
     Primary,
@@ -27,8 +27,8 @@ impl ButtonKind {
         match (self, hovered) {
             (Self::Primary, false) => (color::PRIMARY, color::ON_PRIMARY),
             (Self::Primary, true) => (color::PRIMARY_HOVER, color::ON_PRIMARY),
-            (Self::Accent, false) => (color::ACCENT_DEFAULT, color::ON_PRIMARY),
-            (Self::Accent, true) => (color::ACCENT_HOVER, color::ON_PRIMARY),
+            (Self::Accent, false) => (color::ACCENT_BUTTON, Color32::WHITE),
+            (Self::Accent, true) => (color::ACCENT_HOVER, Color32::WHITE),
             (Self::Secondary | Self::Ghost, false) => (grey.0, color::TEXT),
             (Self::Secondary | Self::Ghost, true) => (grey.1, color::TEXT),
             (Self::Danger, false) => (color::DANGER_BG, color::DANGER),
@@ -54,7 +54,7 @@ impl<'a> Button<'a> {
     pub fn primary(label: &'a str) -> Self {
         Self::new(label, ButtonKind::Primary)
     }
-    /// Orange: the one button that saves your work.
+    /// Purple: the one button that saves your work.
     pub fn accent(label: &'a str) -> Self {
         Self::new(label, ButtonKind::Accent)
     }

@@ -1,12 +1,12 @@
 //! Design tokens. The only place colours, radii, spacing and type sizes are defined.
 //!
-//! The look is that of a stopwatch: petrol dials, bone-white marks, and one orange
-//! hand that always points at what counts now. See `DESIGN.md` and `ui_kit::dial`.
+//! Three colours: black dials, white marks, and one purple hand that always points
+//! at what counts now, like a stopwatch. See `DESIGN.md` and `ui_kit::dial`.
 //!
 //! Style rules:
 //! - Surfaces are separated by tone, not borders. Borders only on floating
 //!   layers (dialogs, menus, popovers).
-//! - Navigation and buttons are petrol and bone. The main button is bone.
+//! - Navigation and buttons are black and white. The main button is white.
 //! - The accent colour is reserved for "live" state: toggles, tick-boxes,
 //!   the playhead, recording indicators.
 
@@ -31,56 +31,56 @@ pub mod color {
     use egui::Color32;
 
     /// Content frame (the rounded panel inset in the window).
-    pub const BG: Color32 = Color32::from_rgb(12, 27, 30);
+    pub const BG: Color32 = Color32::from_rgb(16, 15, 21);
     /// Window background: behind the rail, library panel and frame.
-    pub const SIDE: Color32 = Color32::from_rgb(6, 17, 20);
+    pub const SIDE: Color32 = Color32::from_rgb(8, 7, 11);
     /// The line around the picture in the editor: shows where it ends on black.
-    pub const PICTURE_EDGE: Color32 = Color32::from_rgb(62, 88, 92);
+    pub const PICTURE_EDGE: Color32 = Color32::from_rgb(78, 72, 98);
     /// Cards, inputs, grouped setting blocks.
-    pub const SURFACE: Color32 = Color32::from_rgb(18, 37, 41);
+    pub const SURFACE: Color32 = Color32::from_rgb(25, 23, 32);
     /// Secondary buttons, selected rows, dropdowns.
-    pub const RAISED: Color32 = Color32::from_rgb(26, 49, 54);
+    pub const RAISED: Color32 = Color32::from_rgb(36, 33, 47);
     /// Hover state for anything on `RAISED` or `SURFACE`.
-    pub const HOVER: Color32 = Color32::from_rgb(35, 62, 67);
+    pub const HOVER: Color32 = Color32::from_rgb(48, 44, 62);
     /// Back of a button without one of its own (icon buttons, Cancel) under the
     /// pointer. Let through, so it is lighter than whatever it lies on.
-    pub const HOVER_VEIL: Color32 = Color32::from_rgba_premultiplied(16, 26, 28, 24);
+    pub const HOVER_VEIL: Color32 = Color32::from_rgba_premultiplied(24, 22, 31, 24);
     /// Dialogs, menus, popovers.
-    pub const POPOVER: Color32 = Color32::from_rgb(23, 44, 49);
+    pub const POPOVER: Color32 = Color32::from_rgb(29, 27, 38);
     /// Right-click menus and dropdown lists: darker than pop-outs, with a
     /// visible edge and dividers, and brighter text.
-    pub const MENU: Color32 = Color32::from_rgb(11, 25, 28);
-    pub const MENU_EDGE: Color32 = Color32::from_rgb(41, 68, 73);
-    pub const MENU_DIVIDER: Color32 = Color32::from_rgb(40, 64, 69);
-    pub const MENU_HOVER: Color32 = Color32::from_rgb(28, 52, 57);
-    pub const TEXT_BRIGHT: Color32 = Color32::from_rgb(255, 252, 243);
+    pub const MENU: Color32 = Color32::from_rgb(17, 16, 22);
+    pub const MENU_EDGE: Color32 = Color32::from_rgb(58, 53, 74);
+    pub const MENU_DIVIDER: Color32 = Color32::from_rgb(50, 46, 64);
+    pub const MENU_HOVER: Color32 = Color32::from_rgb(42, 38, 55);
+    pub const TEXT_BRIGHT: Color32 = Color32::from_rgb(255, 255, 255);
     /// Inset box inside a pop-out (status area, hotkey field).
-    pub const INSET: Color32 = Color32::from_rgb(5, 14, 17);
+    pub const INSET: Color32 = Color32::from_rgb(10, 9, 14);
     /// Border for floating layers only.
-    pub const LINE: Color32 = Color32::from_rgb(41, 66, 71);
+    pub const LINE: Color32 = Color32::from_rgb(58, 53, 74);
     /// Edge of the content frame and of cards: dark, never white.
-    pub const FRAME_LINE: Color32 = Color32::from_rgb(28, 49, 54);
+    pub const FRAME_LINE: Color32 = Color32::from_rgb(36, 33, 46);
     /// Hairline divider inside a surface (e.g. between setting rows).
-    pub const LINE_SOFT: Color32 = Color32::from_rgb(27, 48, 53);
+    pub const LINE_SOFT: Color32 = Color32::from_rgb(36, 33, 46);
     /// Thin edge around a hovered clip card.
-    pub const CARD_EDGE_HOVER: Color32 = Color32::from_rgb(74, 104, 108);
+    pub const CARD_EDGE_HOVER: Color32 = Color32::from_rgb(98, 90, 126);
     /// Grey buttons on dialogs and pop-outs, where `RAISED` would not be seen,
     /// and their hover.
-    pub const GREY_BUTTON: Color32 = Color32::from_rgb(42, 69, 75);
-    pub const GREY_BUTTON_HOVER: Color32 = Color32::from_rgb(54, 84, 90);
+    pub const GREY_BUTTON: Color32 = Color32::from_rgb(52, 47, 67);
+    pub const GREY_BUTTON_HOVER: Color32 = Color32::from_rgb(66, 60, 86);
     /// Key caps in the top bar and settings.
-    pub const KEYCAP: Color32 = Color32::from_rgb(38, 64, 69);
+    pub const KEYCAP: Color32 = Color32::from_rgb(52, 47, 67);
     /// Full-screen dimming behind a dialog.
     pub const SCRIM: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 150);
 
-    pub const TEXT: Color32 = Color32::from_rgb(240, 236, 224);
-    pub const TEXT_MUTED: Color32 = Color32::from_rgb(160, 178, 177);
-    pub const TEXT_DIM: Color32 = Color32::from_rgb(104, 128, 129);
+    pub const TEXT: Color32 = Color32::from_rgb(247, 245, 255);
+    pub const TEXT_MUTED: Color32 = Color32::from_rgb(186, 181, 201);
+    pub const TEXT_DIM: Color32 = Color32::from_rgb(130, 124, 150);
     /// Text drawn on a white (primary) button.
-    pub const ON_PRIMARY: Color32 = Color32::from_rgb(20, 14, 8);
+    pub const ON_PRIMARY: Color32 = Color32::from_rgb(16, 13, 24);
     /// Primary (white) button and its hover.
-    pub const PRIMARY: Color32 = Color32::from_rgb(240, 236, 224);
-    pub const PRIMARY_HOVER: Color32 = Color32::from_rgb(255, 252, 243);
+    pub const PRIMARY: Color32 = Color32::from_rgb(247, 245, 255);
+    pub const PRIMARY_HOVER: Color32 = Color32::from_rgb(255, 255, 255);
 
     pub const DANGER: Color32 = Color32::from_rgb(255, 77, 77);
     pub const DANGER_BG: Color32 = Color32::from_rgba_premultiplied(41, 8, 8, 41);
@@ -89,16 +89,18 @@ pub mod color {
     pub const RECORD: Color32 = Color32::from_rgb(226, 52, 60);
     pub const RECORD_HOVER: Color32 = Color32::from_rgb(240, 68, 76);
     pub const WARNING: Color32 = Color32::from_rgb(245, 166, 35);
-    pub const FAVORITE: Color32 = Color32::from_rgb(255, 209, 102);
+    pub const FAVORITE: Color32 = Color32::from_rgb(196, 166, 255);
 
     /// Accent, used sparingly: switches that are on, ticks, small dots, the
     /// playhead and the button that saves your work. Selections and sliders
     /// are white or grey.
-    pub const ACCENT_DEFAULT: Color32 = Color32::from_rgb(255, 128, 56);
-    /// The orange main button (saving your work) under the pointer.
-    pub const ACCENT_HOVER: Color32 = Color32::from_rgb(255, 152, 92);
+    pub const ACCENT_DEFAULT: Color32 = Color32::from_rgb(155, 112, 255);
+    /// The purple main button (saving your work), deep enough for white
+    /// letters, and under the pointer.
+    pub const ACCENT_BUTTON: Color32 = Color32::from_rgb(128, 82, 239);
+    pub const ACCENT_HOVER: Color32 = Color32::from_rgb(145, 102, 250);
     /// Soft accent tint behind a tick in a notification (premultiplied, ~15%).
-    pub const ACCENT_SOFT: Color32 = Color32::from_rgba_premultiplied(38, 19, 8, 38);
+    pub const ACCENT_SOFT: Color32 = Color32::from_rgba_premultiplied(23, 17, 38, 38);
 }
 
 /// Colours of the editor's tracks, so every kind is known at a glance: a deep
@@ -116,12 +118,12 @@ pub mod track {
         Tint { fill: Color32::from_rgb(fill.0, fill.1, fill.2), ink: Color32::from_rgb(ink.0, ink.1, ink.2) }
     }
 
-    pub const VIDEO: Tint = tint((36, 42, 56), (178, 196, 232));
-    pub const GAME: Tint = tint((14, 62, 56), (94, 214, 188));
-    pub const MIC: Tint = tint((58, 40, 98), (182, 158, 255));
-    pub const CHAT: Tint = tint((28, 54, 100), (128, 176, 255));
-    pub const MUSIC: Tint = tint((86, 32, 68), (246, 150, 204));
-    pub const TEXT: Tint = tint((92, 64, 18), (250, 206, 110));
+    pub const VIDEO: Tint = tint((38, 36, 50), (196, 192, 214));
+    pub const GAME: Tint = tint((60, 40, 110), (192, 164, 255));
+    pub const MIC: Tint = tint((66, 63, 78), (246, 244, 255));
+    pub const CHAT: Tint = tint((36, 44, 104), (150, 168, 255));
+    pub const MUSIC: Tint = tint((86, 34, 92), (240, 162, 246));
+    pub const TEXT: Tint = tint((26, 24, 34), (226, 214, 255));
 
     /// By the name of a clip's sound track.
     pub fn of_sound(name: &str) -> Tint {
@@ -219,6 +221,11 @@ pub mod text {
     }
 }
 
+/// For what draws without egui, such as the bar of a screenshot.
+pub const fn rgb(of: Color32) -> [u8; 3] {
+    [of.r(), of.g(), of.b()]
+}
+
 /// Picks dark or light text so it stays readable on `bg`.
 pub fn contrasting_text(bg: Color32) -> Color32 {
     let lum = 0.299 * bg.r() as f32 + 0.587 * bg.g() as f32 + 0.114 * bg.b() as f32;
@@ -237,6 +244,6 @@ mod tests {
     fn contrast_picks_dark_ink_on_light_backgrounds() {
         assert_eq!(contrasting_text(color::PRIMARY), color::ON_PRIMARY);
         assert_eq!(contrasting_text(color::BG), Color32::WHITE);
-        assert_eq!(contrasting_text(color::ACCENT_DEFAULT), color::ON_PRIMARY);
+        assert_eq!(contrasting_text(color::ACCENT_BUTTON), Color32::WHITE);
     }
 }
