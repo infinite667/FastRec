@@ -238,7 +238,9 @@ fn write_edit(
     let secs = |index: usize| seconds(times[index], video.timescale);
     let pieces: Vec<_> = ranges.iter().map(|&(a, b)| (secs(a), secs(b))).collect();
 
-    if spec.too_early_secs.is_some_and(|most| wanted[0].0 - pieces[0].0 >= f64::from(most)) {
+    // From the very start again would look as if nothing had been done.
+    let (start, early) = (pieces[0].0, wanted[0].0 - pieces[0].0);
+    if spec.too_early_secs.is_some_and(|most| early >= f64::from(most) || start == 0.0 && early > 0.5) {
         return Err(NO_CUT_THERE.to_owned());
     }
 
