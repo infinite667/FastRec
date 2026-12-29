@@ -37,6 +37,6 @@ float4 pixel_main(Dot dot_) : SV_TARGET {
     // A little noise, so that soft shadows show no steps (Jimenez 2014).
     float noise = frac(52.9829189 * frac(0.06711056 * dot_.at.x + 0.00583715 * dot_.at.y));
     color.rgb += (noise - 0.5) * (0.95 / 255.0);
-    // Not left to the card: below black, some of them show white dots.
+    // The noise must not leave the range of colours.
     return saturate(color);
 }

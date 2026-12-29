@@ -575,7 +575,7 @@ mod tests {
         assert!(near(at(20, 10), Color32::from_rgb(10, 20, 130)), "{:?}", at(20, 10));
     }
 
-    /// Radeon chips showed white dots where the noise made it darker than black.
+    /// The noise against steps in shadows must not show in them.
     #[test]
     fn dark_pictures_stay_dark() {
         let mut painter = on_a_picture();
