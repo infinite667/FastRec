@@ -8,6 +8,7 @@ mod dev;
 #[path = "no_dev.rs"]
 mod dev;
 mod game_icon;
+mod host;
 mod newest_first;
 mod state;
 mod ui;
@@ -27,6 +28,7 @@ fn main() {
     if scripted {
         fastrec::audio::out::SILENT.store(true, Ordering::Relaxed);
     }
+    win_ffi::wait_for_the_old_window(&args);
     let role = match photo_to_edit(&args) {
         Some(path) => Role::Photo(path),
         None if scripted || win_ffi::become_the_window() => Role::Window,

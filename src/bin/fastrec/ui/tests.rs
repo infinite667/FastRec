@@ -3,7 +3,7 @@
 use fastrec::config::Hotkey;
 use super::*;
 use crate::ui::viewer::tests::clip;
-use eframe::egui::{Event, FullOutput, Modifiers, PointerButton, RawInput, Shape};
+use egui::{Event, FullOutput, Modifiers, PointerButton, RawInput, Shape};
 use fastrec::ipc::{ClipChange, Request};
 
 mod rest;

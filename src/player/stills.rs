@@ -2,7 +2,7 @@
 //! block, so they must not be called from the UI thread.
 
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::thread;
 use std::sync::Mutex;
 
@@ -74,26 +74,10 @@ pub fn free_device() {
 }
 
 /// Makes the graphics device for video in the background: 0.3-0.4 s that
-/// the first picture would wait for.
+/// the first picture would wait for. Only once a clip is about to play, as the
+/// driver takes a lot of memory for it.
 pub fn prewarm_device() {
     thread::spawn(|| drop(super::blitter::Blitter::new()));
-}
-
-/// Loads the GPU video decoder in the background (device, hardware decoder,
-/// first frame of `path`). The first open in a session costs ~0.4 s; after
-/// this, clip previews and the viewer start in ~10-20 ms. Runs once.
-pub fn prewarm_video(path: &Path) {
-    static DONE: AtomicBool = AtomicBool::new(false);
-    if DONE.swap(true, Ordering::AcqRel) {
-        return;
-    }
-    let path = path.to_path_buf();
-    thread::spawn(move || {
-        if let Ok(mut r) = VideoReader::open(&path) {
-            r.set_target_dims(480, 480);
-            let _ = r.key_frame(0.0, &FrameBufferPool::new());
-        }
-    });
 }
 
 #[cfg(test)]

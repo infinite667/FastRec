@@ -1,7 +1,7 @@
 //! "Add folder…": the folder picker and the look into the folder, both on a
 //! thread of their own.
 
-use eframe::egui::{Context, Id};
+use egui::{Context, Id};
 use fastrec::library::ExternalClipSource;
 use std::path::Path;
 use std::sync::mpsc::{channel, Receiver, TryRecvError};

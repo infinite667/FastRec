@@ -25,8 +25,8 @@ dev = []
 fastrec-picture = { path = "crates/picture" }
 ab_glyph = "0.2"
 # Without its fonts: those of Windows are used.
-eframe = { version = "0.29", default-features = false, features = ["accesskit", "glow"] }
-egui = { version = "0.29", default-features = false }
+egui = { version = "0.29", default-features = false, features = ["bytemuck"] }
+egui-winit = { version = "0.29", default-features = false, features = ["accesskit", "clipboard", "links"] }
 egui-phosphor = { version = "0.7", default-features = false, features = ["fill", "bold"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 rten = "0.28"
@@ -35,8 +35,8 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 toml = "1.2"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "bmp", "gif"] }
-# The version already used by eframe, for its Windows message hook.
-winit = { version = "0.30", default-features = false }
+# The version used by egui-winit.
+winit = { version = "0.30", default-features = false, features = ["rwh_06"] }
 windows-core = "0.58"
 windows = { version = "0.58", features = [
     "Foundation_Numerics",
@@ -136,9 +136,6 @@ opt-level = 3
 opt-level = 3
 
 [profile.release.package.egui]
-opt-level = 3
-
-[profile.release.package.egui_glow]
 opt-level = 3
 
 [profile.release.package.fastrec-picture]

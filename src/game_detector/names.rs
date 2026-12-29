@@ -266,9 +266,11 @@ mod tests {
         let game = judge_look("League of Legends (TM) Client", "RiotWindowClass", false, &[], &[]);
         assert_eq!(judge_program(game, Some("League of Legends.exe"), &[], &[]).unwrap().display_name, "League of Legends");
         // Who adds "League of Legends" means the game as well.
-        let custom = list(&["League of Legends"]);
-        let client = judge_look("League of Legends", "RCLIENT", false, &custom, &[]);
-        assert_eq!(judge_program(client, Some("LeagueClientUx.exe"), &custom, &[]), None);
+        for added in ["League of Legends", "League of Legends.exe"] {
+            let custom = list(&[added]);
+            let client = judge_look("League of Legends", "RCLIENT", false, &custom, &[]);
+            assert_eq!(judge_program(client, Some("LeagueClientUx.exe"), &custom, &[]), None, "{added}");
+        }
         let custom = list(&["LeagueClientUx.exe"]);
         assert!(judge_program(Verdict::No, Some("LeagueClientUx.exe"), &custom, &[]).is_some(), "picked by hand");
 

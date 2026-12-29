@@ -2,7 +2,7 @@
 
 use crate::state::FastRecUiState;
 use crate::ui::{fit_text_width, tr_ui};
-use eframe::egui::{
+use egui::{
     pos2, vec2, Align2, Color32, FontId, Id, Layout, Painter, Rect, Response, ScrollArea, Sense,
     Ui, UiBuilder,
 };
@@ -14,7 +14,7 @@ const LIST_HEIGHT: f32 = 280.0;
 const ROW_GAP: f32 = 6.0;
 const ROW_HEIGHT: f32 = 56.0;
 const TEXT_LEFT: f32 = 44.0;
-const BUTTON_SIZE: eframe::egui::Vec2 = vec2(72.0, 28.0);
+const BUTTON_SIZE: egui::Vec2 = vec2(72.0, 28.0);
 const FILE_HEIGHT: f32 = 20.0;
 const MOST_FILES: usize = 25;
 
@@ -88,7 +88,7 @@ fn row(ui: &mut Ui, n: usize, source: &ExternalClipSource, on: bool, open: bool)
 
 /// In a child of its own, because the row has already taken its space.
 fn small_button(ui: &mut Ui, place: Rect, label: &str) -> Response {
-    let layout = Layout::centered_and_justified(eframe::egui::Direction::LeftToRight);
+    let layout = Layout::centered_and_justified(egui::Direction::LeftToRight);
     ui.new_child(UiBuilder::new().max_rect(place).layout(layout)).add(Button::ghost(label).small())
 }
 

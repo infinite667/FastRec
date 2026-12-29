@@ -8,7 +8,7 @@ mod tests;
 use super::tr_ui;
 use crate::state::FastRecUiState;
 use add_folder::{AddFolder, Added};
-use eframe::egui::{self, pos2, vec2, Align, Align2, Id, Layout, RichText, Sense, Ui};
+use egui::{self, pos2, vec2, Align, Align2, Id, Layout, RichText, Sense, Ui};
 use fastrec::ipc::Request;
 use fastrec::library::ExternalClipSource;
 use fastrec::ui_kit::theme::{color, radius, space, text};

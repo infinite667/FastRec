@@ -2,7 +2,7 @@
 
 use super::editor;
 use crate::state::FastRecUiState;
-use eframe::egui::{self, ViewportCommand};
+use egui::{self, ViewportCommand};
 use std::sync::atomic::Ordering;
 
 /// Whether the rest of the frame is drawn.

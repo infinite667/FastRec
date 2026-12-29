@@ -1,4 +1,4 @@
-use eframe::egui::{self, epaint::Shadow, vec2, Color32, Rounding, Stroke, Theme, Visuals};
+use egui::{self, epaint::Shadow, vec2, Color32, Rounding, Stroke, Theme, Visuals};
 use fastrec::ui_kit::theme::{color, radius};
 
 /// The look of everything egui draws by itself. Set once when the app starts.

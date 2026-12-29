@@ -1,6 +1,6 @@
 use crate::art;
 use crate::state::FastRecUiState;
-use eframe::egui::{pos2, vec2, Color32, Painter, Pos2, Rect, Rounding, Shape, Stroke, Ui};
+use egui::{pos2, vec2, Color32, Painter, Pos2, Rect, Rounding, Shape, Stroke, Ui};
 use fastrec::ui_kit::theme::color;
 
 const DESKTOP_GREY: Color32 = color::TEXT_MUTED;
@@ -36,7 +36,7 @@ pub fn paint_game_badge(
     }
 }
 
-fn paint_picture(painter: &Painter, picture: eframe::egui::TextureId, place: Rect, corner: f32) {
+fn paint_picture(painter: &Painter, picture: egui::TextureId, place: Rect, corner: f32) {
     let rounding = Rounding::same(place.width() * corner);
     art::paint_rounded_image(painter, picture, place, rounding, WHOLE_PICTURE, Color32::WHITE);
 }

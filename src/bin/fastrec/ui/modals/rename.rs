@@ -1,7 +1,7 @@
 use super::button_row;
 use crate::state::FastRecUiState;
 use crate::ui::tr_ui;
-use eframe::egui::{self, Frame, Id, Key, Margin, RichText, Rounding, TextEdit, Ui};
+use egui::{self, Frame, Id, Key, Margin, RichText, Rounding, TextEdit, Ui};
 use fastrec::ipc::{ClipChange, Request};
 use fastrec::ui_kit::theme::{color, radius, space, text};
 use fastrec::ui_kit::{modal, Button};

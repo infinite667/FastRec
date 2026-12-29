@@ -2,7 +2,7 @@
 
 use super::layers::Layers;
 use crate::state::FastRecUiState;
-use eframe::egui::{self, text_edit::TextEditState, Event, Id, Key};
+use egui::{self, text_edit::TextEditState, Event, Id, Key};
 
 pub fn fullscreen_keys(ctx: &egui::Context, state: &mut FastRecUiState) {
     if pressed(ctx, Key::F11) && !typing(ctx) {
