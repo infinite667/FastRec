@@ -10,6 +10,8 @@ use std::sync::OnceLock;
 use windows::core::{PCSTR, PCWSTR};
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
 
+pub mod av1_for_windows;
+
 const VERSION: i32 = 1;
 const FILE: &str = "FastRec-Codecs.dll";
 
@@ -66,7 +68,7 @@ functions! {
     close: "frc_close", fn(*mut c_void);
     decoder_open: "frc_decoder_open", fn(i32, *mut *mut c_void) -> i32;
     give: "frc_give", fn(*mut c_void, *const u8, usize, i64) -> i32;
-    look: "frc_look", fn(*mut c_void, *mut RawPicture) -> i32;
+    look: "frc_look", fn(*mut c_void, i32, *mut RawPicture) -> i32;
     take: "frc_take", fn(*mut c_void, *mut u8, *mut u8, usize) -> i32;
     flush: "frc_flush", fn(*mut c_void);
     decoder_close: "frc_decoder_close", fn(*mut c_void);
@@ -274,11 +276,12 @@ impl Decoder {
         }
     }
 
-    /// The next picture, if one is ready.
-    pub fn look(&mut self) -> Result<Option<Waiting>, String> {
+    /// The next picture, if one is ready. `all`: nothing more comes, so also those
+    /// it is still working on.
+    pub fn look(&mut self, all: bool) -> Result<Option<Waiting>, String> {
         let mut p = RawPicture::default();
         // SAFETY: room for its answer.
-        match unsafe { (self.api.look)(self.raw, &mut p) } {
+        match unsafe { (self.api.look)(self.raw, i32::from(all), &mut p) } {
             0 => Ok(Some(Waiting {
                 width: p.width as u32,
                 height: p.height as u32,
@@ -317,26 +320,26 @@ impl Drop for Decoder {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     const W: usize = 320;
     const H: usize = 192;
 
     /// GitHub always makes the file before the tests.
-    fn missing() -> bool {
+    pub fn missing() -> bool {
         assert!(there() || std::env::var_os("CI").is_none(), "{FILE} is not here");
         !there()
     }
 
     /// Stripes that wander, and a colour that changes.
-    fn picture(n: usize) -> Vec<u8> {
+    pub fn picture(n: usize) -> Vec<u8> {
         let mut p: Vec<u8> = (0..W * H).map(|i| ((i % W + n * 2) ^ (i / W)) as u8 / 2 + 40).collect();
         p.extend((0..W * H / 2).map(|i| if i % 2 == 0 { 90 + n as u8 } else { 160 }));
         p
     }
 
-    fn encode(kind: Kind, bps: u32, pass: Pass, frames: usize) -> (Vec<u8>, Vec<Coded>) {
+    pub fn encode(kind: Kind, bps: u32, pass: Pass, frames: usize) -> (Vec<u8>, Vec<Coded>) {
         let setup = Setup { kind, width: W as u32, height: H as u32, fps: 30.0, bps, key_secs: 1.0, effort: if kind == Kind::Av1 { 10 } else { 2 }, cores: 2, pass };
         let mut e = Encoder::open(setup).unwrap();
         let header = e.header().unwrap();
@@ -357,8 +360,8 @@ mod tests {
         assert_eq!(coded.iter().filter(|c| c.key).map(|c| c.n).collect::<Vec<_>>(), [0, 30, 60]);
         let mut d = Decoder::open(2).unwrap();
         let mut seen = Vec::new();
-        let mut take = |d: &mut Decoder| {
-            while let Some(p) = d.look().unwrap() {
+        let mut take = |d: &mut Decoder, all| {
+            while let Some(p) = d.look(all).unwrap() {
                 assert_eq!((p.width, p.height, p.bt601, p.full_range), (W as u32, H as u32, false, false));
                 let mut to = vec![0; W * H * 3 / 2];
                 d.take(p, &mut to, W, H).unwrap();
@@ -369,15 +372,15 @@ mod tests {
         };
         for c in &coded {
             while !d.give(&c.data, c.n as i64).unwrap() {
-                take(&mut d);
+                take(&mut d, false);
             }
-            take(&mut d);
+            take(&mut d, false);
         }
-        take(&mut d);
+        take(&mut d, true);
         assert_eq!(seen, (0..70).collect::<Vec<_>>());
         // After a jump it goes on from a key frame.
         d.flush();
-        assert_eq!(d.look().unwrap(), None);
+        assert_eq!(d.look(true).unwrap(), None);
         assert!(d.give(&coded[30].data, 30).unwrap());
     }
 

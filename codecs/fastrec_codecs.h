@@ -47,10 +47,11 @@ FRC_API int32_t frc_frame(frc_encoder *e, const uint8_t *y, const uint8_t *uv, s
 FRC_API int32_t frc_finish(frc_encoder *e, frc_out out, void *to);
 FRC_API void frc_close(frc_encoder *e);
 
-// AV1. `frc_take` gives 1 when it needs more data first.
+// AV1. `frc_look` gives 1 when it needs more data first. With `all` nothing more
+// comes, and it hands out what it still has.
 FRC_API int32_t frc_decoder_open(int32_t cores, frc_decoder **d);
 FRC_API int32_t frc_give(frc_decoder *d, const uint8_t *data, size_t size, int64_t time);
-FRC_API int32_t frc_look(frc_decoder *d, frc_picture *next);
+FRC_API int32_t frc_look(frc_decoder *d, int32_t all, frc_picture *next);
 // Copies the picture that `frc_look` told of as NV12 and lets go of it.
 FRC_API int32_t frc_take(frc_decoder *d, uint8_t *y, uint8_t *uv, size_t stride);
 FRC_API void frc_flush(frc_decoder *d);

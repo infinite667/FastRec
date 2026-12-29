@@ -117,6 +117,7 @@ pub fn text(about: &IMFAttributes, key: &GUID) -> Option<String> {
 
 /// Opens a clip for reading; its streams still have to be chosen.
 pub fn open_reader(path: &Path, how: Option<&IMFAttributes>) -> Result<IMFSourceReader, String> {
+    crate::codecs::av1_for_windows::ready_for(path);
     let wide = crate::win_ffi::to_wide_null(&path.to_string_lossy());
     // SAFETY: the path outlives the call.
     unsafe { MFCreateSourceReaderFromURL(PCWSTR(wide.as_ptr()), how) }.map_err(|e| format!("open clip: {e}"))

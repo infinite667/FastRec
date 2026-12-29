@@ -72,8 +72,9 @@ pub(super) fn missing_decoder(path: &Path) -> Option<&'static str> {
         _ => return None,
     };
     let _mf = MediaFoundation::start().ok()?;
+    crate::codecs::av1_for_windows::ready_for(path);
     let takes = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: format };
-    let any = MFT_ENUM_FLAG_SYNCMFT | MFT_ENUM_FLAG_ASYNCMFT | MFT_ENUM_FLAG_HARDWARE;
+    let any = MFT_ENUM_FLAG_SYNCMFT | MFT_ENUM_FLAG_ASYNCMFT | MFT_ENUM_FLAG_HARDWARE | MFT_ENUM_FLAG_LOCALMFT;
     crate::mf::transforms(MFT_CATEGORY_VIDEO_DECODER, any, Some(takes), None).is_empty().then_some(name)
 }
 
@@ -384,7 +385,52 @@ fn read_format(reader: &IMFSourceReader) -> Option<Format> {
 
 #[cfg(test)]
 mod tests {
-    use super::fit_exactly;
+    use super::*;
+
+    /// With Windows' own reader, so also what it asks of our decoder.
+    #[test]
+    fn an_av1_clip_plays_without_the_store() {
+        use crate::config::VideoCodec;
+        use crate::video_out::{Backend, Rate, Settings, VideoOut};
+        if std::env::var_os("CI").is_none() {
+            return println!("Wine reads no AV1");
+        }
+        let _mf = MediaFoundation::start().unwrap();
+        let path = std::env::temp_dir().join(format!("fastrec-av1-{}.mp4", std::process::id()));
+        let (w, h) = (640_u32, 360_u32);
+        let settings = Settings { width: w, height: h, fps: 30.0, codec: VideoCodec::Av1, rate: Rate::Bitrate(800_000), audio_bps: 128_000, secs: 6.0, tune: None };
+        let mut out = VideoOut::open(&path, settings, Backend::Careful, None).unwrap();
+        out.push_audio(&vec![0; 6 * 192_000]).unwrap();
+        // Brighter from second to second.
+        for n in 0..180_i64 {
+            let light = (30 + n / 30 * 40) as u8;
+            let picture: Vec<u8> = (0..(w * h) as usize).flat_map(|_| [light, light, light, 255]).collect();
+            out.push_bgra(&picture, w as usize * 4, w, h, n * 333_333).unwrap();
+        }
+        out.finish().unwrap();
+        assert_eq!(missing_decoder(&path), None);
+        let pool = FrameBufferPool::new();
+        let mut reader = VideoReader::open_cpu(&path).unwrap();
+        assert_eq!(reader.size(), (w, h));
+        let mut last = -1.0;
+        let mut count = 0;
+        while let Some((at, picture)) = reader.next_frame_at(0.0, &pool, &AtomicBool::new(false)) {
+            assert!(at > last, "{at} after {last}");
+            let light = 30 + count / 30 * 40;
+            let is = i32::from(picture.pixels[0].g());
+            assert!((is - light).abs() < 8, "{is} instead of {light} at {at}");
+            (last, count) = (at, count + 1);
+        }
+        assert_eq!(count, 180);
+        // Jumps, also back.
+        for secs in [4.5, 1.5, 5.5] {
+            let (at, picture) = reader.seek_and_land(secs, &pool, &AtomicBool::new(false), None).unwrap();
+            assert!((at - secs).abs() < 0.05, "{at} instead of {secs}");
+            assert!((i32::from(picture.pixels[0].g()) - (30 + secs as i32 * 40)).abs() < 8);
+        }
+        drop(reader);
+        std::fs::remove_file(&path).unwrap();
+    }
 
     #[test]
     fn pictures_get_the_very_size_asked_for() {

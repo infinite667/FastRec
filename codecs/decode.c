@@ -11,6 +11,7 @@ struct frc_decoder {
     Dav1dData data;
     Dav1dPicture next;
     int there;
+    int asked; // since the last data
 };
 
 int32_t frc_decoder_open(int32_t cores, frc_decoder **to) {
@@ -34,6 +35,7 @@ static int push(frc_decoder *d) {
     int got = dav1d_send_data(d->c, &d->data);
     if (got == DAV1D_ERR(EAGAIN)) return 0;
     if (got < 0) dav1d_data_unref(&d->data);
+    else d->asked = 0;
     return got;
 }
 
@@ -46,16 +48,17 @@ int32_t frc_give(frc_decoder *d, const uint8_t *data, size_t size, int64_t time)
     return push(d) < 0 ? -1 : 0;
 }
 
-int32_t frc_look(frc_decoder *d, frc_picture *next) {
+// dav1d works on several pictures at once. Whoever asks twice without new data
+// in between waits for all of them, so that happens only with `all`.
+int32_t frc_look(frc_decoder *d, int32_t all, frc_picture *next) {
     while (!d->there) {
+        if (d->data.sz == 0 && d->asked > (all ? 1 : 0)) return 1;
         int got = dav1d_get_picture(d->c, &d->next);
+        d->asked++;
         if (got == 0) {
             d->there = 1;
-        } else if (got != DAV1D_ERR(EAGAIN)) {
-            return -1;
-        } else if (d->data.sz == 0) {
-            return 1;
-        } else if (push(d) < 0) {
+            if (all) d->asked = 1;
+        } else if (got != DAV1D_ERR(EAGAIN) || (d->data.sz > 0 && push(d) < 0)) {
             return -1;
         }
     }
@@ -108,7 +111,7 @@ int32_t frc_take(frc_decoder *d, uint8_t *y, uint8_t *uv, size_t stride) {
 void frc_flush(frc_decoder *d) {
     if (d->there) dav1d_picture_unref(&d->next);
     if (d->data.sz > 0) dav1d_data_unref(&d->data);
-    d->there = 0;
+    d->there = d->asked = 0;
     dav1d_flush(d->c);
 }
 
