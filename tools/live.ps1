@@ -21,17 +21,27 @@ Copy-Item "$env:CARGO_TARGET_DIR\release\fastrec-recorder.exe" $dir
 Copy-Item $built.executable "$dir\fastrec.exe"
 New-Item "$dir\portable.flag" | Out-Null
 $settings = @"
-clips_folder = '$dir\clips'
-replay_on = true
-auto_start_capture = true
-mic_enabled = false
-ui_sounds = false
-discord_rich_presence = false
-record_countdown = 0
-onboarding_completed = true
-$( 'save_clip', 'toggle_mic', 'add_bookmark', 'toggle_recording', 'toggle_replay', 'screenshot', 'push_to_talk' | ForEach-Object { "hotkey_$_ = 'None'`n" })
+[replay]
+on = true
+desktop = true
+countdown_secs = 0
+[sound.mic]
+on = false
+[keys]
+save_clip = 'None'
+bookmark = 'None'
+record = 'None'
+screenshot = 'None'
+quick_screenshot = 'None'
+mic = 'None'
+[library]
+folder = '$dir\clips'
+[app]
+welcomed = true
+sounds = false
+discord = false
 "@
-[IO.File]::WriteAllText("$dir\data\config.toml", $settings)
+[IO.File]::WriteAllText("$dir\data\settings.toml", $settings)
 $env:FASTREC_DEV_ALONE = '1'
 $recorder = Start-Process "$dir\fastrec-recorder.exe" -WindowStyle Hidden -PassThru
 try {

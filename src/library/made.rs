@@ -39,7 +39,10 @@ impl Made {
     /// folder.
     pub fn new_file(self, clips_root: &Path, name: &str, note: &str) -> Result<PathBuf, String> {
         let dir = self.dir(clips_root);
-        fs::create_dir_all(&dir).map_err(|e| format!("create folder: {e}"))?;
+        fs::create_dir_all(&dir).map_err(|e| match StorageWarning::look(clips_root, 0, false, 0) {
+            Some(StorageWarning::NoDrive) => "the drive with your clips is not connected".to_owned(),
+            _ => format!("the folder {} cannot be made: {e}", dir.display()),
+        })?;
         // Made of one that was made: the word is there already.
         let name = name.split(&format!("_{}", self.word())).next().unwrap_or(name);
         let name: String = sanitize_filename(name).chars().take(MAX_TITLE_CHARS).collect();

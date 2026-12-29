@@ -224,7 +224,7 @@ impl DevOverrides {
             Some("compress") => {}
             Some("original") => {
                 if let Some(clip) = state.snapshot.library.clips.first() {
-                    let kept = "a.mp4".into();
+                    let kept = clip.file.clone().into();
                     state.waiting.ask_original = Some(crate::state::AskOriginal { id: clip.id, kept, kept_bytes: clip.bytes / 7, less: true });
                 }
             }

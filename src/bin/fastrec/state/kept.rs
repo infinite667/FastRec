@@ -1,6 +1,7 @@
 //! Edited and compressed clips that were made here: into their folder, onto the
 //! clipboard and into the library.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -64,6 +65,47 @@ pub fn add_to_library(path: &Path, source_id: i64, title: &str) -> bool {
     false
 }
 
+/// What was made of what, so that compressing or copying the same again does not
+/// make a second file. Kept on the disk, as people do that days later too.
+#[derive(Default)]
+pub struct MadeBefore {
+    files: Option<HashMap<String, PathBuf>>,
+    /// `None` in tests.
+    list: Option<PathBuf>,
+}
+
+impl MadeBefore {
+    pub fn own() -> Self {
+        let list = (!cfg!(test)).then(|| fastrec::config::AppConfig::app_data_dir().join("made.json"));
+        Self { files: None, list }
+    }
+
+    fn files(&mut self) -> &mut HashMap<String, PathBuf> {
+        let list = &self.list;
+        self.files.get_or_insert_with(|| {
+            let text = list.as_ref().and_then(|l| std::fs::read_to_string(l).ok());
+            text.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+        })
+    }
+
+    pub fn find(&mut self, key: &str) -> Option<PathBuf> {
+        self.files().get(key).cloned()
+    }
+
+    pub fn note(&mut self, key: String, file: PathBuf) {
+        let files = self.files();
+        files.insert(key, file);
+        // Those that were deleted go, and the list stays short.
+        files.retain(|_, file| file.exists());
+        let text = serde_json::to_string(files);
+        if let (Some(list), Ok(text)) = (&self.list, text) {
+            if let Err(e) = std::fs::write(list, text) {
+                fastrec::log::warn("library", &format!("made.json not written: {e}"));
+            }
+        }
+    }
+}
+
 /// "Delete the original?", after a clip was compressed.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AskOriginal {
@@ -73,4 +115,28 @@ pub struct AskOriginal {
     pub kept_bytes: u64,
     /// It lacks something of the original: a part, or a sound.
     pub less: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_was_made_is_known_after_a_restart() {
+        let dir = std::env::temp_dir().join(format!("fastrec-made-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let open = || MadeBefore { files: None, list: Some(dir.join("made.json")) };
+        let (a, b) = (dir.join("a.mp4"), dir.join("b.mp4"));
+        std::fs::write(&a, "a").unwrap();
+        std::fs::write(&b, "b").unwrap();
+        let mut made = open();
+        assert_eq!(made.find("1"), None);
+        made.note("1".into(), a.clone());
+        made.note("2".into(), b.clone());
+        assert_eq!(open().find("1"), Some(a.clone()));
+        std::fs::remove_file(&a).unwrap();
+        made.note("2".into(), b.clone());
+        assert_eq!((open().find("1"), open().find("2")), (None, Some(b)), "deleted files are forgotten");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

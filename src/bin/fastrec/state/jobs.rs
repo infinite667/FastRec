@@ -1,6 +1,5 @@
 //! Longer work in the background: updates, edited copies, compressing.
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
@@ -14,7 +13,7 @@ use fastrec::remuxer::ClipEditSpec;
 use fastrec::transcoder::CompressOptions;
 use fastrec::updater::ReleaseInfo;
 
-use super::{AskOriginal, FastRecUiState, Keep, Kept, UpdateStatus};
+use super::{AskOriginal, FastRecUiState, Keep, Kept, MadeBefore, UpdateStatus};
 
 const LOOK_FOR_UPDATES_EVERY: Duration = Duration::from_secs(4 * 60 * 60);
 
@@ -222,7 +221,7 @@ impl FastRecUiState {
         match result {
             Ok(kept) if kept.saved && !kept.on_clipboard => self.show_banner("Saved in Projects", now_secs),
             Ok(kept) if kept.saved => self.show_banner("Edited clip copied and saved in Projects", now_secs),
-            Ok(_) => self.show_banner("Edited clip copied", now_secs),
+            Ok(_) => self.show_banner("Edited clip copied but not saved in Projects", now_secs),
             Err(error) => self.show_banner(format!("Nothing was copied: {error}"), now_secs),
         }
     }
@@ -251,9 +250,7 @@ pub(super) struct ExportJobs {
     pub(super) running: Option<RunningExport>,
     /// The newest thread, which may still be busy stopping after a cancel.
     last_thread: Option<JoinHandle<()>>,
-    /// What was made since the start, so that copying the same clip again does
-    /// not make a second file.
-    pub(super) made: HashMap<String, PathBuf>,
+    made: Option<MadeBefore>,
 }
 
 /// How the muted tracks get out of the result.
@@ -422,11 +419,11 @@ impl FastRecUiState {
 
     /// The same as was made before and is still in the library, on the
     /// clipboard again.
-    fn made_before(&self, key: &str) -> Option<Kept> {
-        let path = self.export.made.get(key)?;
-        let clip = self.snapshot.library.clips.iter().find(|c| Path::new(&c.file) == path)?;
+    fn made_before(&mut self, key: &str) -> Option<Kept> {
+        let path = self.export.made.get_or_insert_with(MadeBefore::own).find(key)?;
+        let clip = self.snapshot.library.clips.iter().find(|c| Path::new(&c.file) == path.as_path())?;
         let there = path.exists() && fastrec::win_ffi::copy_file_to_clipboard(&clip.file);
-        there.then(|| Kept { path: path.clone(), bytes: clip.bytes, on_clipboard: true, saved: true })
+        there.then(|| Kept { path, bytes: clip.bytes, on_clipboard: true, saved: true })
     }
 
     fn tell_compressed(&mut self, kept: Kept, order: Order, now_secs: f64) {
@@ -434,7 +431,7 @@ impl FastRecUiState {
         if !kept.saved {
             return;
         }
-        self.export.made.insert(order.key, kept.path.clone());
+        self.export.made.get_or_insert_with(MadeBefore::own).note(order.key, kept.path.clone());
         if order.ask {
             self.waiting.ask_original = Some(AskOriginal { id: order.clip_id, kept: kept.path, kept_bytes: kept.bytes, less: order.less });
         }
@@ -490,7 +487,7 @@ fn compressed_text(done: &Kept) -> String {
     if done.on_clipboard && done.saved {
         format!("Ready: {mb:.1} MB, copied and saved in Projects. Paste it with Ctrl+V")
     } else if done.on_clipboard {
-        format!("Ready: {mb:.1} MB, copied. Paste it with Ctrl+V")
+        format!("Ready: {mb:.1} MB, copied but not saved in Projects. Paste it with Ctrl+V")
     } else {
         format!("Saved {mb:.1} MB to {}", done.path.display())
     }

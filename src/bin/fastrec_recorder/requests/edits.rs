@@ -17,15 +17,11 @@ pub(super) fn trim(core: &Core, edit: &TrimEdit) -> Answer {
     let source = source.ok_or("Source clip not found")?;
     let from = PathBuf::from(&source.file);
     let now = unix_now_secs();
-    let kind = if edit.muted_audio_tracks.is_empty() && edit.cut_ranges.is_empty() && edit.audio_mute_ranges.is_empty() {
-        "Trim"
-    } else {
-        "Edited"
-    };
     let to = if edit.overwrite {
         in_place(&from, now)
     } else {
-        Made::Edited.new_file(&root, from.file_stem().and_then(|s| s.to_str()).unwrap_or("clip"), "")?
+        let name = if source.title.trim().is_empty() { "clip" } else { &source.title };
+        Made::Edited.new_file(&root, name, "").map_err(|e| format!("Could not save: {e}"))?
     };
     fastrec::log::info(
         "trim",
@@ -77,13 +73,12 @@ pub(super) fn trim(core: &Core, edit: &TrimEdit) -> Answer {
         return done(&mut g, message);
     }
 
-    let title = format!("{} ({})", source.title, kind);
     // Made here, so that the core is not locked for it.
     fastrec::library::ensure_thumbnail(&to, &fastrec::library::thumb_path_for(&root, &to), meta.duration_secs);
     let mut g = lock(core)?;
     let clip = g
         .library
-        .enter_clip(&to, &root, &title, &source.game, &meta, now)
+        .enter_clip(&to, &root, &source.title, &source.game, &meta, now)
         .map_err(|e| format!("The clip was saved as {} but could not be added to the library: {e}", to.display()))?;
     let _ = g.library.set_bookmarks(clip.id, &marks);
     g.tag_later(clip.id);

@@ -671,7 +671,7 @@ fn compress_results_are_told() {
         ),
         (
             done(true, false),
-            "Ready: 18.2 MB, copied. Paste it with Ctrl+V",
+            "Ready: 18.2 MB, copied but not saved in Projects. Paste it with Ctrl+V",
             12.5,
         ),
         (done(false, false), "Saved 18.2 MB to out.mp4", 12.5),
@@ -688,7 +688,7 @@ fn compress_results_are_told() {
         assert_eq!(state.banner, Some((text.to_owned(), until)));
         assert!(state.waiting.compress.is_none() && state.export.running.is_none());
         // Nobody is asked to delete the original while there is nothing else.
-        assert_eq!(state.waiting.ask_original.take().is_some(), text.contains("saved in Projects"), "{text}");
+        assert_eq!(state.waiting.ask_original.take().is_some(), text.contains("and saved in Projects"), "{text}");
     }
 }
 

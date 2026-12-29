@@ -279,7 +279,7 @@ pub(super) static TEXTS: &[(&str, &str, &str)] = &[
     ("Install \"HEVC Video Extensions\" from the Microsoft Store to play this clip", "Installiere „HEVC-Videoerweiterungen“ aus dem Microsoft Store, um diesen Clip abzuspielen", "Εγκατάστησε το «HEVC Video Extensions» από το Microsoft Store για να δεις αυτό το κλιπ"),
     ("Install \"AV1 Video Extension\" from the Microsoft Store to play this clip", "Installiere „AV1 Video Extension“ aus dem Microsoft Store, um diesen Clip abzuspielen", "Εγκατάστησε το «AV1 Video Extension» από το Microsoft Store για να δεις αυτό το κλιπ"),
     ("Undo all changes", "Alle Änderungen rückgängig machen", "Αναίρεση όλων των αλλαγών"),
-    ("Edited clip copied", "Bearbeiteter Clip kopiert", "Το επεξεργασμένο κλιπ αντιγράφηκε"),
+    ("Edited clip copied but not saved in Projects", "Bearbeiteter Clip kopiert, aber nicht in Projekte gespeichert", "Το επεξεργασμένο κλιπ αντιγράφηκε, αλλά δεν αποθηκεύτηκε στα Έργα"),
     ("The replay buffer uses", "Der Replay-Puffer nutzt", "Η προσωρινή μνήμη επανάληψης χρησιμοποιεί"),
     ("Copy", "Kopieren", "Αντιγραφή"),
     ("Copy the video, ready to paste", "Video kopieren, bereit zum Einfügen", "Αντιγραφή του βίντεο, έτοιμο για επικόλληση"),

@@ -4,7 +4,7 @@ use super::*;
 use copy_job::CopyJob;
 use crate::state::Keep;
 use fastrec::ipc::TrimEdit;
-use fastrec::library::Made;
+use fastrec::library::{Made, StorageWarning};
 
 pub(super) fn reset(state: &mut FastRecUiState, f: &ViewerFrame, l: &ModalLayout) {
     state.viewer.trim.from = 0.0;
@@ -27,9 +27,15 @@ fn track_count(state: &FastRecUiState, l: &ModalLayout) -> usize {
 }
 
 pub(super) fn save_edits(state: &mut FastRecUiState, f: &ViewerFrame, l: &ModalLayout, overwrite: bool) {
-    if !state.link.up {
-        // The recorder does the saving. Keep viewer and edits for a second try.
-        let text = "Could not save: the recorder is not running. Try again in a moment";
+    // The recorder does the saving. Keep viewer and edits for a second try.
+    let trouble = if !state.link.up {
+        Some("Could not save: the recorder is not running. Try again in a moment")
+    } else if !overwrite && state.snapshot.library.warning == Some(StorageWarning::NoDrive) {
+        Some("Could not save: the drive with your clips is not connected")
+    } else {
+        None
+    };
+    if let Some(text) = trouble {
         state.banner = Some((text.to_owned(), f.now_secs));
         state.viewer.trim.ask_replace = None;
         f.ctx.request_repaint();
