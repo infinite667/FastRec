@@ -10,6 +10,7 @@ mod capture_loop;
 mod core;
 mod crash;
 mod discord;
+mod game_keys;
 mod games;
 mod hardware;
 mod hotkeys;

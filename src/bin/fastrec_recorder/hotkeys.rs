@@ -1,6 +1,6 @@
 //! Hotkeys. They are registered with Windows, which tells us when one of them
-//! is pressed; the keyboard itself is not looked at. Push to talk is in
-//! `talk_key`.
+//! is pressed. Games that keep this from us are the matter of `game_keys`, push
+//! to talk is in `talk_key`.
 
 use windows::Win32::UI::WindowsAndMessaging::GetMessageTime;
 
@@ -8,6 +8,7 @@ use fastrec::config::{AppLanguage, Hotkey};
 use fastrec::i18n::tr;
 use fastrec::win_ffi::hotkey_display_label;
 
+use super::game_keys::GameKeys;
 use super::*;
 
 pub(super) const WM_REBIND_HOTKEYS: u32 = WM_APP + 3;
@@ -23,10 +24,15 @@ const HELD_IN_GAMES: [u32; 3] = [MOD_SHIFT.0, MOD_CONTROL.0, MOD_SHIFT.0 | MOD_C
 const BLOCK: i32 = 100;
 
 /// A hotkey as it is registered: number, modifiers, key.
-type Registered = (i32, u32, u32);
+pub(super) type Registered = (i32, u32, u32);
 
 /// What is registered besides while a game is in front.
 static IN_GAMES: Mutex<Vec<Registered>> = Mutex::new(Vec::new());
+
+/// What is registered all the time, without what another program holds.
+static ALWAYS: Mutex<Vec<Registered>> = Mutex::new(Vec::new());
+
+static GAME_KEYS: Mutex<GameKeys> = Mutex::new(GameKeys::new());
 
 static GAME_IN_FRONT: AtomicBool = AtomicBool::new(false);
 
@@ -53,6 +59,8 @@ pub(super) fn taken_hotkeys() -> Vec<String> {
 }
 
 pub(super) unsafe fn unregister_all_hotkeys(hwnd: HWND) {
+    hold(&GAME_KEYS).watch(hwnd, Vec::new());
+    hold(&ALWAYS).clear();
     for (id, ..) in hold(&IN_GAMES).drain(..) {
         let _ = UnregisterHotKey(hwnd, id);
     }
@@ -80,6 +88,8 @@ pub(super) unsafe fn register_all_hotkeys(hwnd: HWND, cfg: &AppConfig) {
         if let Err(e) = RegisterHotKey(hwnd, id(action), HOT_KEY_MODIFIERS(mods), vk) {
             fastrec::log::warn("hotkeys", &format!("\"{combo}\" failed to register: {e}"));
             taken.push(combo.to_owned());
+        } else {
+            hold(&ALWAYS).push((id(action), mods, vk));
         }
     }
     let talk = parse_hotkey_combo(&cfg.keys.talk).filter(|_| cfg.sound.mic.push_to_talk);
@@ -93,8 +103,13 @@ pub(super) unsafe fn retry_taken_hotkeys(hwnd: HWND, cfg: &AppConfig) {
     hold(&TAKEN).retain(|combo| {
         let action = actions().find(|a| cfg.keys[*a] == *combo);
         let Some((action, (mods, vk))) = action.zip(parse_hotkey_combo(combo)) else { return false };
-        RegisterHotKey(hwnd, id(action), HOT_KEY_MODIFIERS(mods), vk).is_err()
+        let is_free = RegisterHotKey(hwnd, id(action), HOT_KEY_MODIFIERS(mods), vk).is_ok();
+        if is_free {
+            hold(&ALWAYS).push((id(action), mods, vk));
+        }
+        !is_free
     });
+    follow_game(hwnd);
 }
 
 /// Tells about keys that another program holds, also while the window is
@@ -141,9 +156,22 @@ pub(super) fn game_in_front(is: bool) {
 /// Outside of games Shift+F10 and its like belong to other programs.
 pub(super) unsafe fn follow_game(hwnd: HWND) {
     let game = GAME_IN_FRONT.load(Ordering::Acquire);
-    for (id, mods, vk) in hold(&IN_GAMES).iter() {
+    let mut ours = if game { hold(&ALWAYS).clone() } else { Vec::new() };
+    for &(id, mods, vk) in hold(&IN_GAMES).iter() {
+        let _ = UnregisterHotKey(hwnd, id);
         // One that somebody else has is left to them.
-        let _ = if game { RegisterHotKey(hwnd, *id, HOT_KEY_MODIFIERS(*mods), *vk) } else { UnregisterHotKey(hwnd, *id) };
+        if game && RegisterHotKey(hwnd, id, HOT_KEY_MODIFIERS(mods), vk).is_ok() {
+            ours.push((id, mods, vk));
+        }
+    }
+    hold(&GAME_KEYS).watch(hwnd, ours);
+}
+
+/// A look at our hotkeys in a game, from the timer of `game_keys`.
+pub(super) fn look_in_game() {
+    let pressed = hold(&GAME_KEYS).look();
+    for id in pressed {
+        hotkey_pressed(id, "seen in the game");
     }
 }
 
@@ -168,9 +196,15 @@ fn with_held_keys(in_use: &[Registered], talk: Option<(u32, u32)>) -> Vec<Regist
         .collect()
 }
 
-/// Windows says a registered hotkey was pressed. The action runs on its own
-/// thread: the message loop must never wait, or keys get lost.
+/// Windows says a registered hotkey was pressed.
 pub(super) fn hotkey_message(id: i32) {
+    hold(&GAME_KEYS).told(id);
+    hotkey_pressed(id, "from Windows");
+}
+
+/// The action runs on its own thread: the message loop must never wait, or
+/// keys get lost.
+fn hotkey_pressed(id: i32, how: &str) {
     static LAST: Mutex<Option<(Hotkey, u32)>> = Mutex::new(None);
     // SAFETY: only reads the time of the message that is being handled.
     let press = action_of(id).map(|action| (action, unsafe { GetMessageTime() } as u32));
@@ -178,6 +212,7 @@ pub(super) fn hotkey_message(id: i32) {
     let last = std::mem::replace(&mut *hold(&LAST), press);
     if !press.zip(last).is_some_and(|(new, last)| is_a_bounce(last, new)) {
         let at = qpc_now_100ns();
+        fastrec::log::info("hotkeys", &format!("{action:?} pressed, {how}"));
         thread::spawn(move || run(action, core, at));
     }
 }

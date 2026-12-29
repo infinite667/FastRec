@@ -22,6 +22,8 @@ pub(super) static TEXTS: &[(&str, &str, &str)] = &[
     ("Purple, black and white", "Lila, Schwarz und Weiß", "Μωβ, μαύρο και άσπρο"),
     ("FastRec and its icon have new colors.", "FastRec und sein Symbol haben neue Farben.", "Το FastRec και το εικονίδιό του έχουν νέα χρώματα."),
     ("League of Legends", "League of Legends", "League of Legends"),
+    ("Hotkeys work in League of Legends", "Tastenkürzel gehen in League of Legends", "Τα πλήκτρα συντόμευσης λειτουργούν στο League of Legends"),
+    ("The game kept them from FastRec, so no clip was saved.", "Das Spiel hielt sie von FastRec fern, darum wurde kein Clip gespeichert.", "Το παιχνίδι τα κρατούσε από το FastRec, οπότε δεν αποθηκευόταν κλιπ."),
     ("FastRec records the match now, not the client before it.", "FastRec nimmt jetzt das Match auf, nicht den Client davor.", "Το FastRec γράφει τώρα τον αγώνα και όχι το πρόγραμμα πριν από αυτόν."),
     ("More FPS while you play", "Mehr FPS beim Spielen", "Περισσότερα FPS όσο παίζεις"),
     ("Clips are compressed once the game is closed. Turn it off in Clips settings.", "Clips werden komprimiert, sobald das Spiel geschlossen ist. Abschalten kannst du das in den Clip-Einstellungen.", "Τα κλιπ συμπιέζονται μόλις κλείσει το παιχνίδι. Το απενεργοποιείς στις ρυθμίσεις κλιπ."),
