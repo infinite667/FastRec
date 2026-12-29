@@ -1,4 +1,4 @@
-//! The screenshot key outside a game: the screen stands still and an area, a
+//! The screenshot key outside a game (in one it takes everything at once): the screen stands still and an area, a
 //! window or everything is chosen. It is copied and saved, and a card in the
 //! corner says so. The quick key takes everything at once.
 
@@ -47,7 +47,8 @@ use super::screenshot::take_screenshot;
 
 /// What the screenshot key does. Returns at once.
 pub(super) fn screenshot_key(core: &Core) {
-    if has_screen_to_itself() {
+    // Nothing of ours ever lies on top of a game.
+    if has_screen_to_itself() || in_game(core) {
         return quick_screenshot(core);
     }
     static OPEN: AtomicBool = AtomicBool::new(false);
@@ -81,8 +82,8 @@ pub(super) fn screenshot_key(core: &Core) {
     }
 }
 
-/// After a quick screenshot: copied like any other. In a game the card is small
-/// and only there for a moment. It never takes the keyboard or the mouse.
+/// After a quick screenshot: copied like any other. In a game there is no card,
+/// only the sound. It never takes the keyboard or the mouse.
 fn show_after(core: &Core, picture: RawFrame, path: PathBuf) {
     let (lang, look) = {
         let c = hold(core);
@@ -90,7 +91,7 @@ fn show_after(core: &Core, picture: RawFrame, path: PathBuf) {
     };
     let png = std::fs::read(&path).unwrap_or_default();
     let copied = look.copy && copy_picture_to_clipboard(picture.width, picture.height, &picture.bgra, &png);
-    if look.card == ScreenshotCard::Off || has_screen_to_itself() {
+    if look.card == ScreenshotCard::Off || has_screen_to_itself() || in_game(core) {
         if !look.save {
             drop_or_keep(core, &path, copied);
         }
@@ -100,11 +101,9 @@ fn show_after(core: &Core, picture: RawFrame, path: PathBuf) {
     // SAFETY: the out parameter outlives the call.
     let _ = unsafe { GetCursorPos(&mut at) };
     let (scale, room) = scale_at(at);
-    let playing = in_game(core);
-    let shape = if playing { ScreenshotCard::Minimal } else { look.card };
-    match card::Card::new(shape, picture, path, copied, lang, scale) {
+    match card::Card::new(look.card, picture, path, copied, lang, scale) {
         Ok(Some(card)) => {
-            let card = if playing { card.brief() } else { card.stays(look.card_secs) };
+            let card = card.stays(look.card_secs);
             card::show(if look.save { card } else { card.unsaved(kept_in(core)) }, room);
         }
         Ok(None) => {}

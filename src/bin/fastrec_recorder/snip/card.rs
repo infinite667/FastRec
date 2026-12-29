@@ -28,7 +28,6 @@ use super::popup::{Choice, Popup};
 use super::sheet::{self, Motion, Sheet};
 
 const STAYS: Duration = Duration::from_secs(5);
-const STAYS_IN_GAME: Duration = Duration::from_secs(3);
 /// After a click, long enough to read what came of it.
 const STAYS_AFTER: Duration = Duration::from_secs(2);
 /// The menu goes when the pointer has been away from it for this long.
@@ -204,12 +203,6 @@ impl Card {
                 Err(e) => fastrec::log::warn("screenshot", &format!("not kept: {e}")),
             }
         }
-    }
-
-    /// Goes away sooner, for in a game.
-    pub(super) fn brief(mut self) -> Self {
-        self.ends = Instant::now() + STAYS_IN_GAME;
-        self
     }
 
     fn place(&self, points: [f32; 4]) -> RECT {

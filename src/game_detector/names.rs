@@ -45,6 +45,8 @@ fn is_app_title(title: &str) -> bool {
         "discord", "spotify", "obs studio", "visual studio", "antigravity",
         // Pieces of Windows.
         "program manager", "notification center", "snipping tool",
+        // Steam's, like "notificationtoasts_12_desktop".
+        "notificationtoasts_",
         "xaml explorer", "taskbarextendeduiflyout",
     ];
     is_whole || title.ends_with(" launcher") || has_part.iter().any(|part| title.contains(part))
@@ -53,7 +55,7 @@ fn is_app_title(title: &str) -> bool {
 /// Programs that carry the name of a game but only lead to it.
 fn is_client(exe: &str) -> bool {
     let name = normalize_game_entry(exe).to_ascii_lowercase();
-    ["leagueclient", "riotclient"].iter().any(|client| name.starts_with(client))
+    ["leagueclient", "riotclient", "steamwebhelper"].iter().any(|client| name.starts_with(client))
 }
 
 /// Endings Unreal Engine gives its programs, longest first.
@@ -252,6 +254,7 @@ mod tests {
         assert_eq!(shown("Minecraft Wiki - Brave", "Chrome_WidgetWin_1", true), None);
         assert_eq!(shown("FastRec", "x", true), None);
         assert_eq!(shown("Steam", "SDL_app", false), None);
+        assert_eq!(shown("notificationtoasts_7_desktop", "SDL_app", false), None);
         assert_eq!(shown("OBS Studio 31", "x", true), None);
     }
 
