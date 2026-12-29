@@ -30,12 +30,12 @@ impl ClipLibrary {
     }
 
     /// Moves a clip's file to where it belongs. Empty folders left behind are
-    /// removed. Files outside the clips folder stay.
+    /// removed. Files outside the clips folder stay, and so do those of [`Made`].
     pub fn file_away(&self, id: i64, clips_root: &Path, layout: Layout) -> Result<(), String> {
         let rec = self.clip(id)?;
         let dir = layout.dir(clips_root, rec.collection.as_deref(), &rec.game);
         let old = PathBuf::from(&rec.file);
-        if !old.starts_with(clips_root) {
+        if !old.starts_with(clips_root) || Made::of(&old).is_some() {
             return Ok(());
         }
         if old.parent() == Some(dir.as_path()) {

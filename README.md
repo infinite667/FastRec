@@ -79,6 +79,7 @@ It focuses on three things: staying light while you play, recording more than ga
 | Microphone | Noise reduction, push to talk and a sound test |
 | Library | Sorts clips by game, with folders, favorites, search and a Trash |
 | Video Editor | Several tracks, text, music, pictures, drawings, speed and colors |
+| Projects | Edited and compressed clips are saved by themselves, in the folders `Projects\EDITED` and `Projects\COMPRESSED` |
 | Montage | Joins several clips into one video |
 | Screenshots | Captures an area, a window or a screen, and copies text out of a picture |
 | Photo Editor | Arrows, shapes, blur, text, numbered steps and layers |
@@ -116,9 +117,14 @@ No clip is compressed by itself. It stays as it was recorded, and your game does
 
 1. Open a clip and press **Compress**.
 2. Pick 10, 20, 30 or 50 MB, or type your own size. FastRec shows the resolution, the frame rate and the size you will get.
-3. Press **Compress and copy**, then paste it into your chat.
+3. Press **Compress and copy**, then paste it into your chat. The compressed clip is also saved under **Projects**.
+4. FastRec asks whether to delete the original or keep both.
 
-The clip keeps its resolution. It goes down to 30 FPS first, and gets a smaller picture only where it would be a blur otherwise. Your original stays in the library.
+The clip keeps its resolution. It goes down to 30 FPS first, and gets a smaller picture only where it would be a blur otherwise. An original you delete waits in the Trash first.
+
+<div align="center">
+<img src="docs/images/projects.jpg" width="820" alt="The Projects page with edited clips on top and compressed clips below">
+</div>
 
 **Copy** does the same in one click: a clip over 20 MB is copied as a smaller version. Under **Settings > Clips > Size of copied clips** you can choose another size or full size.
 

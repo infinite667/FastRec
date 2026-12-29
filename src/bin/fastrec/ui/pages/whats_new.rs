@@ -47,7 +47,21 @@ enum Trying {
 const PAGES: [Page; 0] = [];
 
 /// Newest first. Only what somebody notices.
-const NEWS: [News; 14] = [
+const NEWS: [News; 16] = [
+    News {
+        version: "1.4.1",
+        icon: icons::PROJECTS,
+        title: "Edited and compressed clips in Projects",
+        text: "They are saved by themselves, each kind in its own folder.",
+        at: Some(NavTab::Projects),
+    },
+    News {
+        version: "1.4.1",
+        icon: icons::COMPRESS,
+        title: "Keep only the compressed clip",
+        text: "After compressing, FastRec asks whether to delete the original.",
+        at: Some(NavTab::AllClips),
+    },
     News {
         version: "1.4.0",
         icon: icons::QUALITY,

@@ -13,6 +13,7 @@ pub(in crate::ui) mod page_bar;
 mod screens;
 pub(super) mod deleting;
 mod selection;
+pub(in crate::ui) mod original;
 pub(in crate::ui) mod projects;
 pub(in crate::ui) mod screenshots;
 pub(in crate::ui) use library::{open_clip_menu, render_clip_menu as show_clip_menu};
@@ -58,6 +59,8 @@ pub enum Section {
     Clips,
     Screenshots,
     Projects,
+    Edited,
+    Compressed,
 }
 
 impl Section {
@@ -74,8 +77,10 @@ pub struct PagesState {
     /// "Send logs", asked for or after a crash.
     pub send_logs: Option<send_logs::SendLogs>,
     pub view: LibraryView,
-    /// On the pages for favorites and the Trash.
+    /// On the pages for favorites, projects and the Trash.
     pub section: Section,
+    /// Edited and compressed clips, for this state of the library.
+    pub made_cache: Option<(u64, [std::rc::Rc<[usize]>; 2])>,
     /// Only show clips of this game (library filter).
     pub game_filter: Option<String>,
     /// Smaller clip cards (the "Style" toggle).

@@ -17,6 +17,7 @@ pub struct Layers {
     pub news: bool,
     pub logs: bool,
     pub deleting: bool,
+    pub original: bool,
 }
 
 impl Layers {
@@ -32,6 +33,7 @@ impl Layers {
             news: state.pages.whats_new.is_some(),
             logs: state.pages.send_logs.is_some(),
             deleting: state.pages.deleting.is_some(),
+            original: crate::ui::pages::original::is_asked(state),
         }
     }
 
@@ -55,6 +57,7 @@ impl Layers {
             || self.news
             || self.logs
             || self.deleting
+            || self.original
     }
 }
 
@@ -85,6 +88,7 @@ mod tests {
             Layers { close_notice: true, ..none },
             Layers { news: true, ..none },
             Layers { logs: true, ..none },
+            Layers { original: true, ..none },
         ] {
             assert!(!open.esc_is_free());
         }

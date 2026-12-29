@@ -128,6 +128,9 @@ fn draw_on_top(ctx: &egui::Context, state: &mut FastRecUiState, now: f64, setup:
         pages::send_logs::render(ctx, state, now);
     }
     pages::deleting::render(ctx, state, now);
+    if !setup {
+        pages::original::render(ctx, state, now);
+    }
     modals::render_close_notice(ctx, state, now);
     editor::render_close_question(ctx, state);
     let blocked = Layers::of(state).block_shell(state);

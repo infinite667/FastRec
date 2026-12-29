@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use fastrec::ipc::{ClipChange, Reply};
 
-use super::jobs::{Compressed, Muting, RunningExport, Starter};
+use super::jobs::{Muting, Order, RunningExport, Starter};
 use super::recorder::{empty_snapshot, Answer, Outgoing, Pace, RecorderLink};
 use super::*;
 
@@ -641,11 +641,12 @@ fn muted_tracks_beyond_the_count_are_left_out() {
     );
 }
 
-fn running_export(state: &mut FastRecUiState) -> Sender<Result<Compressed, String>> {
+fn running_export(state: &mut FastRecUiState) -> Sender<Result<Kept, String>> {
     let (tx, result) = channel();
     state.export.running = Some(RunningExport {
         cancel: Arc::default(),
         result,
+        order: Order { clip_id: 1, key: "a".into(), less: false, ask: true },
     });
     state.waiting.compress = Some(Arc::default());
     tx
@@ -654,20 +655,26 @@ fn running_export(state: &mut FastRecUiState) -> Sender<Result<Compressed, Strin
 #[test]
 fn compress_results_are_told() {
     let (mut state, _recorder) = test_state();
-    let done = |on_clipboard| {
-        Ok(Compressed {
+    let done = |on_clipboard, saved| {
+        Ok(Kept {
             path: "out.mp4".into(),
             bytes: 19_084_083,
             on_clipboard,
+            saved,
         })
     };
     let expected = [
         (
-            done(true),
+            done(true, true),
+            "Ready: 18.2 MB, copied and saved in Projects. Paste it with Ctrl+V",
+            12.5,
+        ),
+        (
+            done(true, false),
             "Ready: 18.2 MB, copied. Paste it with Ctrl+V",
             12.5,
         ),
-        (done(false), "Saved 18.2 MB to out.mp4", 12.5),
+        (done(false, false), "Saved 18.2 MB to out.mp4", 12.5),
         (Err("Cancelled".to_owned()), "Stopped", 12.0),
         (
             Err("disk full".to_owned()),
@@ -680,7 +687,24 @@ fn compress_results_are_told() {
         state.take_compressed(10.0);
         assert_eq!(state.banner, Some((text.to_owned(), until)));
         assert!(state.waiting.compress.is_none() && state.export.running.is_none());
+        // Nobody is asked to delete the original while there is nothing else.
+        assert_eq!(state.waiting.ask_original.take().is_some(), text.contains("saved in Projects"), "{text}");
     }
+}
+
+#[test]
+fn the_compressed_clip_takes_over_from_the_original() {
+    let (mut state, recorder) = test_state();
+    let kept = ClipRecord { file: "D:/Clips/Projects/COMPRESSED/a.mp4".into(), ..clip(2, 2, 1.0) };
+    state.snapshot.library.clips = vec![ClipRecord { favorite: true, ..clip(1, 1, 1.0) }, kept];
+    state.viewer.clip = Some(1);
+    let ask = AskOriginal { id: 1, kept: "D:/Clips/Projects/COMPRESSED/a.mp4".into(), kept_bytes: 5, less: false };
+    state.drop_original(&ask, 0.0);
+    assert_eq!(state.viewer.clip, None, "its file is let go");
+    let sent: Vec<Request> = recorder.requests.try_iter().map(|o| o.request).collect();
+    assert!(matches!(sent[0], Request::Clip { id: 2, change: ClipChange::Star }), "{sent:?}");
+    assert!(matches!(sent[1], Request::Clip { id: 1, change: ClipChange::ToTrash }), "to the Trash, not gone: {sent:?}");
+    assert_eq!(state.snapshot.library.trash[0].id, 1);
 }
 
 #[test]

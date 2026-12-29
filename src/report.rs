@@ -145,7 +145,7 @@ fn private_words() -> Vec<(String, &'static str)> {
 }
 
 /// What people named their clips, and lines saying what a file is called.
-const NAMED: [&str; 6] = ["Saved clip: ", "Recording saved: ", "Renamed clip to ", "Exported edited clip: ", "Edited clip saved: ", "Screenshot saved: "];
+const NAMED: [&str; 7] = ["Saved clip: ", "Recording saved: ", "Renamed clip to ", "Exported edited clip: ", "Edited clip saved: ", "Compressed clip saved: ", "Screenshot saved: "];
 
 /// Takes out the user name, the user folder and clip names.
 pub fn scrub(log: &str, private: &[(String, &str)]) -> String {

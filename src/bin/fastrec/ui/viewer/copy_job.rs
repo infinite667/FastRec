@@ -1,6 +1,8 @@
-//! Writes the edited clip to a temporary file and puts that on the clipboard.
+//! Writes the edited clip to a temporary file, from where it goes into its folder
+//! and onto the clipboard.
 //! The clip itself is only read, never replaced.
 
+use crate::state::{Keep, Kept};
 use fastrec::remuxer::{edit_mp4_lossless, ClipEditSpec};
 use std::ffi::OsStr;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -23,12 +25,20 @@ pub(super) struct CopyJob {
 
 impl CopyJob {
     /// Runs in the background. Whatever happens, one result arrives.
-    pub(super) fn start(self, done: impl FnOnce() + Send + 'static) -> Receiver<Result<(), String>> {
+    pub(super) fn start(self, keep: Keep, done: impl FnOnce() + Send + 'static) -> Receiver<Result<Kept, String>> {
         let (tx, rx) = channel();
         let failed = tx.clone();
         let work = move || {
             let write = |src: &Path, dst: &Path, spec: &ClipEditSpec| edit_mp4_lossless(src, dst, spec).map(drop);
-            let _ = tx.send(self.run(write, fastrec::win_ffi::copy_file_to_clipboard));
+            let mut kept = None;
+            let result = self.run(write, |file| {
+                let done = keep.file(Path::new(file), true);
+                // Saved counts, also while another program holds the clipboard.
+                let fine = done.on_clipboard || done.saved;
+                kept = Some(done);
+                fine
+            });
+            let _ = tx.send(result.and_then(|()| kept.ok_or_else(|| "the clip could not be written".to_owned())));
             done();
         };
         if let Err(e) = std::thread::Builder::new().name("copy edited clip".into()).spawn(work) {

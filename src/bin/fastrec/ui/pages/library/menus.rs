@@ -74,7 +74,7 @@ pub(in crate::ui) fn copy_that_fits(state: &mut FastRecUiState, clip: &ClipRecor
         return false;
     }
     let options = crate::ui::compress_options(state, sharing.mb);
-    state.start_compress(clip, options, trim, now_secs);
+    state.start_compress(clip, options, trim, false, now_secs);
     true
 }
 
@@ -243,7 +243,7 @@ pub(in crate::ui) fn render_clip_menu(ctx: &egui::Context, state: &mut FastRecUi
             Act::Reveal => crate::ui::reveal_clip_with_toast(state, &clip.file, now_secs),
             Act::Compress(mb) => {
                 let o = crate::ui::compress_options(state, mb);
-                state.start_compress(&clip, o, None, now_secs)
+                state.start_compress(&clip, o, None, true, now_secs)
             },
             Act::Shrink => state.dispatch_ipc(fastrec::ipc::Request::Shrink(targets.clone()), now_secs),
             Act::Details => state.pages.details = Some(clip.id),
