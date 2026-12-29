@@ -94,7 +94,8 @@ Every mark means something. Do not use rulers as decoration.
 - **Top bar**: what is recorded, hotkeys shown as keycaps, quality, microphone, search.
 - **Clip grid**: thumbnail with the info below it (title, game, length, age).
 - **Opening a clip**: a pop-up over the library with the player, the audio
-  tracks (tick to include) above the trim strip, and an "Edit" button.
+  tracks (tick to include) above the trim strip, and an "Edit" button. "Mixer" opens
+  a card over the strip with a fader for each track.
 - **Editor**: fills the window. Tools on a narrow rail with a panel beside
   it, the picture in the middle, settings of the selection on the right, the
   timeline below. Tracks run from edge to edge: text, videos on top,
@@ -103,8 +104,10 @@ Every mark means something. Do not use rulers as decoration.
   drawn from the middle of its lane, up and down.
 - **Settings**: nine pages in three groups, some with tabs, each a card or two of rows
   separated by `line-soft`. Descriptions are one short sentence.
-- **First-run setup**: steps listed on the left, one step's content on the
-  right. No account, no sign-in.
+- **First-run setup**: a stopwatch with the steps below it on the left, one step's content
+  on the right. The hand goes on with each step, and the last one is a real first clip. No
+  account, no sign-in.
+- **Setup**: the same stopwatch on the left, whose hand shows how far it is.
 - **Notifications** (clip saved, export done): bottom centre.
 
 ## Components (all in `src/ui_kit/`)
@@ -117,6 +120,7 @@ Every mark means something. Do not use rulers as decoration.
 | `Button::danger` | Delete, Discard. Soft red. |
 | `ConfirmDialog` | Every confirmation. Title, message, actions stacked full-width with the main action on top. Enter confirms, Esc and backdrop cancel. |
 | `Toggle` | On/off settings. Accent when on. |
+| `fader` (in `ui/pages/widgets`) | A volume in dB: marks like on a stopwatch, a hand to drag, 0 dB as the longest mark, and the level above it. |
 
 ## Writing
 

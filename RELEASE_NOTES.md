@@ -1,14 +1,15 @@
-The first FastRec: clips of your games and of everything else on your screen.
+Clips that fit Discord from the start, and a mixer for their sound.
 
 ### New
-- Records the screen in use when no game is in front, such as a call in Discord
-- Dial on the home page with the seconds a clip would have
-- Own look and logo
-- Copied clips are made small enough for Discord
-- Updates install themselves
+- New clips are compressed to 20 MB, or the size you pick
+- Mixer for each clip: game only, mic only, volume in dB
+- Sound test for your microphone and PC in Audio settings
+- New installer and shorter first steps
 
 ### Improved
-- Smaller clips with the recommended settings
+- Volume from -30 to +20 dB for everything that is recorded
+- Game, microphone and apps are on separate tracks by default
+- Recording steps back further for your game on the graphics card
 
 **To install or update:** run `FastRec-Setup-x64.exe` below. Your clips and settings stay.
 

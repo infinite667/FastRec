@@ -24,12 +24,13 @@ does the same.
 - **Clips after the fact:** the last 15 seconds to 30 minutes, or a recording from start to stop
 - **Games and everything else:** leave the game for a Discord call or the browser, and FastRec records the screen you are on. Go back, and it records the game
 - **Up to 4K at 60 fps:** 720p, 1080p, 1440p, 4K or what your screen has, with 30, 60 or 120 fps
-- **Fits Discord:** "Copy" makes a version under 20 MB when a clip is bigger. The clip itself stays as it is
+- **Fits Discord:** new clips are compressed to 20 MB right after you save them. Or pick 10, 50 or 100 MB, or keep the full size
 - **Light:** your graphics card does the recording. Close the window, and only a small recorder stays
 - **Library:** sorted by game, with folders, favorites, search and a Trash
 - **Player and editor:** trim, several tracks, text, music, pictures, drawings, speed and colors
 - **Screenshots:** <kbd>F7</kbd> for an area, a window or a screen, with a photo editor and copy text
-- **Separate sound tracks:** game, microphone and up to four apps
+- **A mixer for each clip:** game, microphone and up to four apps stay on tracks of their own. Keep only one of them, or make each louder or quieter from -30 to +20 dB
+- **Sound test:** hear how loud you are next to your game before you clip
 - **Updates itself** from the releases on this page, after checking the file against its checksum
 
 FastRec records the picture that Windows shows. It never reads a game's memory, loads

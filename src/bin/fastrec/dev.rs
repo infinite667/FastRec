@@ -13,7 +13,7 @@
 //! | `FASTREC_DEV_HOVER`    | `0.6`              | Act as if the pointer hovered the trim strip there (0-1). |
 //! | `FASTREC_DEV_TRIM`     | `1`                | Open the clip already trimmed. |
 //! | `FASTREC_DEV_HUD`      | `1`                | Keep the player controls on screen. |
-//! | `FASTREC_DEV_SETUP`    | `0`                | Show first-run setup at this step (0-4). |
+//! | `FASTREC_DEV_SETUP`    | `0`                | Show first-run setup at this step (0-3). |
 //! | `FASTREC_DEV_FULL`     | `2`                | Open the clip and go fullscreen after that many seconds (stays off-screen). |
 //! | `FASTREC_DEV_MOTION`   | `0.4`              | Freeze the fullscreen motion there (0-1). |
 //! | `FASTREC_DEV_TOAST`    | `Clip deleted`     | Show this message at the bottom (a delete gets Undo). |

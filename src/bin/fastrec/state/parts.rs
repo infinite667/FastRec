@@ -204,9 +204,18 @@ impl Default for SettingsPage {
 
 #[derive(Default)]
 pub struct FirstRun {
+    /// The clips there were when its last page came up.
+    pub clips_before: Option<usize>,
     pub step: usize,
     /// Shown again to look at it.
     pub again: bool,
+}
+
+impl FirstRun {
+    /// One was saved on the last page.
+    pub fn has_clip(&self, clips: usize) -> bool {
+        self.clips_before.is_some_and(|before| clips > before)
+    }
 }
 
 /// Bringing in clips of other programs.

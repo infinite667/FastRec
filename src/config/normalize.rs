@@ -33,6 +33,7 @@ pub fn normalize_loaded_config(mut cfg: AppConfig) -> AppConfig {
     }
     cfg.video.quality = limit(cfg.video.quality, &QP_RANGE);
     cfg.sharing.mb = limit(cfg.sharing.mb, &COMPRESS_MB_RANGE);
+    cfg.sharing.last_mb = limit(cfg.sharing.last_mb, &COMPRESS_MB_RANGE);
     let limits = &mut cfg.limits;
     for mb in [&mut limits.replay_mb, &mut limits.editing_mb].into_iter().filter(|mb| **mb != 0) {
         *mb = limit(*mb, &LIMIT_MB_RANGE);

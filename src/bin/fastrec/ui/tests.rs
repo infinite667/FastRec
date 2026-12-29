@@ -100,6 +100,19 @@ fn setup_replaces_the_app() {
 }
 
 #[test]
+fn the_last_page_of_setup_waits_for_a_first_clip() {
+    let (ctx, mut state) = (context(), FastRecUiState::for_tests());
+    state.snapshot.library.clips = vec![crate::ui::viewer::tests::clip(1)];
+    (state.first_run.again, state.first_run.step) = (true, 3);
+    let has = |out: &FullOutput, words: &str| texts(out).iter().any(|t| t == words);
+    let waiting = frame(&ctx, &mut state, vec![]);
+    assert!(has(&waiting, "Press this key now") && !has(&waiting, "Skip, the defaults are fine"));
+    state.snapshot.library.clips.push(crate::ui::viewer::tests::clip(2));
+    let saved = frame(&ctx, &mut state, vec![]);
+    assert!(has(&saved, "That was it. Your first clip is saved."));
+}
+
+#[test]
 fn f11_and_esc() {
     let (ctx, mut state) = (context(), FastRecUiState::for_tests());
     frame(&ctx, &mut state, key(Key::F11));
