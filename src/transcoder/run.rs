@@ -201,8 +201,8 @@ impl Job<'_> {
             }
         };
         let mut last = "No video encoder available".to_owned();
-        // What takes the place of a clip has to be done soon, a copy to look good.
-        let list = if self.stays { attempts(wanted) } else { careful_attempts(wanted) };
+        let quick = self.options.codec == CompressCodec::Auto;
+        let list = if quick { attempts(wanted) } else { careful_attempts(wanted) };
         for (backend, codec) in list {
             if self.force.backend.is_some_and(|b| backend < b) {
                 continue;

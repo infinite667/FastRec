@@ -56,7 +56,7 @@ fn quality(codec: CompressCodec, s: &CompressSource, w: u32, h: u32, fps: u32, b
 fn need(codec: CompressCodec, w: u32, h: u32, fps: u32) -> f64 {
     let full = match codec {
         CompressCodec::H264 => 3.2e6,
-        CompressCodec::Av1 => 2.0e6,
+        CompressCodec::Av1 => 1.5e6,
         _ => 2.2e6,
     };
     let pixels = f64::from(w) * f64::from(h) / (1920.0 * 1080.0);
@@ -91,8 +91,11 @@ fn scaled(s: &CompressSource, h: u32, codec: CompressCodec) -> (u32, u32) {
     (even(sw * k), even(sh * k))
 }
 
-fn audio_bps(total_bps: f64) -> u32 {
+/// AV1 leaves more for the sound: the picture hardly misses it.
+fn audio_bps(codec: CompressCodec, total_bps: f64) -> u32 {
     match total_bps {
+        t if codec == CompressCodec::Av1 && t >= 2.0e6 => 192_000,
+        t if codec == CompressCodec::Av1 && t >= 1.0e6 => 160_000,
         t if t >= 2.5e6 => 192_000,
         t if t >= 1.2e6 => 128_000,
         _ => 96_000,
@@ -119,7 +122,7 @@ pub(super) fn make_within(s: CompressSource, o: CompressOptions, has_audio: bool
         b => b as f64 * (secs / f64::from(s.full_secs.max(0.3))).min(1.0),
     };
     let aim = (limit * AIM).min(own);
-    let audio = if has_audio { audio_bps(aim * 8.0 / secs) } else { 0 };
+    let audio = if has_audio { audio_bps(codec, aim * 8.0 / secs) } else { 0 };
 
     let src_fps = s.fps.clamp(1, 480);
     let auto = |own: u32, steps: &[u32], chosen: u32| {
@@ -161,7 +164,7 @@ pub(super) fn make_full_size(s: CompressSource, o: CompressOptions, has_audio: b
         }
     }
     let secs = f64::from(s.secs.max(0.3));
-    let sound = if has_audio { audio_bps(f64::MAX) } else { 0 };
+    let sound = if has_audio { audio_bps(codec, f64::MAX) } else { 0 };
     let bytes = need(codec, width, height, lowest) * secs / 8.0 + other_bytes(secs, lowest, sound);
     let limit = limit.max(bytes / AIM);
     (plan(lowest, limit), limit)
@@ -200,7 +203,7 @@ pub(super) fn make_to_share(s: CompressSource, o: CompressOptions, has_audio: bo
 pub fn is_lean(s: CompressSource) -> bool {
     let secs = f64::from(s.secs.max(0.3));
     // Up to three sounds, and an encoder never hits the size exactly.
-    let sounds = other_bytes(secs, s.fps, 3 * audio_bps(f64::MAX));
+    let sounds = other_bytes(secs, s.fps, 3 * audio_bps(CompressCodec::H264, f64::MAX));
     let video = need(CompressCodec::H264, s.width, s.height, s.fps) * secs / 8.0;
     s.fps <= 30 && s.bytes as f64 <= (video + sounds) * 1.1
 }
@@ -298,6 +301,13 @@ mod tests {
         let (minute, allowed) = full_hd(60.0);
         assert_eq!((minute.fps, allowed == limit), (30, true), "a minute still fits Discord");
         assert!((30.0..40.0).contains(&(full_hd(120.0).1 / 1_048_576.0)), "two minutes");
+    }
+
+    #[test]
+    fn two_minutes_for_discord_look_good_in_av1() {
+        let p = make_to_share(clip(1920, 1080, 60, 120.0, 20.0), CompressOptions { codec: CompressCodec::Av1, ..auto(20) }, true, limit_bytes(20) as f64);
+        assert_eq!((p.height, p.fps, p.audio_bps), (1080, 30, 160_000));
+        assert!(p.quality > 0.7, "{p:?}");
     }
 
     #[test]

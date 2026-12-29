@@ -30,7 +30,8 @@ pub(crate) fn size_now_mb(clip: &ClipRecord, secs: f32) -> f64 {
 /// The choices saved from last time, for a limit of `mb`.
 pub(crate) fn saved_options(state: &FastRecUiState, mb: u32) -> CompressOptions {
     let c = &state.snapshot.config;
-    CompressOptions { max_mb: mb, height: c.sharing.height, fps: c.sharing.fps, codec: CompressCodec::Auto }
+    let codec = if c.sharing.best_quality { CompressCodec::Av1 } else { CompressCodec::H264 };
+    CompressOptions { max_mb: mb, height: c.sharing.height, fps: c.sharing.fps, codec }
 }
 
 /// How the result will look.
@@ -121,6 +122,10 @@ fn card(ctx: &egui::Context, state: &mut FastRecUiState, f: &ViewerFrame, anchor
                     tiles(ui, now_mb, &mut o.max_mb);
                     ui.add_space(space::MD);
                     custom_size(ui, &mut o.max_mb);
+                    if fastrec::codecs::there() {
+                        ui.add_space(space::SM);
+                        look(ui, &mut o.codec);
+                    }
                     more_options(ui, clip, &mut o);
                     ui.add_space(space::MD);
                     // Only a smaller picture or frame rate is worth doing then.
@@ -141,6 +146,7 @@ fn card(ctx: &egui::Context, state: &mut FastRecUiState, f: &ViewerFrame, anchor
         c.sharing.last_mb = o.max_mb;
         c.sharing.height = o.height;
         c.sharing.fps = o.fps;
+        c.sharing.best_quality = o.codec == CompressCodec::Av1;
         state.push_config_update(f.now_secs);
     }
     if go {
@@ -210,6 +216,21 @@ fn custom_size(ui: &mut Ui, mb: &mut u32) {
         }
         None => {}
     }
+}
+
+/// Sharper, or sure to play.
+fn look(ui: &mut Ui, codec: &mut CompressCodec) {
+    let kinds = [(CompressCodec::H264, "Plays everywhere"), (CompressCodec::Av1, "Best quality")];
+    let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_H), Sense::hover());
+    if let Some(picked) = segmented_in(ui, r, "compress_look", &kinds, *codec) {
+        *codec = picked;
+    }
+    let what = match codec {
+        CompressCodec::Av1 => "Much sharper, but older phones and TVs can't play it.",
+        _ => "For every phone, PC, TV and app.",
+    };
+    ui.add_space(space::XS);
+    ui.label(RichText::new(tr_ui(what)).font(text::caption()).color(color::TEXT_DIM));
 }
 
 /// "More options": picture size and frame rate. Out of the way until

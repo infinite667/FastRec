@@ -21,10 +21,13 @@ const LEFT_BEHIND: Duration = Duration::from_secs(6 * 60 * 60);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CompressCodec {
-    /// The best that plays on this PC, in Discord and in browsers.
+    /// The best that plays on this PC, in Discord and in browsers, and is made
+    /// quickly.
     Auto,
+    /// Plays everywhere. Takes its time, as does AV1.
     H264,
     Hevc,
+    /// Looks best at the same size.
     Av1,
 }
 

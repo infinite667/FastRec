@@ -1,6 +1,7 @@
 //! The right-click menus.
 
 use fastrec::ipc::ClipChange;
+use fastrec::transcoder::{CompressCodec, CompressOptions};
 use super::*;
 
 pub(in crate::ui) fn page_menus(ctx: &egui::Context, state: &mut FastRecUiState, now_secs: f64) {
@@ -76,7 +77,8 @@ pub(in crate::ui) fn copy_that_fits(state: &mut FastRecUiState, clip: &ClipRecor
     if !sharing.fit_copies || now_mb < f64::from(sharing.mb) {
         return false;
     }
-    let options = crate::ui::compress_options(state, sharing.mb);
+    // Somebody is about to paste it, so the quick way.
+    let options = CompressOptions { codec: CompressCodec::Auto, ..crate::ui::compress_options(state, sharing.mb) };
     state.start_compress(clip, options, trim, false, now_secs);
     true
 }

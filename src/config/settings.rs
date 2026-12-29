@@ -257,6 +257,8 @@ group! {
         last_mb: u32 = 20,
         height: u32 = 0,
         fps: u32 = 0,
+        /// Clips made smaller look their best (AV1), instead of playing everywhere (H.264).
+        best_quality: bool = false,
     }
 }
 

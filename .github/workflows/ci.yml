@@ -21,8 +21,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  codecs:
+    name: Encoders and AV1 player
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: made
+        with:
+          path: made
+          key: codecs-${{ hashFiles('codecs/**') }}
+      - name: Make FastRec-Codecs.dll
+        if: steps.made.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 nasm cmake ninja-build meson
+          bash codecs/build.sh made
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codecs
+          path: made
+          if-no-files-found: error
+
   check:
     name: Check & test (Windows x64)
+    needs: codecs
     if: github.event_name != 'schedule'
     runs-on: windows-latest
     steps:
@@ -51,6 +75,12 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -A clippy::all -D clippy::correctness -D clippy::suspicious
 
       # Formatting is not enforced yet: the current tree is not rustfmt-clean.
+      - name: Take the encoders
+        uses: actions/download-artifact@v4
+        with:
+          name: codecs
+          path: target/debug
+
       - name: Run tests
         run: cargo test --workspace --locked
 
@@ -59,7 +89,7 @@ jobs:
         run: |
           cargo build --locked
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item target/debug/fastrec.exe, target/debug/fastrec-recorder.exe dist
+          Copy-Item target/debug/fastrec.exe, target/debug/fastrec-recorder.exe, target/debug/FastRec-Codecs.* dist
           ./tools/get-inno-setup.ps1
           if ($LASTEXITCODE) { exit 1 }
           ./tools/setup.ps1

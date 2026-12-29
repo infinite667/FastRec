@@ -78,6 +78,8 @@ StatusUninstalling=Removing FastRec
 UninstalledAll=FastRec is removed. Your clips are still there.
 
 [Files]
+Source: "dist\FastRec-Codecs.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "dist\FastRec-Codecs.txt"; DestDir: "{app}"; Flags: ignoreversion
 ; The app last. Until then it is the old one, which offers the update again.
 Source: "dist\fastrec-recorder.exe"; DestDir: "{app}"; DestName: "FastRec-Recorder.exe"; Flags: ignoreversion
 Source: "dist\fastrec.exe"; DestDir: "{app}"; DestName: "FastRec.exe"; Flags: ignoreversion

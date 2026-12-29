@@ -69,4 +69,15 @@ $cross-gcc -O2 -Wall -Wextra -Werror -std=gnu11 -I"$here" -isystem svt/Source/AP
     -isystem dav1d-build/include -shared -static -s -Wl,--no-insert-timestamp \
     -o "$to/FastRec-Codecs.dll" "$here/encode.c" "$here/decode.c" \
     "$(find svt-build svt/Bin -name 'libSvtAv1Enc.a' | head -1)" x264/libx264.a "$(find dav1d-build -name 'libdav1d.a')"
+
+# Their licences go with it.
+{
+    echo "FastRec-Codecs.dll is made of three programs. Their sources, unchanged:"
+    grep -oE '(https|http)://[^ ]*(SVT-AV1|x264|dav1d)[^ ]*' "$here/build.sh" | sort -u
+    echo "How it is made: https://github.com/infinite667/FastRec/tree/main/codecs"
+    for part in svt/LICENSE.md svt/PATENTS.md dav1d/COPYING x264/COPYING; do
+        printf '\n\n========== %s ==========\n\n' "$part"
+        cat "$part"
+    done
+} > "$to/FastRec-Codecs.txt"
 sha256sum "$to/FastRec-Codecs.dll"

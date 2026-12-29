@@ -79,6 +79,7 @@ Confirm-That 'Setup ends well' ((Invoke-Program $setup '/SILENT /SUPPRESSMSGBOXE
 foreach ($name in 'FastRec.exe', 'FastRec-Recorder.exe') {
     Confirm-That "$name is there" ((Get-Item "$folder\$name" -ErrorAction SilentlyContinue).VersionInfo.FileVersion -eq $version)
 }
+Confirm-That 'the encoders are there' ((Test-Path "$folder\FastRec-Codecs.dll") -and (Test-Path "$folder\FastRec-Codecs.txt"))
 Confirm-That 'a desktop shortcut' (Test-Path $desktop)
 Confirm-That 'a Start menu shortcut' (Test-Path $startMenu)
 Confirm-That 'starts with Windows' ((Get-StartEntry) -eq "`"$folder\FastRec-Recorder.exe`"")
