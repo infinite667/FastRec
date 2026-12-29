@@ -567,7 +567,7 @@ fn speed_of_push_and_footage() {
 /// A buffer that has room for `memory` bytes and the rest on the drive.
 fn with_drive(memory: usize) -> (TestDir, std::sync::Mutex<CompressedRingBuffer>, Overflow) {
     let dir = TestDir::new("overflow");
-    let mut buffer = CompressedRingBuffer::new(60, Room { total: 1 << 30, memory });
+    let mut buffer = CompressedRingBuffer::new(60, Room { total: 1 << 30, memory, alone: memory });
     buffer.begin_stream(HD);
     let overflow = Overflow::new(dir.join("replay"));
     (dir, std::sync::Mutex::new(buffer), overflow)
@@ -642,6 +642,16 @@ fn without_a_drive_the_clip_gets_shorter_but_goes_on() {
 }
 
 #[test]
+fn without_a_drive_memory_may_hold_all_of_it() {
+    let (_dir, shared, _) = with_drive(2_000);
+    let mut b = shared.lock().unwrap();
+    b.set_budget(60, Room { total: 1 << 30, memory: 2_000, alone: 8_000 });
+    b.set_drive_ok(false);
+    play(&mut b, 0, 60);
+    assert!((6_000..=8_000).contains(&b.memory_bytes()), "{}", b.memory_bytes());
+}
+
+#[test]
 fn a_smaller_limit_keeps_the_footage() {
     const MB: usize = 1 << 20;
     let (_dir, shared, mut overflow) = with_drive(300 * MB);
@@ -651,9 +661,9 @@ fn a_smaller_limit_keeps_the_footage() {
         b.push(p);
     };
     let mut b = shared.lock().unwrap();
-    b.set_budget(600, Room { total: 1 << 30, memory: 300 * MB });
+    b.set_budget(600, Room { total: 1 << 30, memory: 300 * MB, alone: 300 * MB });
     (0..200).for_each(|n| push(&mut b, n));
-    b.set_budget(600, Room { total: 1 << 30, memory: 10 * MB });
+    b.set_budget(600, Room { total: 1 << 30, memory: 10 * MB, alone: 10 * MB });
     (200..230).for_each(|n| push(&mut b, n));
     assert!(b.drive_ok());
     assert_eq!(b.total_bytes(), 230 * MB);

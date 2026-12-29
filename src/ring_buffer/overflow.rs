@@ -1,5 +1,7 @@
 //! Footage that has no room in memory waits in files. They are Windows' own
 //! temporary kind: gone as soon as nobody needs them, also after a crash.
+//! While the PC has memory to spare Windows does not even write them to the
+//! drive; when a game needs that memory, it does.
 
 use super::{CompressedRingBuffer, PacketData};
 use std::fs::{File, OpenOptions};
@@ -89,6 +91,7 @@ impl Overflow {
 fn open(path: &Path) -> std::io::Result<File> {
     const DELETE_ON_CLOSE: u32 = 0x0400_0000;
     const NOT_INDEXED: u32 = 0x2000;
+    const TEMPORARY: u32 = 0x100;
     const SHARE_DELETE: u32 = 4;
     OpenOptions::new()
         .read(true)
@@ -96,7 +99,7 @@ fn open(path: &Path) -> std::io::Result<File> {
         .create(true)
         .truncate(true)
         .share_mode(SHARE_DELETE)
-        .attributes(NOT_INDEXED)
+        .attributes(NOT_INDEXED | TEMPORARY)
         .custom_flags(DELETE_ON_CLOSE)
         .open(path)
 }

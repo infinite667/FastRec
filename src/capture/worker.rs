@@ -29,6 +29,9 @@ pub(super) struct Quality {
     pub(super) fps: u32,
 }
 
+/// A clip begins with a key frame, so there has to be one this often.
+const LONGEST_WITHOUT_KEY: i64 = 2 * SECOND;
+
 /// The running thread. Dropping it stops and waits for it.
 pub(super) struct EncodeThread {
     jobs: Option<mpsc::SyncSender<EncodeJob>>,
@@ -69,6 +72,7 @@ impl EncodeThread {
             started: false,
             usual_size: 0.0,
             last_key: long_ago,
+            key_at: start_qpc,
             qp: quality.qp,
             measured_at: Instant::now(),
             measured_bytes: 0,
@@ -124,6 +128,8 @@ struct Worker {
     /// Average size of a packet that is not a key frame.
     usual_size: f64,
     last_key: Instant,
+    /// Time of the last key frame, or of the picture that is to become one.
+    key_at: i64,
     qp: u32,
     measured_at: Instant,
     measured_bytes: u64,
@@ -183,6 +189,9 @@ impl Worker {
     /// The next picture. Packets that get ready meanwhile are passed on.
     fn next_job(&mut self) -> Option<EncodeJob> {
         let usual = 10_000_000 / self.quality.fps.max(1) as i64;
+        // Packets are for the replay, so a few milliseconds do not matter, and
+        // some encoders keep the last one until the next picture anyway.
+        let mut pause = Duration::from_millis(1);
         let job = loop {
             if self.stop.load(Ordering::Acquire) {
                 return None;
@@ -191,9 +200,9 @@ impl Worker {
                 break self.jobs.recv().ok()?;
             }
             self.collect(usual);
-            match self.jobs.recv_timeout(Duration::from_millis(1)) {
+            match self.jobs.recv_timeout(pause) {
                 Ok(job) => break job,
-                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Timeout) => pause = (pause * 2).min(Duration::from_millis(8)),
                 Err(mpsc::RecvTimeoutError::Disconnected) => return None,
             }
         };
@@ -222,12 +231,15 @@ impl Worker {
     }
 
     fn submit(&mut self, job: &EncodeJob) -> bool {
-        if self.force_idr.swap(false, Ordering::AcqRel) {
+        // The encoder counts pictures, and of a still screen there are few.
+        let overdue = job.abs_pts - self.key_at >= LONGEST_WITHOUT_KEY;
+        if self.force_idr.swap(false, Ordering::AcqRel) || overdue {
             if let Some(api) = &self.api {
                 // SAFETY: plain calls into Media Foundation, here and below.
                 let _ = unsafe { api.SetValue(&CODECAPI_AVEncVideoForceKeyFrame, &VARIANT::from(1_u32)) };
             }
             self.last_key = Instant::now();
+            self.key_at = job.abs_pts;
         }
         if self.quality.constant && self.measured_at.elapsed() >= Duration::from_millis(500) {
             self.adjust_quality();
@@ -302,6 +314,7 @@ impl Worker {
         self.measured_frames += 1;
         if p.is_idr_keyframe {
             self.last_key = Instant::now();
+            self.key_at = self.key_at.max(p.pts_100ns);
             return;
         }
         let size = p.data.len() as f64;

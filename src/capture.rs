@@ -110,6 +110,7 @@ pub struct GpuCapturePipeline {
     /// The chosen resolution.
     preset: (u32, u32),
     grid: TimeGrid,
+    still: Still,
     pub active_codec: VideoCodec,
     pub width: u32,
     pub height: u32,
@@ -203,6 +204,7 @@ impl GpuCapturePipeline {
             upscale: source.upscale,
             preset,
             grid: TimeGrid::new(fps),
+            still: Still::default(),
             active_codec,
             width,
             height,
@@ -217,6 +219,11 @@ impl GpuCapturePipeline {
     /// Whether an encoder is running, also Windows' software one.
     pub fn has_hardware_encoder(&self) -> bool {
         !matches!(self.encoding.state, EncoderState::Missing)
+    }
+
+    /// Nothing has moved for a while, so looking less often is enough.
+    pub fn is_still(&self) -> bool {
+        self.still.0 >= self.fps
     }
 
     /// The next picture becomes a key frame.
@@ -258,7 +265,9 @@ impl GpuCapturePipeline {
         self.stage.seen_any
     }
 
-    /// A new picture, or the last one again: a steady rate needs one per tick.
+    /// A new picture, or the last one again. While something moves there is one
+    /// per tick; a still picture is repeated only now and then, as each time
+    /// costs the card and the processor the same as a new one.
     fn next_picture(&mut self) -> Option<Picture> {
         let stage = &mut self.stage;
         // SAFETY: `sources` and `stage` were made for the same device.
@@ -270,7 +279,14 @@ impl GpuCapturePipeline {
             self.other_card = Some(card);
             self.reinit_pending = true;
         }
-        new.flatten().or_else(|| self.stage.repeat())
+        let new = new.flatten();
+        // Measuring is about how much the encoder can take.
+        let still = new.is_none() && !self.upscale && !self.stage.has_spare();
+        let asked = self.encoding.force_idr.load(Ordering::Acquire);
+        if !self.still.wants_one(still, asked, self.grid.since_last(qpc_now_100ns()), self.fps) {
+            return None;
+        }
+        new.or_else(|| self.stage.repeat())
     }
 
     /// The video follows the source where it has to, which needs a new pipeline.
@@ -366,6 +382,30 @@ impl Encoding {
 
 // ---- Time ----
 
+/// How many pictures in a row were only the last one again.
+#[derive(Default)]
+struct Still(u32);
+
+impl Still {
+    /// Time between two pictures of something that does not move.
+    const EVERY: i64 = SECOND / 10;
+
+    /// Whether to send a picture now. `still`: it would be the last one again.
+    /// `asked`: somebody waits for one. `since`: time since the one before.
+    fn wants_one(&mut self, still: bool, asked: bool, since: i64, fps: u32) -> bool {
+        if !still {
+            self.0 = 0;
+            return true;
+        }
+        if self.0 < fps {
+            self.0 += 1;
+            return true;
+        }
+        // A bit early rather than a tick late.
+        asked || since >= Self::EVERY - SECOND / 200
+    }
+}
+
 /// Puts pictures on an exact grid of the frame rate, starting with the first.
 struct TimeGrid {
     fps: i64,
@@ -380,6 +420,11 @@ impl TimeGrid {
 
     fn duration(&self) -> i64 {
         SECOND / self.fps
+    }
+
+    /// Time since the last picture.
+    fn since_last(&self, now: i64) -> i64 {
+        self.start.map_or(i64::MAX, |start| now - start - self.time_of(self.slot))
     }
 
     /// Computed from the slot each time, so rounding never adds up.
@@ -425,6 +470,26 @@ mod tests {
             grid.place(start + SECOND + 166_666);
             assert_eq!(grid.slot, 122);
         }
+    }
+
+    #[test]
+    fn a_still_picture_is_sent_less_often() {
+        let (mut grid, mut still) = (TimeGrid::new(60), Still::default());
+        let mut sent = Vec::new();
+        // The screen stands still for three seconds, looked at 30 times each.
+        for tick in 0..240_i64 {
+            let now = if tick < 60 { tick * SECOND / 60 } else { SECOND + (tick - 60) * SECOND / 30 };
+            if still.wants_one(tick > 0, false, grid.since_last(now), 60) {
+                sent.push(grid.place(now).1);
+            }
+        }
+        let in_second = |n: i64| sent.iter().filter(|t| (n * SECOND..(n + 1) * SECOND).contains(*t)).count();
+        assert_eq!(in_second(0), 60, "at first as always");
+        assert!((9..=11).contains(&in_second(2)) && (9..=11).contains(&in_second(4)), "{} {}", in_second(2), in_second(4));
+        assert!(sent.windows(2).all(|pair| pair[0] < pair[1]));
+        assert!(still.wants_one(true, true, 0, 60), "a key frame is wanted");
+        assert!(still.wants_one(false, false, 0, 60), "something moves");
+        assert!(still.wants_one(true, false, 0, 60), "and the full rate is back");
     }
 
     #[test]

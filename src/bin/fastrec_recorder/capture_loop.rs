@@ -237,7 +237,12 @@ struct Capture {
     last_video: Instant,
     stall_limit: Duration,
     pace: Pacer,
+    /// Windows' clock ticks finer while this is there, which costs power.
+    fine_clock: Option<fastrec::win_ffi::TimerPeriodGuard>,
 }
+
+/// While nothing moves on the screen, it is looked at this often.
+const STILL_FPS: u32 = 30;
 
 /// Ends the sound thread together with the capture, also after a crash. The
 /// capture is then started again and would otherwise record all sound twice.
@@ -273,7 +278,6 @@ pub(super) fn run_capture_loop(core: &Arc<Mutex<DaemonCore>>, stop: &Arc<AtomicB
         move || run_overflow(&core, &sink, || stop.load(Ordering::Acquire) || over.load(Ordering::Acquire))
     });
 
-    let _timer = fastrec::win_ffi::TimerPeriodGuard::acquire_1ms();
     let mut capture = Capture {
         core: core.clone(),
         sink,
@@ -291,6 +295,7 @@ pub(super) fn run_capture_loop(core: &Arc<Mutex<DaemonCore>>, stop: &Arc<AtomicB
         last_video: Instant::now(),
         stall_limit: STALLED,
         pace: Pacer::new(60),
+        fine_clock: None,
     };
     let mut live: Option<Live> = None;
     while !stop.load(Ordering::Acquire) {
@@ -332,6 +337,7 @@ impl Capture {
     /// Nothing to capture. Footage of a game that was closed can be saved for
     /// a while.
     fn rest(&mut self, live: &Live) -> Option<Duration> {
+        self.fine_clock = None;
         let stopped = self.pipeline.take().is_some();
         if stopped {
             self.pace.restart();
@@ -382,7 +388,14 @@ impl Capture {
         self.encode_frame();
         self.follow_size(live);
         self.restart_if_stalled();
-        self.pace.set_fps(self.pipeline.as_ref().map_or(live.cfg.video.fps.as_u32(), |p| p.fps));
+        let still = self.pipeline.as_ref().is_some_and(GpuCapturePipeline::is_still);
+        let fps = self.pipeline.as_ref().map_or(live.cfg.video.fps.as_u32(), |p| p.fps);
+        self.pace.set_fps(if still { fps.min(STILL_FPS) } else { fps });
+        if still {
+            self.fine_clock = None;
+        } else if self.fine_clock.is_none() {
+            self.fine_clock = Some(fastrec::win_ffi::TimerPeriodGuard::acquire_1ms());
+        }
         self.pace.wait();
     }
 

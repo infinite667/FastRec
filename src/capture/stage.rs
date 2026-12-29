@@ -192,6 +192,11 @@ impl Stage {
         }
     }
 
+    /// Whether a new picture is still waiting for its turn.
+    pub(super) fn has_spare(&self) -> bool {
+        self.spare.as_ref().is_some_and(|spare| spare.waiting)
+    }
+
     /// Something to encode although the source gave nothing new.
     pub(super) fn repeat(&mut self) -> Option<Picture> {
         if let Some(tex) = self.spare.as_ref().filter(|s| s.waiting).map(|s| s.tex.clone()) {

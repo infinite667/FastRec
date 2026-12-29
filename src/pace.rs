@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use crate::win_ffi::{qpc_now_100ns, HighResTimer};
 
-/// Sleeps until shortly before each round is due, and spins the last bit: a
+/// Sleeps until each round is due. At high rates it spins the last bit: a
 /// Windows sleep ends up to a millisecond late.
 pub struct Pacer {
     timer: Option<HighResTimer>,
@@ -37,8 +37,9 @@ impl Pacer {
     /// Waits until the next round is due.
     pub fn wait(&mut self) {
         let due = self.next_due(qpc_now_100ns());
-        // Below 55 a little jitter does not show, so no spinning.
-        let spin = if self.fps >= 55 { self.late.clamp(800, 2_200) } else { 0 };
+        // At 60 and less that jitter does not show, and spinning is work for
+        // nothing: pictures get their exact time from the grid.
+        let spin = if self.fps > 75 { self.late.clamp(800, 2_200) } else { 0 };
         let before = qpc_now_100ns();
         let sleep = due - before - spin;
         if sleep > 500 {
