@@ -777,6 +777,12 @@ fn an_edit_ends_with_the_outro() {
         };
         let [r, g, b, _] = at(0.5, 0.1, 0.1);
         assert!(r > 150 && g < 80 && b < 80, "the clip: {r} {g} {b}");
+        let mut src = crate::transcoder::source::Source::open(&out, &crate::transcoder::source::probe(&out, 0.0).unwrap(), None, 0.0).unwrap();
+        while let Some(f) = src.next().unwrap() {
+            if let crate::transcoder::source::Pixels::Memory(d, ..) = src.pixels(&f).unwrap() {
+                eprint!("{}:{} ", f.pts_100ns / 10_000, d[(w * h / 10 + w / 10) as usize]);
+            }
+        }
         // Darker and darker, and gone after a third of a second.
         let red: Vec<u8> = (0..14).map(|n| at(0.95 + f64::from(n) * 0.04, 0.1, 0.1)[0]).collect();
         assert!(red.windows(2).all(|w| w[1] <= w[0].saturating_add(4)), "{red:?}");

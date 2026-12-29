@@ -27,13 +27,15 @@ pub struct Options {
     pub fps: u32,
     /// Constant quality, lower is better.
     pub quality: u8,
+    /// Bits per second to aim at instead; 0 = as many as the quality needs.
+    pub bps: u32,
     /// The FastRec outro after the end.
     pub outro: bool,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { codec: VideoCodec::H264, height: 0, fps: 0, quality: 22, outro: false }
+        Self { codec: VideoCodec::H264, height: 0, fps: 0, quality: 22, bps: 0, outro: false }
     }
 }
 
@@ -163,13 +165,14 @@ impl Job<'_> {
             height: size.1,
             fps: f64::from(fps),
             codec: self.codec,
-            rate: Rate::Quality(self.o.quality),
+            rate: if self.o.bps > 0 { Rate::Bitrate(self.o.bps) } else { Rate::Quality(self.o.quality) },
             audio_bps: 192_000,
             secs: self.whole_secs(),
             tune: None,
         };
         let mut out = VideoOut::open(to, settings, self.backend, self.gpu)?;
         let mut mixer = Mixer::new(p.clone(), 0.0);
+        mixer.fades = self.o.outro;
         let mut canvas = Canvas::new(p.clone(), size);
         // Other tracks and pictures: every frame is put together at an even
         // pace. Else the frames of the clips go through at their own times.

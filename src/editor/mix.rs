@@ -117,6 +117,13 @@ impl Voice {
     }
 }
 
+/// `left`: samples from the first of these to the end.
+fn fade(sound: &mut [f32], left: i64) {
+    for (i, v) in sound.iter_mut().enumerate() {
+        *v *= ((left - (i / 2) as i64) as f32 / FADE as f32).clamp(0.0, 1.0);
+    }
+}
+
 pub struct Mixer {
     project: Arc<Project>,
     /// Next sample to mix on the timeline, and the last one.
@@ -130,7 +137,12 @@ pub struct Mixer {
     layers: Vec<(usize, Voice)>,
     music: Vec<(usize, Voice)>,
     spans: Vec<(i64, i64)>,
+    /// The end goes quiet instead of breaking off, for the outro behind it.
+    pub(super) fades: bool,
 }
+
+/// So many samples long.
+const FADE: i64 = 8_640;
 
 /// Sound files are opened this long before they are needed.
 const EARLY: i64 = 24_000;
@@ -149,6 +161,7 @@ impl Mixer {
             layers: Vec::new(),
             music: Vec::new(),
             spans,
+            fades: false,
         }
     }
 
@@ -172,6 +185,9 @@ impl Mixer {
         self.mix_to((from + n + AHEAD as i64).min(self.end));
         let n = n as usize;
         self.limiter.run(&mut self.ahead, n);
+        if self.fades {
+            fade(&mut self.ahead[..n * 2], self.end - from);
+        }
         Some(self.ahead.drain(..n * 2).flat_map(|v| to_i16(v).to_le_bytes()).collect())
     }
 
@@ -249,5 +265,21 @@ impl Mixer {
             };
             self.music.push((i, voice));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_very_end_fades() {
+        let mut sound = [1.0; 8];
+        fade(&mut sound, FADE + 2);
+        assert_eq!(sound[..6], [1.0; 6]);
+        assert!(sound[6] < 1.0 && sound[6] == sound[7]);
+        let mut sound = [1.0; 4];
+        fade(&mut sound, 2);
+        assert!(sound[0] < 0.001 && sound[2] < sound[0]);
     }
 }

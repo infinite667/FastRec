@@ -184,7 +184,10 @@ fn add(clip: &Path, out: &Path, o: Options, progress: &AtomicU32, cancel: &Atomi
         let info = source::probe(clip, media.secs as f32)?;
         Stems::of(clip, &info.sound, media.secs, &|| cancel.load(Ordering::Acquire))
     };
-    render(&Project::new(media), out, Options { outro: true, ..o }, progress, cancel)?;
+    // As good as the clip, and hardly bigger: more would not make it better.
+    let size = std::fs::metadata(clip).map_or(0, |m| m.len());
+    let bps = (size as f64 * 8.0 / media.secs.max(0.1) * 1.1).clamp(1e6, 2e8) as u32;
+    render(&Project::new(media), out, Options { outro: true, bps, ..o }, progress, cancel)?;
     if stems.tracks.is_empty() {
         return Ok(());
     }
