@@ -169,7 +169,7 @@ pub(super) fn make_full_size(s: CompressSource, o: CompressOptions, has_audio: b
 
 /// For a copy that has to fit the limit. Its picture stays as large as it is, and
 /// the frame rate goes down to 30 before anything else, unless one of them was
-/// picked. Only where even that would be a blur everything gets smaller.
+/// picked. Only where even that would be a blur the picture gets smaller, step by step.
 pub(super) fn make_to_share(s: CompressSource, o: CompressOptions, has_audio: bool, limit: f64) -> Plan {
     /// Of what a clean picture needs.
     const BLUR: f64 = 0.4;
@@ -179,16 +179,20 @@ pub(super) fn make_to_share(s: CompressSource, o: CompressOptions, has_audio: bo
     let codec = if o.codec == CompressCodec::Auto { CompressCodec::Hevc } else { o.codec };
     let (width, height) = scaled(&s, 0, codec);
     let own = s.fps.clamp(1, 480);
-    let mut last = None;
-    for fps in [own, 60, 30].into_iter().filter(|fps| *fps <= own) {
-        let plan = make_within(s, CompressOptions { height: width.min(height), fps, ..o }, has_audio, limit);
-        let share = f64::from(plan.video_bps) / need(codec, width, height, fps);
+    let try_at = |h: u32, fps| {
+        let plan = make_within(s, CompressOptions { height: h, fps, ..o }, has_audio, limit);
+        (plan, f64::from(plan.video_bps) / need(codec, plan.width, plan.height, fps))
+    };
+    let short = width.min(height);
+    for fps in [own, 60].into_iter().filter(|fps| *fps <= own) {
+        let (plan, share) = try_at(short, fps);
         if share >= 1.0 {
             return plan;
         }
-        last = (share >= BLUR).then_some(plan);
     }
-    last.unwrap_or_else(|| make_within(s, o, has_audio, limit))
+    let heights = std::iter::once(short).chain(HEIGHTS.into_iter().filter(|h| *h < short));
+    let mut plans = heights.map(|h| try_at(h, own.min(30)));
+    plans.find(|(_, share)| *share >= BLUR).map_or_else(|| make_within(s, o, has_audio, limit), |(plan, _)| plan)
 }
 
 /// Whether a clip has hardly more bytes than [`make_full_size`] would give it,
@@ -309,6 +313,7 @@ mod tests {
         }
         assert_eq!(plan(1080, 60.0, 10), (1080, 30));
         assert_eq!(plan(2160, 60.0, 50), (2160, 30));
+        assert_eq!(plan(1440, 75.0, 10), (1080, 30), "the next size, not a tiny one");
         assert!(plan(1080, 900.0, 20).0 < 720, "a quarter of an hour");
     }
 
