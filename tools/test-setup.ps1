@@ -111,7 +111,11 @@ Confirm-That 'Setup goes on by itself' ((Invoke-Program $setup "--dir `"$folder`
 Confirm-That 'it waited for the hidden window' $hidden.HasExited
 Confirm-That 'a new recorder runs' (Wait-Until { $now = Get-Recorder; $now -and $now.Id -ne $before })
 
-Write-Host 'Removing'
+# It starts a recorder a moment after Setup looked for one.
+Write-Host 'Removing while the window is only just opening'
+Get-Process fastrec* | Stop-Process -Force
+Confirm-That 'nothing runs before' (Wait-Until { -not (Get-Process fastrec*) })
+Start-Process "$folder\FastRec.exe"
 Confirm-That 'it ends well' ((Invoke-Program "$folder\unins000.exe" '/SILENT /SUPPRESSMSGBOXES') -eq 0)
 Confirm-That 'the folder is gone' (Wait-Until { -not (Test-Path $folder) })
 Confirm-That 'nothing runs' (-not (Get-Process fastrec*))

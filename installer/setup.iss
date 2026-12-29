@@ -291,13 +291,57 @@ begin
   until Result or Asked or (Tries = 0);
 end;
 
-{ The window goes first, as it would start a new recorder. The recorder saves
-  what it works on. }
-function CloseFastRec: Boolean;
+{ Windows lets nobody write into a program that runs. }
+function RunsFrom(Name: String): Boolean;
+var
+  Stream: TFileStream;
 begin
-  Result := CloseOne(WindowRuns, 10);
-  if Result then
-    Result := CloseOne(RecorderRuns, 120);
+  Result := False;
+  if FileExists(Name) then
+    try
+      Stream := TFileStream.Create(Name, fmOpenReadWrite or fmShareDenyNone);
+      Stream.Free;
+    except
+      Result := True;
+    end;
+end;
+
+{ Whether nothing runs from this folder, after at most a second. }
+function IsQuiet(Folder: String): Boolean;
+var
+  Left: Integer;
+begin
+  Left := 10;
+  repeat
+    Result := not RunsFrom(AddBackslash(Folder) + 'FastRec.exe') and not RunsFrom(AddBackslash(Folder) + 'FastRec-Recorder.exe');
+    if not Result then begin
+      if Closing <> nil then
+        Closing.Animate;
+      Sleep(100);
+    end;
+    Left := Left - 1;
+  until Result or (Left = 0);
+end;
+
+{ The window goes first, as it would start a new recorder. The recorder saves
+  what it works on. A window that is only just opening has no mutex yet and
+  starts a recorder a moment later, so this goes on until nothing runs. A virus
+  scanner can hold the files as well, so it does not go on for ever. }
+function CloseFastRec(Folder: String): Boolean;
+var
+  Tries: Integer;
+  Quiet: Boolean;
+begin
+  Tries := 10;
+  repeat
+    Quiet := False;
+    Result := CloseOne(WindowRuns, 10);
+    if Result then
+      Result := CloseOne(RecorderRuns, 120);
+    if Result then
+      Quiet := IsQuiet(Folder);
+    Tries := Tries - 1;
+  until Quiet or not Result or (Tries = 0);
   if Result then
     Result := IsGone(HiddenWindowRuns, 22);
 end;
@@ -340,7 +384,7 @@ end;
 
 procedure RemoveTask(Folder: String);
 begin
-  if HasTask(Folder) and CloseFastRec then
+  if HasTask(Folder) and CloseFastRec(Folder) then
     try
       AllTasks.DeleteTask(StartName, 0);
     except
@@ -479,7 +523,7 @@ begin
     try
       if HasTask(WizardDirValue) then
         ReplaceTask(WizardDirValue);
-      if not CloseFastRec then
+      if not CloseFastRec(WizardDirValue) then
         Result := StillRuns;
     finally
       Closing.Hide;
@@ -569,7 +613,7 @@ begin
   if CurUninstallStep = usUninstall then begin
     if EditsPicture then
       Problem := EditorIsOpen
-    else if not CloseFastRec then
+    else if not CloseFastRec(ExpandConstant('{app}')) then
       Problem := StillRuns;
     if Problem <> '' then begin
       SuppressibleMsgBox(Problem, mbError, MB_OK, IDOK);
