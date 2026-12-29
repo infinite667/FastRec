@@ -88,6 +88,8 @@ pub(super) fn frame_for(
     let gain = if sound { state.player.volume.clamp(0.0, 1.0) } else { 0.0 };
     let same_clip = state.pages.hover.as_ref().is_some_and(|h| h.clip_id == clip.id);
     if !same_clip {
+        // By the time it rests long enough, most of this is done.
+        fastrec::player::prewarm_device();
         state.pages.hover = Some(HoverPlay {
             clip_id: clip.id,
             since: Instant::now(),

@@ -47,9 +47,30 @@ enum Trying {
 const PAGES: [Page; 0] = [];
 
 /// Newest first. Only what somebody notices.
-const NEWS: [News; 10] = [
+const NEWS: [News; 13] = [
     News {
-        version: "1.2.1",
+        version: "1.3.0",
+        icon: icons::QUALITY,
+        title: "More FPS while you play",
+        text: "Clips are compressed after the game, or once you switch to another window.",
+        at: Some(NavTab::Settings),
+    },
+    News {
+        version: "1.3.0",
+        icon: icons::GAMES,
+        title: "League of Legends",
+        text: "FastRec records the match now, not the client before it.",
+        at: None,
+    },
+    News {
+        version: "1.3.0",
+        icon: icons::WINDOW,
+        title: "A lighter window",
+        text: "It opens faster and needs far less memory.",
+        at: None,
+    },
+    News {
+        version: "1.3.0",
         icon: icons::COMPRESS,
         title: "Compressed clips always play",
         text: "They no longer need an extension from the Microsoft Store.",

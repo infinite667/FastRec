@@ -1,7 +1,7 @@
 //! Says once that the chosen picture settings are too much for the encoder.
 
 use crate::ui::{style::float_shadow, tr_ui};
-use eframe::egui::{
+use egui::{
     self, vec2, Align, Align2, Area, Frame, Id, Layout, Margin, Order, Rect, RichText, Rounding,
     Sense,
 };

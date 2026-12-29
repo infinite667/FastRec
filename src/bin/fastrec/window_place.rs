@@ -85,9 +85,9 @@ pub struct Monitor {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StartPlace {
-    /// Points at the scale of the main screen, which is what eframe goes by.
+    /// Points at the scale of the main screen, which is what egui goes by.
     pub size: [f32; 2],
-    /// The exact place, when one was saved. eframe cannot be told about it: it
+    /// The exact place, when one was saved. egui cannot be told about it: it
     /// does not know the scale of the screen the window will be on.
     pub exact: Option<PxRect>,
     /// Then the place is where the window goes when it is restored.

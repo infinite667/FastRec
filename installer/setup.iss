@@ -80,8 +80,9 @@ Source: "dist\fastrec-recorder.exe"; DestDir: "{app}"; DestName: "FastRec-Record
 Source: "dist\fastrec.exe"; DestDir: "{app}"; DestName: "FastRec.exe"; Flags: ignoreversion
 
 [Icons]
-Name: "{autodesktop}\FastRec"; Filename: "{app}\FastRec.exe"; WorkingDir: "{app}"; Check: OnDesktop
-Name: "{autoprograms}\FastRec\FastRec"; Filename: "{app}\FastRec.exe"; WorkingDir: "{app}"; Check: InStartMenu
+; The name is TASKBAR_NAME in src/bin/fastrec/app.rs.
+Name: "{autodesktop}\FastRec"; Filename: "{app}\FastRec.exe"; WorkingDir: "{app}"; AppUserModelID: "infinite667.FastRec"; Check: OnDesktop
+Name: "{autoprograms}\FastRec\FastRec"; Filename: "{app}\FastRec.exe"; WorkingDir: "{app}"; AppUserModelID: "infinite667.FastRec"; Check: InStartMenu
 
 [Registry]
 ; The same entry as the switch in FastRec's settings makes.

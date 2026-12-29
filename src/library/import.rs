@@ -158,7 +158,6 @@ fn real_path(path: &Path) -> PathBuf {
 fn known_places() -> Vec<(&'static str, PathBuf)> {
     let below = |variable: &str, rest: &str| Some(PathBuf::from(env::var_os(variable)?).join(rest));
     let mut places: Vec<(&'static str, PathBuf)> = [
-        ("Rewarp", below("USERPROFILE", r"Videos\Rewarp")),
         ("Medal.tv", below("USERPROFILE", r"Videos\Medal")),
         ("NVIDIA ShadowPlay", below("USERPROFILE", r"Videos\NVIDIA")),
         (

@@ -39,7 +39,7 @@ pub(crate) use viewer::swap::ClipSwap;
 // these names from here.
 use crate::art::{paint_empty_thumb_surface, paint_rounded_image};
 use crate::state::FastRecUiState;
-use eframe::egui::{
+use egui::{
     self, Align, Color32, CursorIcon, FontId, Id, Key, Layout, Margin, Order, Pos2, Rect, Response,
     RichText, Rounding, Sense, Shadow, Stroke, TextureOptions, Ui, Vec2, ViewportCommand,
 };

@@ -24,7 +24,7 @@ does the same.
 - **Clips after the fact:** the last 15 seconds to 30 minutes, or a recording from start to stop
 - **Games and everything else:** leave the game for a Discord call or the browser, and FastRec records the screen you are on. Go back, and it records the game
 - **Up to 4K at 60 fps:** 720p, 1080p, 1440p, 4K or what your screen has, with 30, 60 or 120 fps
-- **Fits Discord:** new clips are compressed to 20 MB right after you save them. Or pick 10, 50 or 100 MB, or keep the full size
+- **Fits Discord:** new clips are compressed to 20 MB after the game or as soon as you leave it. Or pick 10, 50 or 100 MB, or keep the full size
 - **Light:** your graphics card does the recording. Close the window, and only a small recorder stays. The replay keeps 24 MB in memory and the rest in temporary files
 - **Library:** sorted by game, with folders, favorites, search and a Trash
 - **Player and editor:** trim, several tracks, text, music, pictures, drawings, speed and colors
@@ -70,16 +70,6 @@ files when no game is in front. Those files delete themselves, and nothing becom
 until you press the key. If you would rather record games only,
 choose **Settings > Clips > What to record > Games**.
 
-## Where it comes from
-
-FastRec is a **changed version of [Rewarp](https://github.com/reqonn/Rewarp) by reqonn**, based on Rewarp
-2.5.6. The recorder, the library and the editors are Rewarp's work, and FastRec would not
-exist without them. Rewarp is inspired by [Rewind](https://github.com/BioBuch/Rewind) by BioBuch and has
-parts of it. FastRec is a separate project: please report its bugs here, not there.
-
-New in FastRec: recording that follows you to any window, the dial and the whole look, copies
-that fit Discord, updates that install themselves, and smaller clips by default.
-
 ## Build it
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) shows how the parts fit
@@ -87,5 +77,5 @@ together, [DESIGN.md](DESIGN.md) what it should look like.
 
 ## License
 
-[GPL v3](LICENSE) with the [extra terms](NOTICE.md) of Rewarp: keep the credit, say that it is
-changed, use your own name and logo.
+[GPL v3](LICENSE) with [extra terms](NOTICE.md). FastRec is a changed version of
+[Rewarp](https://github.com/reqonn/Rewarp) by reqonn.

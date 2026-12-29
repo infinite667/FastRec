@@ -3,7 +3,7 @@
 pub use fastrec::scripted::{window_pos, Script};
 
 pub fn boot_mark(_: &str) {}
-pub fn frame_mark(_: &egui::Context, _: &eframe::Frame) {}
+pub fn frame_mark(_: &egui::Context, _: std::time::Duration) {}
 pub fn logging() -> bool { false }
 pub fn steady() -> bool { false }
 pub fn v_sync() -> bool { true }

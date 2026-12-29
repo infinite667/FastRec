@@ -2,7 +2,7 @@
 //! are sharp and equally heavy at every display scale.
 
 use super::tr_ui;
-use eframe::egui::{
+use egui::{
     pos2, vec2, Color32, Pos2, Rect, Response, Rounding, Sense, Stroke, Ui, WidgetInfo, WidgetType,
 };
 use fastrec::ui_kit::theme::{color, radius};

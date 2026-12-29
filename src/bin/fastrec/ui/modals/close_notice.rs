@@ -1,7 +1,7 @@
 use super::button_row;
 use crate::state::FastRecUiState;
 use crate::ui::{closing, tr_ui};
-use eframe::egui::{self, Id, RichText, Ui};
+use egui::{self, Id, RichText, Ui};
 use fastrec::ui_kit::theme::{color, space, text};
 use fastrec::ui_kit::{modal, Button, Toggle};
 

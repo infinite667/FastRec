@@ -116,7 +116,10 @@ Shared by all three binaries.
   `pages/projects.rs`), `photo.rs` + `photo/` (the photo editor), `modals.rs`
   (dialogs), `toast.rs` and `import.rs`.
 - `art.rs`: small pieces of painting that several pages share.
-- `app.rs`: opens the window; `window_place` puts it where it was; `dev` has the
+- `host.rs`: the window as Windows sees it. Hands events to egui and draws with
+  Direct3D 11 (`host/painter.rs`, shaders in `host/ui.hlsl`). No OpenGL: its
+  driver takes a lot of memory and flickers on some cards.
+- `app.rs`: what happens around each frame; `window_place` puts the window where it was; `dev` has the
   switches for scripted checks in debug builds or with the Cargo feature `dev`.
   The same guard applies to `scripted` in the library.
 

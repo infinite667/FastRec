@@ -1,7 +1,7 @@
 //! The About page: version, updates, where to find us and who made it.
 
 use egui::Ui;
-use fastrec::ui_kit::theme::color;
+use fastrec::ui_kit::theme::{color, space, text};
 use fastrec::ui_kit::{Button, Toggle};
 use fastrec::updater::{open_url, CURRENT_VERSION, HOME_PAGE_URL};
 
@@ -10,9 +10,8 @@ use crate::state::{FastRecUiState, UpdateStatus};
 use crate::ui::pages::whats_new::WhatsNew;
 use crate::ui::tr_ui;
 
-/// What FastRec is made from. The license asks for this link, see NOTICE.md.
-const REWARP: &str = "https://github.com/reqonn/Rewarp";
-const REWIND: &str = "https://github.com/BioBuch/Rewind";
+/// The license asks for this link here and in the README, see NOTICE.md.
+const MADE_FROM: &str = "https://github.com/reqonn/Rewarp";
 
 pub(super) fn updates(ui: &mut Ui, state: &mut FastRecUiState) {
     card(ui, "Updates", |ui| {
@@ -74,20 +73,20 @@ pub(super) fn links(ui: &mut Ui) {
     });
 }
 
-/// With the credit the license asks for, see NOTICE.md.
 pub(super) fn credits(ui: &mut Ui) {
     let page = |file: &str| format!("{HOME_PAGE_URL}/blob/main/{file}");
-    card(ui, "Credits", |ui| {
-        link(ui, "FastRec", "A changed version of Rewarp, with its own look.", "Source code", HOME_PAGE_URL);
-        divider(ui);
-        link(ui, "Rewarp by reqonn", "FastRec is built from its code.", "Open", REWARP);
-        divider(ui);
-        link(ui, "Rewind by BioBuch", "Rewarp is inspired by it and has parts of it.", "Open", REWIND);
+    card(ui, "About FastRec", |ui| {
+        link(ui, "FastRec", "Everything it is made of is open.", "Source code", HOME_PAGE_URL);
         divider(ui);
         link(ui, "License", "Free software under the GPL v3, without warranty.", "Open", &page("NOTICE.md"));
         divider(ui);
         link(ui, "Privacy", "Your clips stay on your PC.", "Open", &page("docs/PRIVACY.md"));
     });
+    ui.add_space(space::SM);
+    let line = egui::RichText::new(tr_ui("A changed version of Rewarp by reqonn")).font(text::caption()).color(color::TEXT_DIM);
+    if ui.add(egui::Label::new(line).sense(egui::Sense::click())).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+        open_url(MADE_FROM);
+    }
 }
 
 fn link(ui: &mut Ui, title: &str, about: &str, button: &str, url: &str) {

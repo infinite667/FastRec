@@ -3,7 +3,7 @@
 use super::tr_ui;
 use crate::art::paint_rounded_image;
 use crate::state::FastRecUiState;
-use eframe::egui::{
+use egui::{
     self, pos2, text::LayoutJob, vec2, Align, Align2, Area, Color32, Id, Order, Painter, Pos2,
     Rect, Rounding, Sense, TextureHandle,
 };

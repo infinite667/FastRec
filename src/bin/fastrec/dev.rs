@@ -61,13 +61,13 @@ pub fn boot_mark(step: &str) {
 
 /// Notes when a frame begins and how long the one before took to make, in ms
 /// (`FASTREC_DEV_FRAMES`).
-pub fn frame_mark(ctx: &eframe::egui::Context, frame: &eframe::Frame) {
+pub fn frame_mark(ctx: &egui::Context, took: std::time::Duration) {
     use std::io::Write;
     use std::sync::{Mutex, OnceLock};
     static OUT: OnceLock<Option<Mutex<std::io::BufWriter<std::fs::File>>>> = OnceLock::new();
     let out = OUT.get_or_init(|| Some(Mutex::new(std::io::BufWriter::new(std::fs::File::create(var("FASTREC_DEV_FRAMES")?).ok()?))));
     if let Some(Ok(mut f)) = out.as_ref().map(Mutex::lock) {
-        let took = frame.info().cpu_usage.unwrap_or(0.0) * 1000.0;
+        let took = took.as_secs_f32() * 1000.0;
         let _ = writeln!(f, "{:.2} {took:.2}", ctx.input(|i| i.time) * 1000.0);
         let _ = f.flush();
     }

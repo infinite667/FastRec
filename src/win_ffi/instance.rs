@@ -47,6 +47,32 @@ pub fn become_the_window() -> bool {
     false
 }
 
+/// Tells a new window that the old one is about to end.
+const AGAIN: &str = "--again";
+
+/// Starts the program anew. To be called when this one is about to end.
+pub fn open_the_window_again() {
+    let started = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).arg(AGAIN).spawn());
+    if let Err(e) = started {
+        crate::log::warn("window", &format!("the app did not open again: {e}"));
+    }
+}
+
+/// Gives the window that started this one the time to end.
+pub fn wait_for_the_old_window(args: &[String]) {
+    let begun = std::time::Instant::now();
+    while args.iter().any(|arg| arg == AGAIN) && is_fastrec_ui_open() && begun.elapsed().as_secs() < 10 {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+/// Windows with the same name share a button in the taskbar. To be called
+/// before the first window is made.
+pub fn name_for_taskbar(name: PCWSTR) {
+    // SAFETY: the name is a constant with an end.
+    let _ = unsafe { windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(name) };
+}
+
 /// Pass the foreground permission from the click or launch to this process.
 pub fn allow_foreground(pid: u32) {
     let _ = unsafe { AllowSetForegroundWindow(pid) };

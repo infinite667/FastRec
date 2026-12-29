@@ -2,7 +2,7 @@
 
 use crate::ui::style::float_shadow;
 use crate::ui::{pages, tr_ui};
-use eframe::egui::{
+use egui::{
     self, pos2, vec2, Area, Color32, FontId, Galley, Id, Order, Painter, Rect, Rounding, Sense, Ui,
 };
 use fastrec::ui_kit::theme::{color, radius, space, text};

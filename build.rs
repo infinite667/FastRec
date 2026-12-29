@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const COPYRIGHT: &str = "Copyright 2026 reqonn, BioBuch, infinite667 and contributors. GPL-3.0-only";
-const COMMENTS: &str = "Open-source game and desktop clipper (GPL-3.0). A changed version of Rewarp";
+const COMMENTS: &str = "Open-source game and desktop clipper (GPL-3.0)";
 
 /// Each binary with the description Windows shows for it.
 const BINARIES: [(&str, &str); 2] = [("fastrec", "FastRec"), ("fastrec-recorder", "FastRec Recorder")];

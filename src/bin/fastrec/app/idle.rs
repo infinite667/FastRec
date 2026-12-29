@@ -3,7 +3,7 @@
 /// Then the pictures for the next frames go.
 const QUIET_SECS: f64 = 4.0;
 /// Then the graphics device goes, and all that the window only needed once.
-const REST_SECS: f64 = 60.0;
+const REST_SECS: f64 = 20.0;
 
 #[derive(Default)]
 pub struct Idle {
@@ -26,17 +26,13 @@ pub enum IdleStep {
     /// Comes once per quiet time, with the seconds until `Rest`.
     Free(f64),
     Rest,
-    /// Somebody is back after a rest.
-    Wake,
 }
 
 impl Idle {
     pub fn step(&mut self, now: f64, used: bool, clip_open: bool) -> IdleStep {
         if used || clip_open {
             self.last_use = now;
-            if std::mem::take(&mut self.freed) == Freed::All {
-                return IdleStep::Wake;
-            }
+            self.freed = Freed::Nothing;
         }
         if clip_open {
             return IdleStep::Nothing;
@@ -67,20 +63,21 @@ mod tests {
         let mut idle = Idle::default();
         assert_eq!(idle.step(1.0, true, false), IdleStep::LookAgainIn(4.0));
         assert_eq!(idle.step(4.0, false, false), IdleStep::LookAgainIn(1.0));
-        assert_eq!(idle.step(5.0, false, false), IdleStep::Free(56.0));
+        assert_eq!(idle.step(5.0, false, false), IdleStep::Free(16.0));
         assert_eq!(idle.step(6.0, true, false), IdleStep::LookAgainIn(4.0));
-        assert_eq!(idle.step(10.0, false, false), IdleStep::Free(56.0));
+        assert_eq!(idle.step(10.0, false, false), IdleStep::Free(16.0));
     }
 
     #[test]
-    fn rests_after_a_minute_and_wakes_on_the_first_touch() {
+    fn rests_once_and_again_after_the_next_use() {
         let mut idle = Idle::default();
-        assert_eq!(idle.step(5.0, false, false), IdleStep::Free(55.0));
-        assert_eq!(idle.step(20.0, false, false), IdleStep::LookAgainIn(40.0));
-        assert_eq!(idle.step(60.0, false, false), IdleStep::Rest);
+        assert_eq!(idle.step(5.0, false, false), IdleStep::Free(15.0));
+        assert_eq!(idle.step(12.0, false, false), IdleStep::LookAgainIn(8.0));
+        assert_eq!(idle.step(20.0, false, false), IdleStep::Rest);
         assert_eq!(idle.step(900.0, false, false), IdleStep::Nothing);
-        assert_eq!(idle.step(901.0, true, false), IdleStep::Wake);
-        assert_eq!(idle.step(902.0, false, false), IdleStep::LookAgainIn(3.0));
+        assert_eq!(idle.step(901.0, true, false), IdleStep::LookAgainIn(4.0));
+        assert_eq!(idle.step(905.0, false, false), IdleStep::Free(16.0));
+        assert_eq!(idle.step(921.0, false, false), IdleStep::Rest);
     }
 
     #[test]

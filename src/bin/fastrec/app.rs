@@ -1,4 +1,4 @@
-//! The eframe side: opening the window, what happens around each frame, and
+//! Opening the window, what happens around each frame, and
 //! saving on exit. What is inside the window is in `ui`.
 
 mod idle;
@@ -7,15 +7,21 @@ mod pace;
 use crate::state::FastRecUiState;
 use crate::ui::pages::{send_logs::SendLogs, whats_new::WhatsNew};
 use crate::window_place::{self, Left, PxRect, Settled, StartPlace};
-use crate::{dev, ui, Role};
-use eframe::egui::{self, ViewportCommand};
+use crate::{dev, host, ui, Role};
+use egui::ViewportCommand;
 use idle::{Idle, IdleStep};
 use fastrec::config::{AppConfig, WindowSettings};
 use fastrec::health::{self, Frames};
 use fastrec::ipc::Request;
 use fastrec::{player, screen, win_ffi};
 use std::sync::atomic::Ordering;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+use windows::core::{w, PCWSTR};
+
+/// The windows of FastRec are one button in the taskbar. Its own name for them
+/// also makes Windows show the icon the window has: for programs without one it
+/// keeps the icon it once saw at that place, whatever an update changed.
+const TASKBAR_NAME: PCWSTR = w!("infinite667.FastRec");
 
 pub const TITLE: &str = "FastRec";
 /// Another one than the app's, which is looked for by its title.
@@ -26,11 +32,14 @@ const PHOTO_SIZE: [f32; 2] = [1320.0, 840.0];
 /// How long closing waits for the recorder to take the last changes.
 const LAST_CHANGES: Duration = Duration::from_secs(8);
 
+/// A window that ran this long can be expected to do so again.
+const WORKED: Duration = Duration::from_secs(30);
+
 /// Windows may still adjust the window while it appears, so its place is
 /// checked during this many frames.
 const PLACING_FRAMES: u32 = 3;
 
-/// The first is drawn before eframe shows the window. The second is on the
+/// The first is drawn before the window is shown. The second is on the
 /// screen for sure.
 const UNSEEN_FRAMES: u32 = 2;
 
@@ -39,6 +48,7 @@ const FRAME_MARKS: [&str; 4] =
 
 pub fn run(role: Role, scripted: bool, setup_step: Option<usize>) {
     let for_photo = matches!(role, Role::Photo(_));
+    win_ffi::name_for_taskbar(TASKBAR_NAME);
     let place = match for_photo {
         true if scripted => StartPlace { size: dev::window_size().unwrap_or(PHOTO_SIZE), ..StartPlace::DEFAULT },
         true => StartPlace::in_the_middle(PHOTO_SIZE, win_ffi::pointer_place(), &window_place::present_monitors()),
@@ -46,31 +56,20 @@ pub fn run(role: Role, scripted: bool, setup_step: Option<usize>) {
     };
     let title = if for_photo { PHOTO_TITLE } else { TITLE };
     dev::boot_mark("settings read");
-    let icon =
-        egui::IconData { rgba: fastrec::app_icon::render_icon_rgba(256), width: 256, height: 256 };
-    dev::boot_mark("icon drawn");
 
-    let options = eframe::NativeOptions {
-        event_loop_builder: Some(Box::new(|builder| {
-            use winit::platform::windows::EventLoopBuilderExtWindows;
-            builder.with_msg_hook(|msg| {
-                // SAFETY: winit supplies a Win32 MSG valid during the hook.
-                let msg = unsafe { &*msg.cast::<windows::Win32::UI::WindowsAndMessaging::MSG>() };
-                ui::hotkey_capture::message(msg);
-                false
-            });
-        })),
-        viewport: viewport(place.size).with_title(title).with_icon(icon),
-        vsync: dev::v_sync(),
-        ..Default::default()
+    let options = host::Options {
+        window: viewport(place.size).with_title(title),
+        in_step: dev::v_sync(),
+        message: ui::hotkey_capture::message,
     };
-    let opened = eframe::run_native(
-        title,
-        options,
-        Box::new(move |cc| Ok(Box::new(App::new(&cc.egui_ctx, role, place, scripted, setup_step)))),
-    );
-    if let Err(error) = opened {
-        fastrec::log::info("ui", &format!("the window could not open: {error}"));
+    let begun = Instant::now();
+    if let Err(error) = host::run(options, move |ctx| App::new(ctx, role, place, scripted, setup_step)) {
+        fastrec::log::info("ui", &format!("the window could not go on: {error}"));
+        // Mostly the graphics driver was updated or started again. Not when it
+        // failed right away, or it would never end.
+        if !for_photo && !scripted && begun.elapsed() > WORKED {
+            fastrec::win_ffi::open_the_window_again();
+        }
         std::process::exit(1);
     }
 }
@@ -88,7 +87,7 @@ fn start_place(scripted: bool) -> StartPlace {
     }
 }
 
-/// The smallest size is not set here: eframe would work it out with the scale
+/// The smallest size is not set here: egui would work it out with the scale
 /// of the main screen, whichever screen the window is on.
 fn viewport(size: [f32; 2]) -> egui::ViewportBuilder {
     let mut viewport = egui::ViewportBuilder::default()
@@ -135,10 +134,9 @@ impl App {
         scripted: bool,
         setup_step: Option<usize>,
     ) -> Self {
-        dev::boot_mark("window and OpenGL");
+        dev::boot_mark("window and Direct3D");
         ctx.set_fonts(fastrec::ui_kit::fonts::definitions());
         ui::install_style(ctx);
-        player::prewarm_device();
         let repaint = ctx.clone();
         screen::watch(move || repaint.request_repaint());
         dev::boot_mark("fonts");
@@ -246,7 +244,7 @@ impl App {
     }
 
     /// Saves the place while the window runs, too: when the PC is shut down
-    /// there is no `on_exit`.
+    /// `leave` is not called.
     fn keep_place(&mut self, now: f64) {
         self.look_where_it_is();
         let ours = self.script.is_none() && !self.for_photo && self.state.link.answered;
@@ -275,7 +273,8 @@ impl App {
         }
     }
 
-    fn free_memory(&mut self, ctx: &egui::Context) {
+    /// True when the window should let go of its memory, too.
+    fn free_memory(&mut self, ctx: &egui::Context) -> bool {
         let (now, used) = ctx.input(|i| (i.time, !i.events.is_empty() || i.pointer.any_down()));
         let clip_open = self.state.viewer.clip.is_some() || self.state.editor.is_some() || self.state.photo.is_some();
         match self.idle.step(now, used, clip_open) {
@@ -289,20 +288,20 @@ impl App {
             }
             IdleStep::Rest => {
                 player::free_device();
-                win_ffi::give_memory_back();
+                return true;
             }
-            IdleStep::Wake => player::prewarm_device(),
         }
+        false
     }
 
     /// For the log: what a report shows when the window was slow.
-    fn watch_frames(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
+    fn watch_frames(&mut self, ctx: &egui::Context, took: Duration) {
         let place = self.state.place();
         let shown = ctx.input(|i| i.viewport().minimized != Some(true));
         self.frames.begin(shown && ctx.requested_repaint_last_pass(), place);
         // The first ones load everything.
         if self.frame > 10 {
-            health::frame_took(Duration::from_secs_f32(frame.info().cpu_usage.unwrap_or(0.0)), place);
+            health::frame_took(took, place);
         }
     }
 
@@ -318,8 +317,8 @@ impl App {
 }
 
 
-impl eframe::App for App {
-    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+impl host::Program for App {
+    fn input(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         self.limit.wait();
         screen::window_draws();
         ui::sync_window(ctx, &mut self.state, raw);
@@ -341,10 +340,10 @@ impl eframe::App for App {
         }
     }
 
-    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+    fn draw(&mut self, ctx: &egui::Context, took: Duration) -> bool {
         fastrec::limits::follow(&self.state.snapshot.config.limits);
-        dev::frame_mark(ctx, frame);
-        self.watch_frames(ctx, frame);
+        dev::frame_mark(ctx, took);
+        self.watch_frames(ctx, took);
         if let Some(mark) = FRAME_MARKS.get(self.frame as usize) {
             dev::boot_mark(mark);
         }
@@ -358,13 +357,14 @@ impl eframe::App for App {
         } else {
             ui::render_app(ctx, &mut self.state);
         }
-        self.free_memory(ctx);
+        let rests = self.free_memory(ctx);
         if (screen::wants_steady_drawing() || dev::steady()) && ctx.input(|i| i.focused) {
             ctx.request_repaint();
         }
+        rests
     }
 
-    fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
+    fn leave(&mut self) {
         // Without waiting for the drive.
         self.state.player.close();
         self.state.pages.hover = None;

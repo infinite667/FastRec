@@ -1,7 +1,7 @@
 //! Small things nearly every screen uses.
 
 use crate::state::FastRecUiState;
-use eframe::egui::{text::LayoutJob, Color32, FontId, Painter};
+use egui::{text::LayoutJob, Color32, FontId, Painter};
 use fastrec::config::AppLanguage;
 use std::cell::Cell;
 

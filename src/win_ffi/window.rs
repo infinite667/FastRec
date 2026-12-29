@@ -17,7 +17,7 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumThreadWindows, GetClientRect, GetWindow, GetWindowLongW, GetWindowPlacement, GetWindowRect,
+    EnumThreadWindows, GetClassNameW, GetClientRect, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowPlacement, GetWindowRect,
     InternalGetWindowText, IsIconic, IsWindowVisible, IsZoomed, SetForegroundWindow,
     SetWindowLongW, SetWindowPlacement, SetWindowPos, ShowWindow, GWL_EXSTYLE, GWL_STYLE, GW_OWNER,
     HWND_NOTOPMOST, HWND_TOP, SET_WINDOW_POS_FLAGS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
@@ -197,8 +197,30 @@ pub fn own_client_origin() -> Option<(i32, i32)> {
 
 /// For foreground input sent to winit's helper window on the same thread.
 pub fn own_window_is_foreground() -> bool {
-    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
     find_own_main_hwnd().is_some_and(|ours| ours == unsafe { GetForegroundWindow() })
+}
+
+/// Whether something in full screen, such as a game, hides our window.
+pub fn own_window_is_covered() -> bool {
+    let Some(ours) = find_own_main_hwnd() else { return false };
+    let mut area = RECT::default();
+    let mut class = [0u16; 16];
+    // SAFETY: Windows checks the handles, and the buffers outlive the calls.
+    unsafe {
+        let front = GetForegroundWindow();
+        let screen = MonitorFromWindow(ours, MONITOR_DEFAULTTONEAREST);
+        if front.is_invalid() || front == ours || super::window_pid(front.0 as isize) == Some(std::process::id()) || GetWindowRect(front, &mut area).is_err() {
+            return false;
+        }
+        let length = GetClassNameW(front, &mut class).max(0) as usize;
+        // The desktop fills the screen, too, but lies behind everything.
+        let desktop = ["Progman", "WorkerW"].contains(&String::from_utf16_lossy(&class[..length]).as_str());
+        !desktop && monitor_rect(screen).is_some_and(|screen| fills(area, screen))
+    }
+}
+
+fn fills(window: RECT, screen: RECT) -> bool {
+    window.left <= screen.left && window.top <= screen.top && window.right >= screen.right && window.bottom >= screen.bottom
 }
 
 /// Brings our window in front of the others. Scripted checks must not take the
@@ -519,6 +541,16 @@ mod tests {
         assert_eq!(own_client_size(), None);
         assert!(!apply_win11_rounded_corners_to_active_window());
         assert_eq!(fullscreen_pad_px(), NO_PAD);
+        assert!(!own_window_is_covered());
+    }
+
+    #[test]
+    fn only_what_fills_the_whole_screen_covers() {
+        let rect = |left, top, right, bottom| RECT { left, top, right, bottom };
+        let screen = rect(1920, 0, 3840, 1080);
+        assert!(fills(screen, screen) && fills(rect(1919, -1, 3841, 1081), screen));
+        // Above the taskbar, and on the other screen.
+        assert!(!fills(rect(1912, -8, 3848, 1032), screen) && !fills(rect(0, 0, 1920, 1080), screen));
     }
 }
 
