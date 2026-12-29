@@ -170,8 +170,8 @@ fn answer(request: Request, core: &Core) -> Answer {
             plain(&mut c)
         }
         Request::SaveEdit(edit) => edits::trim(core, &edit),
-        Request::AddEdited { path, source_id, title } => {
-            edits::add_edited(core, Path::new(&path), source_id, title.trim())
+        Request::AddEdited { path, source_id, title, marks } => {
+            edits::add_edited(core, Path::new(&path), source_id, title.trim(), &marks)
         }
 
         Request::MoveLibrary { to: path } => clips::set_folder(core, path),

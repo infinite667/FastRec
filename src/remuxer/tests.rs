@@ -438,6 +438,13 @@ fn edits_start_at_key_frames() {
     for (old, new) in old.iter().zip(new) {
         assert_eq!(sample_data(&source_file, old), sample_data(&first, new));
     }
+    // Whoever replaces the clip hears of it, instead of getting the same again.
+    let strict = |secs| ClipEditSpec { too_early_secs: Some(secs), ..trim(0.7, 2.0) };
+    assert!(edit_mp4_lossless(&source, &target, &strict(0.3)).is_ok());
+    assert_eq!(edit_mp4_lossless(&source, &target, &strict(0.1)).unwrap_err(), super::edit::NO_CUT_THERE);
+    let same_again = ClipEditSpec { too_early_secs: Some(9.0), ..trim(0.45, 2.0) };
+    assert!(edit_mp4_lossless(&source, &dir.join("near.mp4"), &same_again).is_ok(), "half a second is close enough");
+    assert_eq!(first, fs::read(&target).unwrap(), "nothing changed");
     let error = edit_mp4_lossless(&source, &target, &trim(50.0, 60.0)).unwrap_err();
     assert_eq!(error, "No video frames in selected range");
     let all = ClipEditSpec { cut_ranges: &[(0.0, 9.0)], ..trim(0.0, 6.0) };

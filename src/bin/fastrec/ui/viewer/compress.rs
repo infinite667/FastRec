@@ -34,12 +34,13 @@ pub(crate) fn saved_options(state: &FastRecUiState, mb: u32) -> CompressOptions 
 }
 
 /// How the result will look.
-fn plan(clip: &ClipRecord, secs: f32, o: CompressOptions) -> CompressPreview {
+fn plan(clip: &ClipRecord, secs: f32, edited: bool, o: CompressOptions) -> CompressPreview {
     let source = CompressSource {
         width: clip.width.max(2),
         height: clip.height.max(2),
         fps: clip.fps.max(1),
-        secs: secs.max(0.5),
+        // An edited one gets the outro.
+        secs: secs.max(0.5) + if edited { fastrec::editor::outro::SECS as f32 } else { 0.0 },
         bytes: clip.bytes,
         full_secs: clip.secs.max(0.5),
     };
@@ -49,7 +50,7 @@ fn plan(clip: &ClipRecord, secs: f32, o: CompressOptions) -> CompressPreview {
 /// Label of the button: "Compress", or how far it is.
 pub(super) fn label(state: &FastRecUiState) -> String {
     match &state.waiting.compress {
-        Some(p) => format!("{} {}%", tr_ui("Compressing"), p.load(std::sync::atomic::Ordering::Acquire).min(100)),
+        Some(p) => format!("{} {}%", tr_ui("Compressing"), p.percent()),
         None => tr_ui("Compress").to_owned(),
     }
 }
@@ -88,6 +89,7 @@ fn card(ctx: &egui::Context, state: &mut FastRecUiState, f: &ViewerFrame, anchor
     let before = saved_options(state, ctx.data(|d| d.get_temp::<u32>(picked)).unwrap_or(start));
     let mut o = before;
     let mut go = false;
+    let edited = f.has_unsaved_edits;
     let area = egui::Area::new(Id::new("compress_card"))
         .order(Order::Tooltip)
         .pivot(egui::Align2::LEFT_BOTTOM)
@@ -122,7 +124,7 @@ fn card(ctx: &egui::Context, state: &mut FastRecUiState, f: &ViewerFrame, anchor
                     more_options(ui, clip, &mut o);
                     ui.add_space(space::MD);
                     // Only a smaller picture or frame rate is worth doing then.
-                    let p = plan(clip, secs, o);
+                    let p = plan(clip, secs, edited, o);
                     let fits = f64::from(o.max_mb) >= now_mb;
                     let same = p.width.min(p.height) >= clip.width.min(clip.height) && p.fps >= clip.fps;
                     let pointless = fits && same;

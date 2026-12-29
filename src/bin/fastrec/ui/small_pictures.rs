@@ -114,7 +114,9 @@ mod tests {
         }
         assert!(pictures.all.len() <= KEPT + 2);
         assert!(pictures.all.contains_key(&name(WAITING * 2 - 1)) && !pictures.all.contains_key(&name(0)));
-        // All that one can see stay, however many.
+        // All that one can see stay, however many. New names: the ones above may
+        // still wait to be read, and are passed over then.
+        let name = |n: usize| name(1000 + n);
         pictures.begin_frame(&ctx);
         (0..KEPT * 2).for_each(|n| drop(pictures.get(&ctx, &name(n))));
         pictures.tidy();

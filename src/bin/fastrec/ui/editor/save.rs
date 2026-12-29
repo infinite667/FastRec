@@ -1,7 +1,7 @@
 //! Saving an edit, in the background and without any questions. The finished
 //! file becomes a clip in Projects and lies on the clipboard; the original stays.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::Arc;
@@ -13,29 +13,41 @@ use fastrec::library::Made;
 use fastrec::ui_kit::{ConfirmDialog, DialogOutcome};
 
 use super::Editor;
-use crate::state::{add_to_library, FastRecUiState};
+use crate::state::{add_to_library, FastRecUiState, Kept};
 use crate::ui::tr_ui;
 
 /// Looks like the original next to it, without getting several times as big.
 const QUALITY: u8 = 22;
 
-/// An edit being made into a file.
+/// An edit being made into a file: one of the editor, or a clip cut in the viewer.
 pub(crate) struct SaveJob {
     pub(crate) progress: Arc<AtomicU32>,
     cancel: Arc<AtomicBool>,
-    rx: Receiver<Result<u64, String>>,
-    out: PathBuf,
-    /// It is on the clipboard.
-    copied: Arc<AtomicBool>,
+    rx: Receiver<Result<Kept, String>>,
 }
 
 impl SaveJob {
+    /// Does `work` in the background. Whatever happens, one result arrives.
+    pub(crate) fn start(ctx: &egui::Context, work: impl FnOnce(&AtomicU32, &AtomicBool) -> Result<Kept, String> + Send + 'static) -> Self {
+        let (progress, cancel) = (Arc::new(AtomicU32::new(0)), Arc::new(AtomicBool::new(false)));
+        let (tx, rx) = mpsc::channel();
+        let job = Self { progress: progress.clone(), cancel: cancel.clone(), rx };
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            // Games come first.
+            fastrec::win_ffi::lower_thread_priority();
+            let _ = tx.send(work(&progress, &cancel));
+            ctx.request_repaint();
+        });
+        job
+    }
+
     #[cfg(test)]
     pub(crate) fn for_tests() -> Self {
         // The other end stays open, or the job would count as ended.
         let (tx, rx) = mpsc::channel();
         std::mem::forget(tx);
-        Self { progress: Arc::default(), cancel: Arc::default(), rx, out: PathBuf::new(), copied: Arc::default() }
+        Self { progress: Arc::default(), cancel: Arc::default(), rx }
     }
 
     pub(crate) fn stop(&self) {
@@ -57,17 +69,26 @@ pub(super) fn poll(state: &mut FastRecUiState, now: f64) {
         Err(mpsc::TryRecvError::Empty) => return,
         Err(_) => Err("it stopped unexpectedly".to_owned()),
     };
-    let Some(job) = state.editor_save.take() else { return };
-    match done {
-        Ok(_) if job.copied.load(Ordering::Acquire) => state.banner = Some(("Edited clip copied and saved in Projects".to_owned(), now)),
-        Ok(_) => state.banner = Some(("Saved in Projects".to_owned(), now)),
-        Err(e) if e == NOT_ADDED => {
-            let name = job.out.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            state.banner = Some((format!("{} {name}", tr_ui(NOT_ADDED)), now + 4.0));
+    state.editor_save = None;
+    let (text, longer) = told(done);
+    state.banner = Some((text, now + longer));
+}
+
+/// What is said about a save, and for how much longer than usual.
+fn told(done: Result<Kept, String>) -> (String, f64) {
+    let text = match done {
+        Ok(kept) if kept.saved && kept.on_clipboard => "Edited clip copied and saved in Projects".to_owned(),
+        Ok(kept) if kept.saved => "Saved in Projects".to_owned(),
+        // The next look through the clips folder finds it.
+        Ok(kept) if Made::of(&kept.path).is_some() => {
+            let name = kept.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            return (format!("{} {name}", tr_ui("Saved, but not in the library yet:")), 4.0);
         }
-        Err(e) if e == CANCELLED => state.banner = Some(("Stopped".to_owned(), now)),
-        Err(e) => state.banner = Some((format!("Could not save the edit: {e}"), now)),
-    }
+        Ok(_) => "Edited clip copied but not saved in Projects".to_owned(),
+        Err(e) if e == CANCELLED => "Stopped".to_owned(),
+        Err(e) => format!("Could not save the edit: {e}"),
+    };
+    (text, 0.0)
 }
 
 /// Closing the window would end a running save. Keeps it open and asks.
@@ -119,16 +140,18 @@ fn clean_up(dir: &Path) {
     }
 }
 
-/// The video is done but could not be registered; the next look through the
-/// clips folder finds it.
-const NOT_ADDED: &str = "Saved, but not in the library yet:";
-
 /// Named as the edit is, else like its first clip.
 fn file_name(name: &str, source: &Path) -> String {
     match name.trim() {
         "" => source.file_stem().map_or_else(|| "clip".to_owned(), |s| s.to_string_lossy().into_owned()),
         name => name.to_owned(),
     }
+}
+
+/// How an edit of a clip is written: like the clip.
+pub(crate) fn options_for(codec: &str, longest_side: u32) -> Options {
+    let codec = format_for(codec, longest_side, fastrec::capture::plays_hevc());
+    Options { codec, quality: QUALITY, outro: true, ..Options::default() }
 }
 
 /// The same format as the clip, so it plays wherever that does. Very wide
@@ -144,37 +167,25 @@ fn format_for(clip: &str, longest_side: u32, plays_hevc: bool) -> VideoCodec {
 }
 
 fn start(ctx: &egui::Context, e: &Editor, library: &LibrarySettings) -> Result<SaveJob, String> {
-    let (progress, cancel) = (Arc::new(AtomicU32::new(0)), Arc::new(AtomicBool::new(false)));
-    let (tx, rx) = mpsc::channel();
     let name = file_name(&e.name, Path::new(&e.clip.file));
     let out = Made::Edited.new_file(Path::new(&library.folder), &name, "")?;
     // Empty means: named by its game, shown as "Untitled".
     let title = e.name.trim().to_owned();
-    let copied = Arc::new(AtomicBool::new(false));
-    let job = SaveJob { progress: progress.clone(), cancel: cancel.clone(), rx, out: out.clone(), copied: copied.clone() };
-    let source_id = e.clip.id;
-    let (project, ctx) = (e.h.now().clone(), ctx.clone());
+    let (source_id, project) = (e.clip.id, e.h.now().clone());
     let (w, h) = project.canvas();
-    let codec = format_for(&e.clip.codec, w.max(h), fastrec::capture::plays_hevc());
-    let o = Options { codec, quality: QUALITY, ..Options::default() };
-    std::thread::spawn(move || {
-        // Games come first.
-        fastrec::win_ffi::lower_thread_priority();
+    let o = options_for(&e.clip.codec, w.max(h));
+    Ok(SaveJob::start(ctx, move |progress, cancel| {
         if let Some(dir) = out.parent() {
             clean_up(dir);
         }
-        let r = render_video(&project, &out, o, &progress, &cancel);
-        let r = r.and_then(|n| {
-            copied.store(fastrec::win_ffi::copy_file_to_clipboard(&out.to_string_lossy()), Ordering::Release);
-            if add_to_library(&out, source_id, &title) { Ok(n) } else { Err(NOT_ADDED.to_owned()) }
-        });
-        let _ = tx.send(r);
-        ctx.request_repaint();
-    });
-    Ok(job)
+        let bytes = render_video(&project, &out, o, progress, cancel)?;
+        let on_clipboard = fastrec::win_ffi::copy_file_to_clipboard(&out.to_string_lossy());
+        let saved = add_to_library(&out, source_id, &title, &[]);
+        Ok(Kept { path: out, bytes, on_clipboard, saved })
+    }))
 }
 
-/// Saves the edit as it is: the format, size and frame rate of the clip, and a
+/// Saves the edit as it is, with the outro behind it: the format, size and frame rate of the clip, and a
 /// quality that looks the same. There is nothing to choose.
 pub(super) fn save(ctx: &egui::Context, e: &mut Editor, state: &mut FastRecUiState) {
     if state.editor_save.is_some() || e.h.now().is_empty() {
@@ -200,6 +211,18 @@ mod tests {
         assert_eq!(format_for("HEVC", 1920, true), VideoCodec::Hevc);
         assert_eq!(format_for("HEVC", 1920, false), VideoCodec::H264, "also when only the file of a project is known");
         assert_eq!(format_for("AV1", 1920, false), VideoCodec::Av1);
+    }
+
+    #[test]
+    fn a_save_says_where_the_clip_is() {
+        let kept = |path: &str, on_clipboard, saved| Ok(Kept { path: path.into(), bytes: 1, on_clipboard, saved });
+        let there = r"D:\Clips\Projects\EDITED\a.mp4";
+        assert_eq!(told(kept(there, true, true)).0, "Edited clip copied and saved in Projects");
+        assert_eq!(told(kept(there, false, true)).0, "Saved in Projects");
+        assert!(told(kept(there, true, false)).0.ends_with("a.mp4"));
+        assert_eq!(told(kept(r"C:\Temp\a.mp4", true, false)).0, "Edited clip copied but not saved in Projects");
+        assert_eq!(told(Err(CANCELLED.to_owned())).0, "Stopped");
+        assert_eq!(told(Err("locked".to_owned())).0, "Could not save the edit: locked");
     }
 
     #[test]

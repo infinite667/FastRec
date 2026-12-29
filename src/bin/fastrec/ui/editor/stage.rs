@@ -5,7 +5,7 @@
 use egui::{Color32, ColorImage, CursorIcon, Id, Mesh, Pos2, Rect, Response, Rounding, Sense, Shape, Stroke, TextureHandle, TextureOptions, Ui, Vec2};
 use fastrec::editor::memory::{self, Held};
 use fastrec::editor::model::ZOOM;
-use fastrec::editor::{soften, titles, Edges, Look, Part, Project, Title, BLUR_CALM, BLUR_LIGHT, BLUR_MOST, BLUR_W, MAIN};
+use fastrec::editor::{soften, titles, watermark, Edges, Look, Part, Project, Title, BLUR_CALM, BLUR_LIGHT, BLUR_MOST, BLUR_W, MAIN};
 use fastrec::ui_kit::replace_picture;
 use fastrec::ui_kit::theme::color;
 
@@ -364,6 +364,23 @@ fn paint(ui: &mut Ui, e: &mut Editor, canvas: Rect, room: Vec2, shape: f32) {
             }
         }
     }
+    if project.watermark && !project.is_empty() {
+        let [x, y, w, h] = watermark::place(canvas.width(), canvas.height());
+        let at = Rect::from_min_size(canvas.min + Vec2::new(x, y), Vec2::new(w, h));
+        p.image(watermark_texture(ui.ctx()).id(), at, WHOLE, Color32::WHITE);
+    }
+}
+
+fn watermark_texture(ctx: &egui::Context) -> TextureHandle {
+    let key = Id::new("editor_watermark");
+    if let Some(tex) = ctx.data(|d| d.get_temp::<TextureHandle>(key)) {
+        return tex;
+    }
+    let pic = watermark::picture();
+    let img = ColorImage::from_rgba_unmultiplied([pic.width() as usize, pic.height() as usize], pic.as_raw());
+    let tex = ctx.load_texture("editor_watermark", img, TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..TextureOptions::LINEAR });
+    ctx.data_mut(|d| d.insert_temp(key, tex.clone()));
+    tex
 }
 
 /// The dots of a part as it is now, for what hides it.

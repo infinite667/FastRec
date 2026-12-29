@@ -10,6 +10,7 @@ use image::RgbaImage;
 
 use super::canvas::{cut, cut_memory, Canvas, Drawn};
 use super::mix::Mixer;
+use super::outro::{self, Outro};
 use super::model::{Look, Media, Part, Placed, Project};
 use crate::config::VideoCodec;
 use crate::transcoder::source::{self, Frame, Info, Picker, Pixels, Source};
@@ -26,11 +27,15 @@ pub struct Options {
     pub fps: u32,
     /// Constant quality, lower is better.
     pub quality: u8,
+    /// Bits per second to aim at instead; 0 = as many as the quality needs.
+    pub bps: u32,
+    /// The FastRec outro after the end.
+    pub outro: bool,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { codec: VideoCodec::H264, height: 0, fps: 0, quality: 22 }
+        Self { codec: VideoCodec::H264, height: 0, fps: 0, quality: 22, bps: 0, outro: false }
     }
 }
 
@@ -152,7 +157,6 @@ const SOUND_AHEAD: f64 = 0.5;
 impl Job<'_> {
     fn run(&self, to: &Path) -> Result<u64, Fail> {
         let p = &self.project;
-        let total = p.total();
         let size = out_size(p, &self.o);
         let top = p.top_fps();
         let fps = if self.o.fps == 0 { top } else { self.o.fps.min(top) };
@@ -161,20 +165,69 @@ impl Job<'_> {
             height: size.1,
             fps: f64::from(fps),
             codec: self.codec,
-            rate: Rate::Quality(self.o.quality),
+            rate: if self.o.bps > 0 { Rate::Bitrate(self.o.bps) } else { Rate::Quality(self.o.quality) },
             audio_bps: 192_000,
-            secs: total,
+            secs: self.whole_secs(),
             tune: None,
         };
         let mut out = VideoOut::open(to, settings, self.backend, self.gpu)?;
         let mut mixer = Mixer::new(p.clone(), 0.0);
+        mixer.fades = self.o.outro;
         let mut canvas = Canvas::new(p.clone(), size);
         // Other tracks and pictures: every frame is put together at an even
         // pace. Else the frames of the clips go through at their own times.
         if !p.layers.is_empty() || p.parts.is_empty() || p.parts.iter().any(|x| p.media[x.media].still) {
             self.every_frame(&mut out, &mut mixer, &mut canvas, fps)?;
-            return Ok(out.finish()?.bytes);
+        } else {
+            self.own_times(&mut out, &mut mixer, &mut canvas, fps)?;
         }
+        let ended = self.o.outro && self.outro(&mut out, size, fps)?;
+        let bytes = out.finish()?.bytes;
+        if ended {
+            outro::mark(to).map_err(|e| format!("save result: {e}"))?;
+        }
+        Ok(bytes)
+    }
+
+    /// With the outro.
+    fn whole_secs(&self) -> f64 {
+        self.project.total().max(0.01) + if self.o.outro { outro::SECS } else { 0.0 }
+    }
+
+    fn done_until(&self, t: f64) {
+        self.progress.fetch_max(((t / self.whole_secs()) * 98.0) as u32, Ordering::AcqRel);
+    }
+
+    /// The FastRec outro. An edit is saved without it rather than not at all.
+    fn outro(&self, out: &mut VideoOut, size: (u32, u32), fps: u32) -> Result<bool, Fail> {
+        let missing = |e: String| crate::log::warn("editor", &format!("outro: {e}"));
+        let mut film = match Outro::open(size, self.gpu) {
+            Ok(film) => film,
+            Err(e) => {
+                missing(e);
+                return Ok(false);
+            }
+        };
+        let total = self.project.total();
+        // Read a little earlier: the end of a file may have no picture of its own.
+        let last = picture_at(&self.project, (total - 0.5 / f64::from(fps)).max(0.0), 0.5, size, self.gpu).map_err(missing).ok();
+        for n in 0..(outro::SECS * f64::from(fps)).round() as u64 {
+            if self.cancel.load(Ordering::Acquire) {
+                return Err(Fail::Encoder(CANCELLED.to_owned()));
+            }
+            let t = n as f64 / f64::from(fps);
+            film.hear(t + SOUND_AHEAD, out)?;
+            let nv12 = film.picture(self.gpu, t, last.as_deref()).map_err(Fail::Clip)?;
+            out.push_nv12(nv12, size.0 as usize, size.0, size.1, ((total + t) * 1e7) as i64)?;
+            self.done_until(total + t);
+        }
+        film.hear(outro::SECS, out)?;
+        Ok(true)
+    }
+
+    /// The frames of the clips, at their own times.
+    fn own_times(&self, out: &mut VideoOut, mixer: &mut Mixer, canvas: &mut Canvas, fps: u32) -> Result<(), Fail> {
+        let (p, size) = (&self.project, canvas.size());
         for (i, at) in p.starts().enumerate() {
             let part = &p.parts[i];
             let info = self.infos[part.media].as_ref().ok_or_else(|| Fail::Clip("a clip is missing".to_owned()))?;
@@ -222,7 +275,7 @@ impl Job<'_> {
                 let pts = (t * 1e7) as i64;
                 let level = part.level(local);
                 let pixels = src.pixels(&f).map_err(Fail::Clip)?;
-                if level >= 0.999 && covers(&placed) && part.look.is_plain() && canvas.no_title(t) {
+                if level >= 0.999 && covers(&placed) && part.look.is_plain() && canvas.is_bare(t) {
                     match &pixels {
                         Pixels::Texture(tex, slice, pic) => out.push_texture(tex, *slice, cut(*pic, &placed.from), pts)?,
                         Pixels::Memory(d, w, h) => {
@@ -234,7 +287,7 @@ impl Job<'_> {
                     canvas.draw(self.gpu, Some(Drawn { pixels: &pixels, part, level, clear: None }), &[], t)?;
                     out.push_nv12(&canvas.nv12, size.0 as usize, size.0, size.1, pts)?;
                 }
-                self.progress.fetch_max(((t / total.max(0.01)) * 98.0) as u32, Ordering::AcqRel);
+                self.done_until(t);
             }
             // Nothing to show at all only matters at the very start; later on
             // the picture before simply stays.
@@ -245,7 +298,7 @@ impl Job<'_> {
         while let Some(pcm) = mixer.read(24_000) {
             out.push_audio(&pcm)?;
         }
-        Ok(out.finish()?.bytes)
+        Ok(())
     }
 
     /// Frame after frame of an edit with several tracks.
@@ -290,7 +343,7 @@ impl Job<'_> {
             let above: Vec<Drawn> = drawn.flatten().collect();
             canvas.draw(self.gpu, main, &above, t)?;
             out.push_nv12(&canvas.nv12, size.0 as usize, size.0, size.1, (t * 1e7) as i64)?;
-            self.progress.fetch_max(((t / total.max(0.01)) * 98.0) as u32, Ordering::AcqRel);
+            self.done_until(t);
         }
         while let Some(pcm) = mixer.read(24_000) {
             out.push_audio(&pcm)?;
@@ -303,6 +356,12 @@ impl Job<'_> {
 pub fn frame(project: &Project, t: f64) -> Result<RgbaImage, String> {
     let _mf = MediaFoundation::start()?;
     let gpu = Gpu::new().ok();
+    let (w, h) = out_size(project, &Options::default());
+    Ok(rgba_of(&picture_at(project, t, 0.0, (w, h), gpu.as_ref())?, w, h))
+}
+
+/// The same as NV12. `early`: so much before it the clips are read from.
+fn picture_at(project: &Project, t: f64, early: f64, size: (u32, u32), gpu: Option<&Gpu>) -> Result<Vec<u8>, String> {
     let p = Arc::new(project.clone());
     let main = p.part_at(t).map(|(i, at)| (&p.parts[i], at));
     let has_main = main.is_some();
@@ -311,7 +370,7 @@ pub fn frame(project: &Project, t: f64) -> Result<RgbaImage, String> {
         let m = &p.media[q.media];
         let info = if m.still { None } else { Some(source::probe(Path::new(&m.path), m.secs as f32)?) };
         let local = (t - at).max(0.0);
-        let mut feed = Feed::open(q, m, info.as_ref(), gpu.as_ref(), q.source_at(local))?;
+        let mut feed = Feed::open(q, m, info.as_ref(), gpu, q.source_at((local - early).max(0.0)))?;
         let pixels = feed.at(q.source_at(local))?;
         let clear = feed.clear();
         shown.push((feed, pixels, q, clear, q.level(local)));
@@ -319,10 +378,9 @@ pub fn frame(project: &Project, t: f64) -> Result<RgbaImage, String> {
     let mut drawn = shown.iter().map(|(_, pixels, part, clear, level)| pixels.as_ref().map(|pixels| Drawn { pixels, part, level: *level, clear: clear.clone() }));
     let main = if has_main { drawn.next().flatten() } else { None };
     let above: Vec<Drawn> = drawn.flatten().collect();
-    let (w, h) = out_size(&p, &Options::default());
-    let mut canvas = Canvas::new(p.clone(), (w, h));
-    canvas.draw(gpu.as_ref(), main, &above, t)?;
-    Ok(rgba_of(&canvas.nv12, w, h))
+    let mut canvas = Canvas::new(p.clone(), size);
+    canvas.draw(gpu, main, &above, t)?;
+    Ok(canvas.nv12)
 }
 
 /// BT.709, TV range.
@@ -339,7 +397,7 @@ fn rgba_of(nv12: &[u8], w: u32, h: u32) -> RgbaImage {
 }
 
 /// The pictures of one part, asked for by the time in its file.
-struct Feed {
+pub(super) struct Feed {
     part: u64,
     kind: Kind,
 }
@@ -351,7 +409,7 @@ enum Kind {
 }
 
 impl Feed {
-    fn open(p: &Part, m: &Media, info: Option<&Info>, gpu: Option<&Gpu>, from: f64) -> Result<Self, String> {
+    pub(super) fn open(p: &Part, m: &Media, info: Option<&Info>, gpu: Option<&Gpu>, from: f64) -> Result<Self, String> {
         let path = Path::new(&m.path);
         let kind = if m.still {
             let (d, w, h, clear) = still(path, &p.look)?;
@@ -369,7 +427,7 @@ impl Feed {
     }
 
     /// The newest picture at `secs`; before the first one, that one.
-    fn at(&mut self, secs: f64) -> Result<Option<Pixels>, String> {
+    pub(super) fn at(&mut self, secs: f64) -> Result<Option<Pixels>, String> {
         match &mut self.kind {
             Kind::Still(d, w, h, _) => Ok(Some(Pixels::Memory(d.clone(), *w, *h))),
             Kind::Film { src, now, next } => {

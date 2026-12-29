@@ -472,6 +472,11 @@ pub(super) fn software_h264_encoders() -> Vec<IMFActivate> {
     mf::transforms(MFT_CATEGORY_VIDEO_ENCODER, MFT_ENUM_FLAG_SYNCMFT, None, makes)
 }
 
+/// Whether a graphics card makes video of this format here, not the processor.
+pub(crate) fn a_card_encodes(format: GUID) -> bool {
+    !all_encoders(format).is_empty()
+}
+
 /// Whether HEVC clips play on this PC. Many cards make them, but Windows only
 /// plays them with an extension from its store. Looked up once.
 pub fn plays_hevc() -> bool {

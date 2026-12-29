@@ -167,6 +167,7 @@ mod export_checks {
                 audio_mute_ranges: &[],
                 track_volumes: &[],
                 cancel: None,
+                too_early_secs: None,
             };
             let meta = crate::remuxer::edit_mp4_lossless(src, &tmp, &spec).expect("cut");
             let (made, _) = crate::transcoder::compress(

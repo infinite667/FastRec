@@ -8,7 +8,8 @@ use std::sync::Arc;
 
 use egui::{Id, Key, Modifiers, Pos2, Rect, Rounding, Sense, Ui};
 use fastrec::editor::{History, Media, Part, Preview, Project, TitleStyle};
-use fastrec::library::ClipRecord;
+use fastrec::editor::outro::length_without;
+use fastrec::library::{ClipRecord, Made};
 use fastrec::ui_kit::theme::{color, radius};
 
 use crate::state::FastRecUiState;
@@ -39,6 +40,7 @@ pub(crate) use drafts::{deleted as deleted_projects, discard as discard_project,
 pub(crate) use library::{Chosen, Picked, Picker};
 pub(in crate::ui) use library::picture;
 pub(crate) use save::SaveJob;
+pub(crate) use save::options_for;
 pub(super) use save::{asks_to_close, hold_close, render_close_question};
 
 const TOP_H: f32 = super::pages::page_bar::H;
@@ -127,7 +129,12 @@ fn media_of(clip: &ClipRecord, name: &str) -> Media {
     Media {
         path: clip.file.clone(),
         name: name.to_owned(),
-        secs: f64::from(clip.secs.max(0.2)),
+        // A clip made here ends with an outro; the new one gets its own.
+        secs: match Made::of(std::path::Path::new(&clip.file)) {
+            Some(_) => length_without(std::path::Path::new(&clip.file), f64::from(clip.secs)),
+            None => f64::from(clip.secs),
+        }
+        .max(0.2),
         width: clip.width.max(16),
         height: clip.height.max(16),
         fps: clip.fps.max(10),
@@ -169,7 +176,13 @@ impl Editor {
     fn new(ctx: &egui::Context, clip: &ClipRecord) -> Self {
         let auto = fastrec::library::is_auto_title(&clip.title, &clip.game);
         let name = if auto { String::new() } else { clip_name(clip) };
-        Self::open(ctx, drafts::new_id(), clip, name, Project::new(media_of(clip, &clip_name(clip))), None)
+        Self::fresh(ctx, clip, name, Project::new(media_of(clip, &clip_name(clip))))
+    }
+
+    /// A new edit, with the watermark if the last one had it.
+    fn fresh(ctx: &egui::Context, clip: &ClipRecord, name: String, mut project: Project) -> Self {
+        project.watermark = drafts::Prefs::load().watermark;
+        Self::open(ctx, drafts::new_id(), clip, name, project, None)
     }
 
     fn open(ctx: &egui::Context, id: String, clip: &ClipRecord, name: String, project: Project, note: Option<&'static str>) -> Self {
@@ -649,7 +662,7 @@ pub(crate) fn start_montage(ctx: &egui::Context, state: &mut FastRecUiState, mut
         state.banner = Some((crate::ui::tr_ui("The files of these clips could not be found").to_owned(), now));
         return;
     };
-    let mut e = Editor::open(ctx, drafts::new_id(), first, crate::ui::tr_ui("Montage").to_owned(), project, None);
+    let mut e = Editor::fresh(ctx, first, crate::ui::tr_ui("Montage").to_owned(), project);
     // So that it is among the projects even if nothing is changed.
     e.saved_rev = 0;
     show(state, e);

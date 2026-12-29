@@ -1,8 +1,9 @@
 //! Edited clips: the quick trim in the viewer, and what the editor has made.
 //! The core is only locked to look things up and to enter the result.
 
+use fastrec::editor::outro;
 use fastrec::ipc::TrimEdit;
-use fastrec::library::{ClipRecord, Made};
+use fastrec::library::{ClipRecord, Made, Mark};
 use fastrec::remuxer::{edit_mp4_with_segments, kept_bookmarks, probe_mp4_metadata, ClipEditSpec};
 
 use super::*;
@@ -28,14 +29,17 @@ pub(super) fn trim(core: &Core, edit: &TrimEdit) -> Answer {
         &format!("{:.2}-{:.2} s of {} to {}", edit.start_secs, edit.end_secs, from.display(), to.display()),
     );
 
+    let (end_secs, with_outro) = outro::end_of_cut(&from, source.secs, edit.end_secs);
     let spec = ClipEditSpec {
         start_secs: edit.start_secs,
-        end_secs: edit.end_secs,
+        end_secs,
         cut_ranges: &edit.cut_ranges,
         muted_audio_tracks: &edit.muted_audio_tracks,
         audio_mute_ranges: &edit.audio_mute_ranges,
         track_volumes: &edit.track_volumes,
         cancel: None,
+        // Recordings have a full picture every second.
+        too_early_secs: Some(1.5),
     };
     let (meta, kept) = edit_mp4_with_segments(&from, &to, &spec).map_err(|e| {
         fastrec::log::warn("trim", &format!("failed: {e}"));
@@ -44,6 +48,9 @@ pub(super) fn trim(core: &Core, edit: &TrimEdit) -> Answer {
         }
         e
     })?;
+    if with_outro {
+        outro::note(&to);
+    }
     let marks = kept_bookmarks(&kept, &source.marks);
 
     if edit.overwrite {
@@ -67,6 +74,7 @@ pub(super) fn trim(core: &Core, edit: &TrimEdit) -> Answer {
             .update_clip_after_edit(edit.id, &meta, size)
             .map_err(|e| format!("Update clip metadata: {e}"))?;
         let _ = g.library.set_bookmarks(edit.id, &marks);
+        g.tag_later(edit.id);
         g.clips_dirty = true;
         let message = format!("Saved edits to {}", source.title);
         g.push_event(message.clone());
@@ -100,7 +108,7 @@ fn in_place(from: &Path, now: i64) -> PathBuf {
 
 /// Enters a file into the library that the window has made: an edit or a
 /// compressed clip.
-pub(super) fn add_edited(core: &Core, path: &Path, source_id: i64, title: &str) -> Answer {
+pub(super) fn add_edited(core: &Core, path: &Path, source_id: i64, title: &str, marks: &[Mark]) -> Answer {
     let failed = |e| format!("Could not add the edited clip: {e}");
     let meta = probe_mp4_metadata(path).map_err(failed)?;
     let (source, root) = source_of(core, source_id)?;
@@ -111,9 +119,8 @@ pub(super) fn add_edited(core: &Core, path: &Path, source_id: i64, title: &str) 
     let mut g = lock(core)?;
     let clip = g.library.enter_clip(path, &root, &title, game, &meta, unix_now_secs()).map_err(failed)?;
     let compressed = Made::of(path) == Some(Made::Compressed);
-    // As long as the original: its moments are where they were.
-    if let Some(source) = source.as_ref().filter(|s| compressed && (s.secs - meta.duration_secs).abs() < 0.5) {
-        let _ = g.library.set_bookmarks(clip.id, &source.marks);
+    if !marks.is_empty() {
+        let _ = g.library.set_bookmarks(clip.id, marks);
     }
     g.tag_later(clip.id);
     g.clips_dirty = true;

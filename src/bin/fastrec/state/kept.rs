@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use fastrec::ipc::Request;
-use fastrec::library::Made;
+use fastrec::library::{Made, Mark};
 
 /// A finished file.
 #[derive(Debug, Clone, PartialEq)]
@@ -28,6 +28,8 @@ pub struct Keep {
     pub title: String,
     /// For the name of the file, like "20MB".
     pub note: String,
+    /// Its bookmarks.
+    pub marks: Vec<Mark>,
 }
 
 impl Keep {
@@ -43,15 +45,15 @@ impl Keep {
         };
         let on_clipboard = wants_clipboard && fastrec::win_ffi::copy_file_to_clipboard(&path.to_string_lossy());
         let bytes = std::fs::metadata(&path).map_or(0, |m| m.len());
-        let saved = in_place && add_to_library(&path, self.source_id, &self.title);
+        let saved = in_place && add_to_library(&path, self.source_id, &self.title, &self.marks);
         Kept { path, bytes, on_clipboard, saved }
     }
 }
 
 /// Tells the recorder about a finished file. It may be restarting: tries for a
 /// while. If it never hears of it, the next look through the folder finds it.
-pub fn add_to_library(path: &Path, source_id: i64, title: &str) -> bool {
-    let req = Request::AddEdited { path: path.to_string_lossy().into_owned(), source_id, title: title.trim().to_owned() };
+pub fn add_to_library(path: &Path, source_id: i64, title: &str, marks: &[Mark]) -> bool {
+    let req = Request::AddEdited { path: path.to_string_lossy().into_owned(), source_id, title: title.trim().to_owned(), marks: marks.to_vec() };
     for _ in 0..15 {
         match fastrec::ipc::send_request(&req) {
             Ok(r) if r.ok => return true,

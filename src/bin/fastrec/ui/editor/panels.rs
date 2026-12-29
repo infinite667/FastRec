@@ -3,8 +3,8 @@
 
 use egui::{Align2, Color32, ColorImage, Id, Pos2, Rect, RichText, Rounding, Sense, Stroke, TextureHandle, TextureOptions, Ui, Vec2};
 use fastrec::editor::{titles, Edges, Shape, Title, TitleStyle};
-use fastrec::ui_kit::theme::{color, radius, space, text};
-use fastrec::ui_kit::{icons, Button};
+use fastrec::ui_kit::theme::{color, radius, size, space, text};
+use fastrec::ui_kit::{icons, Button, Toggle};
 
 use super::{parts, Editor};
 use crate::state::FastRecUiState;
@@ -198,4 +198,16 @@ fn frame(ui: &mut Ui, e: &mut Editor) {
         e.h.settle();
     }
     hint(ui, "Crop zooms in until nothing is left around it.");
+    ui.add_space(space::LG);
+    let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 24.0), Sense::hover());
+    ui.painter().text(r.left_center(), Align2::LEFT_CENTER, tr_ui("FastRec watermark"), text::label(), color::TEXT);
+    let mut on = e.h.now().watermark;
+    let at = Rect::from_min_max(Pos2::new(r.right() - size::TOGGLE_W, r.center().y - size::TOGGLE_H / 2.0), Pos2::new(r.right(), r.center().y + size::TOGGLE_H / 2.0));
+    if ui.put(at, Toggle::new(&mut on, color::ACCENT_DEFAULT)).changed() {
+        e.h.edit("watermark", |p| p.watermark = on);
+        e.h.settle();
+        e.prefs.watermark = on;
+    }
+    ui.add_space(space::SM);
+    hint(ui, "The FastRec outro is added when you save.");
 }

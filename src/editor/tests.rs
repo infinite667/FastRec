@@ -748,3 +748,74 @@ fn frames_of_a_clip() {
         picture.save(std::path::Path::new(&folder).join(format!("frame_{at}.png"))).unwrap();
     }
 }
+
+/// Needs a decoder and an encoder for H.264.
+#[test]
+fn an_edit_ends_with_the_outro() {
+    use std::sync::atomic::{AtomicBool, AtomicU32};
+    let dir = crate::test_dir::TestDir::new("with-outro");
+    let red = dir.join("red.png");
+    for (w, h) in [(640, 360), (360, 640)] {
+        image::RgbImage::from_pixel(w, h, image::Rgb([200, 30, 30])).save(&red).unwrap();
+        let mut p = Project::new(super::media::picture(&red, "red").unwrap());
+        p.parts[0].end = p.parts[0].start + 1.0;
+        let out = dir.join("out.mp4");
+        let o = super::render::Options { outro: true, ..Default::default() };
+        super::render::render(&p, &out, o, &AtomicU32::new(0), &AtomicBool::new(false)).unwrap();
+        let _mf = crate::video_out::MediaFoundation::start().unwrap();
+        let whole = f64::from(crate::transcoder::source::probe(&out, 0.0).unwrap().secs);
+        assert!((whole - 1.0 - super::outro::SECS).abs() < 0.1, "{whole}");
+        let mut made = super::media::video(&out, "out").unwrap();
+        assert!((made.secs - 1.0).abs() < 0.1, "a new edit of it is without the outro: {}", made.secs);
+        assert_eq!((made.width, made.height), (w, h));
+        // With all of it, to look at the outro.
+        made.secs = whole;
+        let shown = Project::new(made);
+        let at = |t: f64, x: f32, y: f32| {
+            let f = super::render::frame(&shown, t).unwrap();
+            f.get_pixel((x * w as f32) as u32, (y * h as f32) as u32).0
+        };
+        let [r, g, b, _] = at(0.5, 0.1, 0.1);
+        assert!(r > 150 && g < 80 && b < 80, "the clip: {r} {g} {b}");
+        // Darker and darker, and gone after a third of a second.
+        let red: Vec<u8> = (0..14).map(|n| at(0.95 + f64::from(n) * 0.04, 0.1, 0.1)[0]).collect();
+        assert!(red.windows(2).all(|w| w[1] <= w[0].saturating_add(4)), "{red:?}");
+        assert!(red.iter().filter(|r| (25..180).contains(*r)).count() >= 3 && red[13] < 25, "{red:?}");
+        let dark = at(4.0, 0.05, 0.05);
+        assert!(dark[..3].iter().all(|c| *c < 40), "{dark:?}");
+        // The dot of the big F while it flashes.
+        let dot = at(2.0, 0.5 + 70.0 / if w > h { 1920.0 } else { 1080.0 }, 0.5 + 38.0 / if w > h { 1080.0 } else { 1920.0 });
+        assert!(dot[..3].iter().all(|c| *c > 200), "{dot:?}");
+        // Edited once more it still has one, and it starts where it is cut,
+        // whether there is a full picture or not.
+        let (again, spec) = (dir.join("again.mp4"), crate::remuxer::ClipEditSpec { start_secs: 0.4, end_secs: 3.0, ..Default::default() });
+        let pieces = super::outro::edit(&out, whole as f32, &again, &spec, o, &AtomicU32::new(0), &AtomicBool::new(false)).unwrap();
+        assert!(pieces.len() == 1 && pieces[0].0 == 0.4 && (pieces[0].1 - 1.0).abs() < 0.1, "{pieces:?}");
+        let secs = f64::from(crate::transcoder::source::probe(&again, 0.0).unwrap().secs);
+        assert!((secs + 0.4 - whole).abs() < 0.15, "{secs} and {whole}");
+    }
+}
+
+#[test]
+fn the_watermark_is_drawn_only_when_wanted() {
+    let mut p = Project::new(media("a", 2.0));
+    p.parts.clear();
+    p.add_title("Hi", 0.0);
+    let draw = |p: &Project| {
+        let mut c = super::canvas::Canvas::new(std::sync::Arc::new(p.clone()), (1280, 720));
+        c.draw(None, None, &[], 1.9).unwrap();
+        (c.nv12.clone(), c.is_bare(100.0))
+    };
+    let (without, bare) = draw(&p);
+    p.watermark = true;
+    let (with, marked) = draw(&p);
+    assert!(bare && !marked);
+    let [x, y, w, h] = super::watermark::place(1280.0, 720.0);
+    let changed: Vec<usize> = (0..1280 * 720).filter(|i| with[*i] != without[*i]).collect();
+    assert!(changed.len() > 500);
+    let inside = |i: &usize| {
+        let (px, py) = ((i % 1280) as f32, (i / 1280) as f32);
+        px >= x - 3.0 && px <= x + w + 3.0 && py >= y - 3.0 && py <= y + h + 3.0
+    };
+    assert!(changed.iter().all(inside));
+}

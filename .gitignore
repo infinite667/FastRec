@@ -1,6 +1,7 @@
 /target/
 /dist/
 *.mp4
+!/assets/outro/*.mp4
 *.mkv
 *.db
 *.log

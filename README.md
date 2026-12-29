@@ -80,6 +80,7 @@ It focuses on three things: staying light while you play, recording more than ga
 | Library | Sorts clips by game, with folders, favorites, search and a Trash |
 | Video Editor | Several tracks, text, music, pictures, drawings, speed and colors |
 | Projects | Edited and compressed clips are saved by themselves, in the folders `Projects\EDITED` and `Projects\COMPRESSED` |
+| Outro and watermark | Edited clips end with a short FastRec outro. A FastRec watermark can be switched on in the video editor |
 | Montage | Joins several clips into one video |
 | Screenshots | Captures an area, a window or a screen, and copies text out of a picture |
 | Photo Editor | Arrows, shapes, blur, text, numbered steps and layers |

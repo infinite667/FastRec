@@ -11,9 +11,11 @@ pub mod memory;
 mod mix;
 pub mod model;
 mod preview;
+pub mod outro;
 pub mod render;
 pub mod titles;
 mod turn;
+pub mod watermark;
 
 #[cfg(test)]
 mod tests;

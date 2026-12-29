@@ -7,6 +7,7 @@ use std::sync::Arc;
 use super::look;
 use super::model::{Edges, Part, Placed, Project};
 use super::titles::{self, Picture};
+use super::watermark;
 use crate::transcoder::source::Pixels;
 use image::RgbaImage;
 use crate::video_out::{cpu, gpu::Converter, Gpu, PictureIn};
@@ -151,20 +152,22 @@ pub(super) struct Canvas {
     stills: Vec<(StillKey, Arc<Vec<u8>>)>,
     /// The blurred background so far, and the part it is of.
     soft: Option<(u64, Vec<[f32; 3]>)>,
+    mark: Option<Overlay>,
 }
 
 impl Canvas {
     pub fn new(project: Arc<Project>, size: (u32, u32)) -> Self {
         let nv12 = vec![0; size.0 as usize * size.1 as usize * 3 / 2];
-        Self { project, size, nv12, converter: Converter::default(), overlays: Vec::new(), clear: Vec::new(), stills: Vec::new(), soft: None }
+        Self { project, size, nv12, converter: Converter::default(), overlays: Vec::new(), clear: Vec::new(), stills: Vec::new(), soft: None, mark: None }
     }
 
     pub fn size(&self) -> (u32, u32) {
         self.size
     }
 
-    pub fn no_title(&self, t: f64) -> bool {
-        self.project.titles.iter().all(|x| x.level(t) <= 0.0)
+    /// No text and no watermark at `t`.
+    pub fn is_bare(&self, t: f64) -> bool {
+        !self.project.watermark && self.project.titles.iter().all(|x| x.level(t) <= 0.0)
     }
 
     /// The frame at `t`: the main picture if there is one, then `above` from
@@ -202,7 +205,21 @@ impl Canvas {
             super::turn::blend(&pic, (size.0 as usize, size.1 as usize), &mut self.nv12, frame, &to, d.level);
         }
         self.titles(t);
+        if self.project.watermark {
+            self.watermark();
+        }
         Ok(())
+    }
+
+    fn watermark(&mut self) {
+        let (w, h) = (self.size.0 as f32, self.size.1 as f32);
+        let mark = self.mark.get_or_insert_with(|| {
+            let [x, y, pw, ph] = watermark::place(w, h);
+            let even = |v: f32| ((v / 2.0).round() as u32 * 2).max(2);
+            let pic = resized(watermark::picture(), (even(pw), even(ph)));
+            Overlay::new(0, &pic, ((x + pw / 2.0) / w, (y + ph / 2.0) / h), self.size)
+        });
+        mark.blend(&mut self.nv12, (self.size.0 as usize, self.size.1 as usize), 1.0);
     }
 
     fn black(&mut self) {

@@ -3,11 +3,13 @@
 //! The clip itself is only read, never replaced.
 
 use crate::state::{Keep, Kept};
-use fastrec::remuxer::{edit_mp4_lossless, ClipEditSpec};
+use fastrec::editor::outro;
+use fastrec::editor::render::Options;
+use fastrec::remuxer::{kept_bookmarks, ClipEditSpec};
 use std::ffi::OsStr;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver};
+use std::sync::atomic::{AtomicBool, AtomicU32};
 
 const PREFIX: &str = "fastrec_copy_";
 /// Not finished yet; a crash may leave one behind.
@@ -16,6 +18,8 @@ const PART: &str = ".part.mp4";
 pub(super) struct CopyJob {
     pub clip_id: i64,
     pub src: PathBuf,
+    /// Its length.
+    pub secs: f32,
     pub dir: PathBuf,
     pub unix_secs: i64,
     pub range: (f32, f32),
@@ -24,27 +28,21 @@ pub(super) struct CopyJob {
 }
 
 impl CopyJob {
-    /// Runs in the background. Whatever happens, one result arrives.
-    pub(super) fn start(self, keep: Keep, done: impl FnOnce() + Send + 'static) -> Receiver<Result<Kept, String>> {
-        let (tx, rx) = channel();
-        let failed = tx.clone();
-        let work = move || {
-            let write = |src: &Path, dst: &Path, spec: &ClipEditSpec| edit_mp4_lossless(src, dst, spec).map(drop);
-            let mut kept = None;
-            let result = self.run(write, |file| {
-                let done = keep.file(Path::new(file), true);
-                // Saved counts, also while another program holds the clipboard.
-                let fine = done.on_clipboard || done.saved;
-                kept = Some(done);
-                fine
-            });
-            let _ = tx.send(result.and_then(|()| kept.ok_or_else(|| "the clip could not be written".to_owned())));
-            done();
+    /// Cuts the clip, puts the outro behind it and files it. Slow.
+    pub(super) fn make(self, mut keep: Keep, o: Options, progress: &AtomicU32, cancel: &AtomicBool) -> Result<Kept, String> {
+        let (marks, mut kept) = (std::mem::take(&mut keep.marks), None);
+        let write = |src: &Path, dst: &Path, spec: &ClipEditSpec| {
+            let pieces = outro::edit(src, self.secs, dst, spec, o, progress, cancel)?;
+            keep.marks = kept_bookmarks(&pieces, &marks);
+            Ok(())
         };
-        if let Err(e) = std::thread::Builder::new().name("copy edited clip".into()).spawn(work) {
-            let _ = failed.send(Err(e.to_string()));
-        }
-        rx
+        self.run(write, |file| {
+            kept = Some(PathBuf::from(file));
+            true
+        })?;
+        let done = keep.file(&kept.ok_or("the clip could not be written")?, true);
+        // Saved counts, also while another program holds the clipboard.
+        if done.on_clipboard || done.saved { Ok(done) } else { Err("the clipboard is in use".to_owned()) }
     }
 
     pub(super) fn run(
@@ -63,6 +61,7 @@ impl CopyJob {
             audio_mute_ranges: &[],
             track_volumes: &self.volumes,
             cancel: None,
+            too_early_secs: None,
         };
         // A panic becomes a message too, instead of a button that stays grey.
         let written = catch_unwind(AssertUnwindSafe(|| write(&self.src, &part, &spec)))
@@ -123,7 +122,7 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let src = dir.join("clip.mp4");
         fs::write(&src, "original").unwrap();
-        CopyJob { clip_id: 7, src, dir, unix_secs: 100, range: (1.0, 2.0), muted: vec![1], volumes: vec![(1, 0.0)] }
+        CopyJob { clip_id: 7, src, secs: 9.0, dir, unix_secs: 100, range: (1.0, 2.0), muted: vec![1], volumes: vec![(1, 0.0)] }
     }
 
     fn files(job: &CopyJob) -> Vec<String> {

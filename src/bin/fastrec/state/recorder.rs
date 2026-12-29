@@ -226,7 +226,6 @@ impl FastRecUiState {
         self.restart_lost_recorder(now_secs);
         self.send_settled_settings(ctx, now_secs);
         self.poll_updates();
-        self.take_edited_copy(now_secs);
         self.take_compressed(now_secs);
         self.ask_for_news(ctx, now_secs);
     }
