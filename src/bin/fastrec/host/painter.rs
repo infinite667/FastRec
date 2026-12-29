@@ -83,14 +83,28 @@ impl Painter {
 
     /// Draws one frame. The window shows it only after [`Self::show`].
     pub fn paint(&mut self, size: [u32; 2], pixels_per_point: f32, clear: Color32, shapes: &[ClippedPrimitive], changes: &TexturesDelta) -> Result<()> {
-        for (id, change) in &changes.set {
-            self.set_picture(*id, change)?;
-        }
-        let drawn = self.draw(size, pixels_per_point, clear, shapes);
+        self.take_pictures(changes)?;
+        self.draw(size, pixels_per_point, clear, shapes)?;
+        self.let_go(changes);
+        Ok(())
+    }
+
+    /// For a frame nobody sees. egui sends a picture only once, and what the
+    /// window showed last has to stay for its preview in the taskbar.
+    pub fn skip(&mut self, changes: &TexturesDelta) -> Result<()> {
+        self.take_pictures(changes)?;
+        self.let_go(changes);
+        Ok(())
+    }
+
+    fn take_pictures(&mut self, changes: &TexturesDelta) -> Result<()> {
+        changes.set.iter().try_for_each(|(id, change)| self.set_picture(*id, change))
+    }
+
+    fn let_go(&mut self, changes: &TexturesDelta) {
         for id in &changes.free {
             self.pictures.remove(id);
         }
-        drawn
     }
 
     fn draw(&mut self, size: [u32; 2], pixels_per_point: f32, clear: Color32, shapes: &[ClippedPrimitive]) -> Result<()> {
@@ -594,6 +608,18 @@ mod tests {
         assert!(near(painter.read().unwrap()[(0, 0)], Color32::RED));
         painter.paint(SIZE, 1.0, Color32::BLACK, &[shape()], &TexturesDelta::default()).unwrap();
         assert!(near(painter.read().unwrap()[(0, 0)], Color32::BLACK));
+    }
+
+    #[test]
+    fn a_skipped_frame_leaves_the_last_one_and_keeps_its_pictures() {
+        let mut painter = on_a_picture();
+        let all = Rect::from_min_size(pos2(0.0, 0.0), vec2(40.0, 20.0));
+        let of = |id| block(all, all, TextureId::Managed(id), Color32::WHITE);
+        painter.paint(SIZE, 1.0, Color32::BLACK, &[of(1)], &change(1, ColorImage::new([1, 1], Color32::RED), None, TextureOptions::LINEAR)).unwrap();
+        painter.skip(&change(2, ColorImage::new([1, 1], Color32::GREEN), None, TextureOptions::LINEAR)).unwrap();
+        assert!(near(painter.read().unwrap()[(5, 5)], Color32::RED));
+        painter.paint(SIZE, 1.0, Color32::BLACK, &[of(2)], &TexturesDelta::default()).unwrap();
+        assert!(near(painter.read().unwrap()[(5, 5)], Color32::GREEN));
     }
 
     #[test]

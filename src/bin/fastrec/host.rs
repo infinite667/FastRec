@@ -298,12 +298,15 @@ impl<P: Program> Open<P> {
         let commands: Vec<ViewportCommand> = output.viewport_output.into_values().flat_map(|viewport| viewport.commands).collect();
         self.closing = close && !commands.contains(&ViewportCommand::CancelClose);
 
-        let shapes = self.ctx.tessellate(output.shapes, output.pixels_per_point);
         let size: [u32; 2] = self.window.inner_size().into();
+        // Minimized, it has no size.
         let seen = size[0] > 0 && size[1] > 0;
-        // Minimized, only the pictures are taken over: egui sends them once.
-        let (area, shapes) = if seen { (size, shapes) } else { ([1, 1], Vec::new()) };
-        self.painter.paint(area, output.pixels_per_point, BEHIND, &shapes, &output.textures_delta).map_err(lost)?;
+        if seen {
+            let shapes = self.ctx.tessellate(output.shapes, output.pixels_per_point);
+            self.painter.paint(size, output.pixels_per_point, BEHIND, &shapes, &output.textures_delta).map_err(lost)?;
+        } else {
+            self.painter.skip(&output.textures_delta).map_err(lost)?;
+        }
         self.answer_what_was_asked()?;
         self.took = begun.elapsed().saturating_sub(waited);
 
