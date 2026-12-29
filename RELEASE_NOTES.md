@@ -8,6 +8,7 @@ A lighter window, League of Legends matches and bug fixes.
 - **Size of copied clips** in Clips settings: what Copy makes of a big clip, or full size
 
 ### Fixed
+- Setup showed version 0.4.99
 - League of Legends: hotkeys did nothing during a match, so no clip was saved
 - League of Legends: the client was recorded instead of the match
 - Compressed clips and saved edits asked for the "HEVC Video Extensions"
