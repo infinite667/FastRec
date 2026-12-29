@@ -66,7 +66,7 @@ const NEWS: [News; 15] = [
         version: "1.3.0",
         icon: icons::QUALITY,
         title: "More FPS while you play",
-        text: "Clips are compressed once the game is closed. Turn it off in Clips settings.",
+        text: "Clips are compressed slowly during a game, and faster after it.",
         at: Some(NavTab::Settings),
     },
     News {

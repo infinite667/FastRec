@@ -50,10 +50,10 @@ mod tests {
     }
 
     #[test]
-    fn clips_wait_for_the_game_to_end_after_the_update() {
+    fn clips_are_compressed_during_games_after_the_update() {
         let read = |line: &str| from_toml(&format!("[sharing]\nfit_copies = true\nfit_clips = true\n{line}\n")).unwrap();
-        let old = read("fit_after_game = false");
-        assert!(old.config.sharing.fit_between_games && old.reset_keys.is_empty());
-        assert!(!read("fit_between_games = false").config.sharing.fit_between_games, "chosen since then");
+        let old = read("fit_after_game = true\nfit_between_games = true");
+        assert!(old.config.sharing.fit_in_games && old.reset_keys.is_empty());
+        assert!(!read("fit_in_games = false").config.sharing.fit_in_games, "chosen since then");
     }
 }

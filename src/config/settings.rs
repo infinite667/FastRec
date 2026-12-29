@@ -256,10 +256,10 @@ group! {
         fit_copies: bool = true,
         /// New clips are made small enough for `mb` as soon as they are saved.
         fit_clips: bool = true,
-        /// But not while a game is open, which costs it FPS. Up to 1.2 this was
-        /// off as `fit_after_game`. That name is not read any more: a saved
-        /// `false` was nearly always the starting value.
-        fit_between_games: bool = true,
+        /// Also while a game is open, but slowly. Otherwise they wait until it is
+        /// closed. `fit_after_game` and `fit_between_games` are from versions
+        /// that could not do it slowly enough, and are not read any more.
+        fit_in_games: bool = true,
         /// The size picked last to compress a single clip.
         last_mb: u32 = 20,
         height: u32 = 0,

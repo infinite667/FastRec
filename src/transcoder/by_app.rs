@@ -1,8 +1,8 @@
 //! The recorder has the app make a clip small. So the recorder stays as light
 //! as it is, and nothing that goes wrong with a clip can touch the recording.
 //!
-//! The recorder writes one letter at a time: `g` while a game is in front, `f`
-//! when it is not. When it is gone, so is the reason to go on. The app answers
+//! The recorder writes one letter at a time: `g` while a game is open, `f` when
+//! none is. When it is gone, so is the reason to go on. The app answers
 //! with lines: how far it is in percent, and at the end `done` or what failed.
 
 use std::io::{BufRead, BufReader, Read, Write};

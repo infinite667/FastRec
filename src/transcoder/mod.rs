@@ -16,11 +16,12 @@ pub(crate) use run::Force;
 
 const EXPORTS_KEPT: usize = 8;
 
-/// A game is being played: encode a little faster than the clip plays, and not
-/// as fast as the card can.
+/// A game is open: encode far slower than the card can, so that the game does
+/// not feel it.
 static GENTLY: AtomicBool = AtomicBool::new(false);
-/// Seconds of a clip per second. Half a minute then takes twenty seconds.
-const GENTLE_SPEED: f64 = 1.5;
+/// Seconds of a clip per second. A minute then takes about four. At 1.5 it
+/// cost a game up to 7 % of its FPS.
+const GENTLE_SPEED: f64 = 0.25;
 
 /// Holds an encode back while [`GENTLY`] is set.
 #[derive(Default)]
@@ -201,7 +202,7 @@ mod tests {
         assert!(began.elapsed() < Duration::from_millis(100));
         GENTLY.store(true, std::sync::atomic::Ordering::Relaxed);
         gentle.wait(100.0);
-        gentle.wait(100.3);
+        gentle.wait(100.05);
         GENTLY.store(false, std::sync::atomic::Ordering::Relaxed);
         assert!(began.elapsed() >= Duration::from_millis(195));
     }

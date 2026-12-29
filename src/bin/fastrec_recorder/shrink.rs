@@ -134,10 +134,10 @@ fn next(core: &Core, is_ready: impl Fn(i64) -> bool) -> Option<(ClipRecord, u32)
     None
 }
 
-/// Also while the game is only minimized: the match may go on.
+/// A game that is only minimized counts too: the match may go on.
 fn waits_for_game(c: &DaemonCore) -> bool {
     // Without an encoder on the card the processor does it, which a game needs.
-    c.active_game.is_some() && c.config.sharing.fit_between_games || c.game_in_front() && !c.hardware.has_encoder()
+    c.active_game.is_some() && !c.config.sharing.fit_in_games || c.game_in_front() && !c.hardware.has_encoder()
 }
 
 /// `None` if a game came in between.
@@ -150,7 +150,7 @@ fn shrink(core: &Core, stop: &AtomicBool, app: &Path, dir: &Path, clip: &ClipRec
         let mut c = hold(core);
         waits = waits_for_game(&c);
         c.to_shrink.now = (!waits).then_some(Shrinking { id: clip.id, percent });
-        (!stopped(stop) && !waits).then(|| c.game_in_front())
+        (!stopped(stop) && !waits).then(|| c.active_game.is_some())
     });
     if waits {
         let _ = std::fs::remove_file(&small);
@@ -233,10 +233,9 @@ mod tests {
         assert_eq!(core.hold().snapshot().library.shrinking, [Shrinking { id: big, percent: 0 }], "nothing to do for the others");
         assert_eq!(is_next(big), None, "it waits for its place");
         core.hold().track_game(&game(1, "Quake"));
-        assert_eq!(is_next(0), None, "it would cost the game FPS");
-        core.hold().config.sharing.fit_between_games = false;
-        assert_eq!(is_next(0), Some((big, 20)));
-        core.hold().config.sharing.fit_between_games = true;
+        assert_eq!(is_next(0), Some((big, 20)), "slowly");
+        core.hold().config.sharing.fit_in_games = false;
+        assert_eq!(is_next(0), None);
         core.hold().set_game_away(true);
         assert_eq!(is_next(0), None, "minimized in the middle of a match");
         core.hold().active_game = None;
@@ -248,6 +247,7 @@ mod tests {
         let core = TestCore::new();
         let id = core.add_clip("big", 21 << 20);
         core.hold().to_shrink.add(id);
+        core.hold().config.sharing.fit_in_games = false;
         let (clip, mb) = next(&core.arc(), |_| false).unwrap();
         core.hold().track_game(&game(1, "Quake"));
         // Stopped before the program has done anything.

@@ -251,7 +251,8 @@ impl Job<'_> {
             // twice when far off (short clips of still pictures).
             let Some(bps) = plan::corrected(&plan, size, limit) else { break };
             // The software encoder is slow: good enough will do.
-            if fits && backend == Backend::Software && size > plan.aim * 0.85 {
+            // So it will for a clip that may be made during a game.
+            if fits && (backend == Backend::Software || self.stays) && size > plan.aim * 0.85 {
                 break;
             }
             if fits {
