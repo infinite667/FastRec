@@ -18,12 +18,16 @@ pub(super) struct CarefulSink {
 }
 
 /// How thorough each encoder works, so that it ends in about three minutes. For
-/// x264 6 ("slow") down to 2 ("veryfast"), for SVT-AV1 6 up to 10, the quickest.
+/// x264 6 ("slow") down to 2 ("veryfast"), for SVT-AV1 6 up to 10, the quickest,
+/// and down to 4 while that is done in time too: 2 of 100 points better.
 fn effort(kind: Kind, pixels: f64, cores: usize) -> i32 {
     const PATIENCE: f64 = 180.0;
     // Pixels in a second that one core of a laptop from 2021 gets done with 6.
     let speed = if kind == Kind::H264 { 7.9e6 } else { 4.9e6 };
     let secs = pixels / speed / cores.clamp(1, 16) as f64;
+    if kind == Kind::Av1 && secs * 1.55 <= PATIENCE {
+        return if secs * 1.55 * 1.55 <= PATIENCE { 4 } else { 5 };
+    }
     // Each step is about 1.4 times as fast as the one before.
     let steps = ((secs / PATIENCE).max(1.0).ln() / 1.4_f64.ln()).ceil().min(4.0) as i32;
     if kind == Kind::H264 { 6 - steps } else { 6 + steps }
@@ -43,6 +47,8 @@ impl CarefulSink {
         let cores = crate::limits::cores();
         let pixels = f64::from(s.width) * f64::from(s.height) * s.fps * s.secs;
         let effort = effort(kind, pixels, cores);
+        // The quicker ways lose a little more at the same number.
+        let crf = if kind == Kind::Av1 { crf.saturating_sub((effort - 6).max(0) as u8) } else { crf };
         let setup = Setup { kind, width: s.width, height: s.height, fps: s.fps, bps, crf, key_secs: key_secs(kind), effort, cores, pass };
         let mut enc = Encoder::open(setup)?;
         let file = match pass {
@@ -132,6 +138,8 @@ mod tests {
         assert_eq!(two_minutes(1920.0, 1080.0, 60.0, 12), 8);
         assert_eq!(two_minutes(1920.0, 1080.0, 30.0, 4), 9);
         assert_eq!(two_minutes(3840.0, 2160.0, 60.0, 4), 10);
+        // A minute is done in time with more care.
+        assert_eq!(effort(Kind::Av1, 1920.0 * 1080.0 * 30.0 * 65.0, 12), 4);
         assert_eq!(effort(Kind::H264, 1920.0 * 1080.0 * 30.0 * 120.0, 12), 6);
         assert_eq!(effort(Kind::H264, 1920.0 * 1080.0 * 30.0 * 1800.0, 12), 2);
     }
