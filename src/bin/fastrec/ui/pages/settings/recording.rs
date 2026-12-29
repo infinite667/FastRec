@@ -435,8 +435,8 @@ pub(super) fn small_clips(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
             return;
         }
         divider(ui);
-        row(ui, "Wait until the game is closed", tr_ui("Clips stay big while you play. For weak PCs."), |ui| {
-            if ui.add(Toggle::new(&mut state.snapshot.config.sharing.fit_after_game, color::ACCENT_DEFAULT)).changed() {
+        row(ui, "Wait until the game is closed", tr_ui("Compressing during a game costs FPS."), |ui| {
+            if ui.add(Toggle::new(&mut state.snapshot.config.sharing.fit_between_games, color::ACCENT_DEFAULT)).changed() {
                 commit(state, now);
             }
         });
