@@ -1,15 +1,13 @@
-Clips that fit Discord from the start, and a mixer for their sound.
+Lighter, smaller, and in new colors: purple, black and white.
 
 ### New
-- New clips are compressed to 20 MB, or the size you pick
-- Mixer for each clip: game only, mic only, volume in dB
-- Sound test for your microphone and PC in Audio settings
-- New installer and shorter first steps
+- New colors for the app, its icon and the installer
 
 ### Improved
-- Volume from -30 to +20 dB for everything that is recorded
-- Game, microphone and apps are on separate tracks by default
-- Recording steps back further for your game on the graphics card
+- The instant replay keeps 24 MB in memory, the rest waits in temporary files
+- Records a screen on which nothing moves less often, which saves processor time
+- The window lets go of memory when nobody uses it for a minute
+- Smaller download and app files
 
 **To install or update:** run `FastRec-Setup-x64.exe` below. Your clips and settings stay.
 
