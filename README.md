@@ -1,81 +1,288 @@
+<h1 align="center">FastRec</h1>
+
 <div align="center">
 
-<img src="assets/logo/fastrec-app-icon.svg" alt="" width="88" />
+<img src="assets/logo/fastrec-app-icon.svg" width="96" alt="FastRec logo">
 
-# FastRec
+![Language: Rust](https://img.shields.io/badge/Language-Rust-B7410E?style=flat-square) ![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D6?style=flat-square) ![Licence: GPL v3](https://img.shields.io/badge/Licence-GPL%20v3-8052EF?style=flat-square) [![Latest version](https://img.shields.io/github/v/release/infinite667/FastRec?style=flat-square&label=Version&color=8052EF)](https://github.com/infinite667/FastRec/releases/latest)
 
-**Press F8 and keep what just happened: in a game, on a call, anywhere on your screen.**<br />
-A light clipper for Windows, written in Rust. No account. No overlay. No uploads.
+*Press a key and keep what just happened: in a game, on a call, anywhere on your screen.*
 
-[Download](https://github.com/infinite667/FastRec/releases/latest) · [Report a problem](https://github.com/infinite667/FastRec/issues) · [Privacy](docs/PRIVACY.md)
+**Developed by [Murat Mehmeti — infinite667](https://github.com/infinite667)**
 
-<img src="docs/images/home.jpg" alt="FastRec's home page: a stopwatch dial with the seconds a clip would have, laid over the latest clip" width="100%" />
+[**Download the latest version**](https://github.com/infinite667/FastRec/releases/latest)
+
+<img src="docs/images/home.jpg" width="820" alt="The FastRec start page: a stopwatch dial with the seconds a clip would have, beside the latest clip">
 
 </div>
 
-## The dial
+---
 
-One turn is the length of your clip. The purple hand is this moment, and the lit marks
-behind it are the seconds you would keep if you pressed <kbd>F8</kbd> now. Click the dial and it
-does the same.
+## Table of Contents
 
-## What it does
+- [Overview](#overview)
+- [Project Details](#project-details)
+- [Features](#features)
+- [How It Works](#how-it-works)
+- [Compressing for Discord](#compressing-for-discord)
+- [Sound](#sound)
+- [Editors](#editors)
+- [Performance](#performance)
+- [Installation](#installation)
+- [Keyboard Shortcuts](#keyboard-shortcuts)
+- [Games and Anti-Cheat](#games-and-anti-cheat)
+- [Privacy and Security](#privacy-and-security)
+- [Architecture](#architecture)
+- [Limitations](#limitations)
+- [Building](#building)
+- [Licence](#licence)
+- [Developer](#developer)
 
-- **Clips after the fact:** the last 15 seconds to 30 minutes, or a recording from start to stop
-- **Games and everything else:** leave the game for a Discord call or the browser, and FastRec records the screen you are on. Go back, and it records the game
-- **Up to 4K at 60 fps:** 720p, 1080p, 1440p, 4K or what your screen has, with 30, 60 or 120 fps
-- **Fits Discord:** press **Compress** on a clip and pick 10, 20, 30, 50 MB or your own size. The copy is ready to paste, and your clip stays in full quality. No clip is compressed by itself, so your game keeps its FPS
-- **Light:** your graphics card does the recording. Close the window, and only a small recorder stays. The replay keeps 24 MB in memory and the rest in temporary files
-- **Library:** sorted by game, with folders, favorites, search and a Trash
-- **Player and editor:** trim, several tracks, text, music, pictures, drawings, speed and colors
-- **Screenshots:** <kbd>F7</kbd> for an area, a window or a screen, with a photo editor and copy text
-- **A mixer for each clip:** game, microphone and up to four apps stay on tracks of their own. Keep only one of them, or make each louder or quieter from -30 to +20 dB
-- **Sound test:** hear how loud you are next to your game before you clip
-- **Updates itself** from the releases on this page, after checking the file against its checksum
+---
 
-FastRec records the picture that Windows shows. It never reads a game's memory, loads
-nothing into it and draws nothing over it. Every anti-cheat makes its own decisions
-though, so nobody can promise anything for every game.
+## Overview
 
-<img src="docs/images/library.jpg" alt="The library" width="100%" />
+**FastRec** is a light clipper for Windows, written in Rust. It always remembers the last moments of your screen. When something worth keeping happens, press <kbd>F8</kbd> and it is a clip.
 
-<sub>The clips in the pictures are made up.</sub>
+It focuses on three things: staying light while you play, recording more than games, and keeping everything on your PC. There is no account, no overlay and no upload.
 
-## Install
+---
 
-Download **[FastRec-Setup-x64.exe](https://github.com/infinite667/FastRec/releases/latest/download/FastRec-Setup-x64.exe)**
-and run it. It does not need administrator rights.
+## Project Details
 
-> [!NOTE]
-> FastRec is not signed yet, so Windows may show a warning: choose **More info**, then
-> **Run anyway**. Each release lists the SHA-256 of its file.
+| Property | Description |
+|---|---|
+| Project | FastRec |
+| Developer and Publisher | Murat Mehmeti |
+| Type | Game and desktop clipper |
+| Programming Language | Rust |
+| Platform | Windows 10 (version 2004 or newer) and Windows 11, 64-bit |
+| Setup Size | 7.5 MB |
+| Graphics Cards | NVIDIA, AMD and Intel. Without a suitable one, the processor records |
+| App Languages | English, German, Greek |
+| Updates | From GitHub, by itself. You can turn that off |
+| Licence | GPL v3 |
 
-## Keys
+---
 
-| Key | What it does |
-| :---: | --- |
-| <kbd>F8</kbd> | Save a clip |
-| <kbd>F9</kbd> | Mark a moment |
-| <kbd>F10</kbd> | Start or stop recording |
-| <kbd>F7</kbd> | Open the snipping tool |
-| <kbd>Ctrl</kbd> + <kbd>F7</kbd> | Take a screenshot at once |
-| <kbd>Ctrl</kbd> + <kbd>M</kbd> | Microphone on or off |
+## Features
 
-All of them can be changed in the settings.
+| Feature | Description |
+|---|---|
+| Instant Replay | Saves the last 5 seconds to 30 minutes when you press a key |
+| Recording | Records from start to stop, for as long as you want |
+| Any Window | Records the game you play, and your screen when you switch to Discord, a browser or anything else |
+| Quality | 720p, 1080p, 1440p, 4K or your screen's own size, at 30, 60 or 120 FPS |
+| Formats | H.264, HEVC or AV1, as MP4 or MKV |
+| Compress | Makes a copy of 10, 20, 30, 50 MB or your own size, ready to paste into a chat |
+| Mixer | Keeps game, microphone and apps apart, so you can change each one after the clip |
+| Microphone | Noise reduction, push to talk and a sound test |
+| Library | Sorts clips by game, with folders, favorites, search and a Trash |
+| Video Editor | Several tracks, text, music, pictures, drawings, speed and colors |
+| Montage | Joins several clips into one video |
+| Screenshots | Captures an area, a window or a screen, and copies text out of a picture |
+| Photo Editor | Arrows, shapes, blur, text, numbered steps and layers |
+| Bookmarks | Mark a moment while you play and find it later |
+| Import | Brings clips from Medal, ShadowPlay, OBS, SteelSeries, Outplayed and Game Bar |
+| Settings per Game | Other quality for one game than for the rest |
+| Storage Limit | Deletes the oldest clips when your limit is reached, if you want. Favorites stay |
+| Backups | Brings back names, folders and favorites of your library |
 
-## Only games, please
+<div align="center">
+<img src="docs/images/library.jpg" width="820" alt="The FastRec library with clips of several games">
+</div>
 
-Out of the box, FastRec keeps the last seconds of your screen in memory and in temporary
-files when no game is in front. Those files delete themselves, and nothing becomes a clip
-until you press the key. If you would rather record games only,
-choose **Settings > Clips > What to record > Games**.
+---
 
-## Build it
+## How It Works
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) shows how the parts fit
-together, [DESIGN.md](DESIGN.md) what it should look like.
+1. FastRec waits in the tray and keeps the last 30 seconds. You can choose 5 seconds to 30 minutes.
+2. Press <kbd>F8</kbd>, in the game or anywhere else.
+3. The clip is in your library, in full quality.
 
-## License
+The dial on the start page shows the same thing. One turn is the length of your clip. The purple hand is this moment, and the lit marks behind it are the seconds you would keep. A click on the dial saves them too.
 
-[GPL v3](LICENSE) with [extra terms](NOTICE.md). FastRec is a changed version of
-[Rewarp](https://github.com/reqonn/Rewarp) by reqonn.
+If FastRec should record games only, choose **Settings > Clips > What to record > Games**.
+
+---
+
+## Compressing for Discord
+
+No clip is compressed by itself. It stays as it was recorded, and your game does not share the graphics card with a compression.
+
+<div align="center">
+<img src="docs/images/compress.jpg" width="820" alt="Compress offers 10, 20, 30 and 50 MB and shows the result before it starts">
+</div>
+
+1. Open a clip and press **Compress**.
+2. Pick 10, 20, 30 or 50 MB, or type your own size. FastRec shows the resolution, the frame rate and the size you will get.
+3. Press **Compress and copy**, then paste it into your chat.
+
+The clip keeps its resolution. It goes down to 30 FPS first, and gets a smaller picture only where it would be a blur otherwise. Your original stays in the library.
+
+**Copy** does the same in one click: a clip over 20 MB is copied as a smaller version. Under **Settings > Clips > Size of copied clips** you can choose another size or full size.
+
+---
+
+## Sound
+
+<div align="center">
+<img src="docs/images/mixer.jpg" width="820" alt="The mixer of a clip with one slider for the game and one for the microphone">
+</div>
+
+With **Separate tracks** on, the game, your microphone and up to four apps each have a track of their own. The mixer of a clip can then keep only the game, only your voice, or make each one louder or quieter, from -30 to +20 dB. Copy, Compress and Save use that mix.
+
+**Test your sound** in the audio settings records you and your PC for six seconds, plays it back and tells you whether your voice can be heard over the game.
+
+<div align="center">
+<img src="docs/images/audio.jpg" width="640" alt="Audio settings with a volume in decibels for each source">
+</div>
+
+---
+
+## Editors
+
+| Video editor | Photo editor |
+|---|---|
+| <img src="docs/images/video-editor.jpg" alt="The video editor with a text on the picture and tracks for video, game and microphone"> | <img src="docs/images/photo-editor.jpg" alt="The photo editor with an arrow and a frame drawn on a screenshot"> |
+| Cut, split, speed, text, music, pictures, drawings and colors. Your original clip stays as it is, and every edit is kept as a project. | Pen, marker, arrows, shapes, blur, text, steps and layers. You can restore the original at any time. |
+
+---
+
+## Performance
+
+Measured on one gaming laptop on 29 December 2026.
+
+| Measurement | Result |
+|---|---:|
+| Setup file | **7.5 MB** |
+| Space on the disk | **23 MB** |
+| Memory of the recorder, window closed | **38 MB** |
+| Memory of the window, left alone in the background | **7 MB** |
+| Processor while recording at 1080p and 60 FPS | **Under 1%** |
+| Lost pictures while recording at 60 FPS | **None** |
+| Compressing 1 minute of 1080p to 20 MB | **About 10 s** |
+
+<details>
+<summary>How it was tested</summary>
+
+- PC: AMD Ryzen 5 5600H with Radeon graphics, NVIDIA RTX 3050 Laptop, 14 GB of memory, Windows 11 Pro.
+- Versions: sizes, processor use and lost pictures are from FastRec 1.4.0. The memory of the window and the time to compress are from builds shortly before it.
+- Memory: what Task Manager shows. The recorder was read after half an hour with the microphone on. The replay itself lies in temporary files, which Windows may keep in spare memory.
+- Processor: 7 to 10% of one core with something moving on the screen. The processor has 6 cores and 12 threads.
+- Lost pictures: test clips were checked for missing pictures. 120 FPS was not measured.
+- Compressing: on the NVIDIA card. The AMD graphics of the same PC took about 27 seconds.
+- Recording costs a game some FPS, as with every recorder. A test game that was limited by the processor lost 8 to 11%. Your games can lose less or more.
+
+</details>
+
+---
+
+## Installation
+
+| System | File | How |
+|---|---|---|
+| Windows 10 and 11 (x64) | [`FastRec-Setup-x64.exe`](https://github.com/infinite667/FastRec/releases/latest/download/FastRec-Setup-x64.exe) | Run it. It needs no administrator rights |
+
+All versions are on the [releases page](https://github.com/infinite667/FastRec/releases). Each one has a `.sha256` file with its checksum.
+
+FastRec is not signed, so Windows may show a SmartScreen warning. Choose **More info**, then **Run anyway**.
+
+---
+
+## Keyboard Shortcuts
+
+| Action | Shortcut |
+|---|---|
+| Save a clip | <kbd>F8</kbd> |
+| Mark a moment | <kbd>F9</kbd> |
+| Start or stop recording | <kbd>F10</kbd> |
+| Take a screenshot of an area, a window or a screen | <kbd>F7</kbd> |
+| Take a screenshot at once | <kbd>Ctrl</kbd> + <kbd>F7</kbd> |
+| Microphone on or off | <kbd>Ctrl</kbd> + <kbd>M</kbd> |
+
+You can change all of them in the settings.
+
+---
+
+## Games and Anti-Cheat
+
+FastRec records the picture that Windows shows.
+
+- It never reads or changes the memory of a game.
+- It loads nothing into a game and draws nothing over it.
+- It finds a game by its name, its file and its window.
+- Some games, such as League of Legends, keep hotkeys from other programs. While a game is in front, FastRec therefore also checks whether one of your own hotkeys is held down, and no other key.
+
+Every anti-cheat makes its own decisions, so nobody can promise anything for every game.
+
+---
+
+## Privacy and Security
+
+- FastRec has no account, no tracking and no statistics. No clip is ever uploaded.
+- It goes online for new versions on GitHub, and for more text languages if you choose to download them.
+- An update is installed only if the file matches the checksum on GitHub.
+- The moments before a clip wait in memory and in temporary files, which Windows deletes by itself.
+- A problem report is a page on GitHub that you see before you post it.
+
+[Privacy](docs/PRIVACY.md) has the details.
+
+---
+
+## Architecture
+
+| Layer | Built with |
+|---|---|
+| Recorder | A small program of its own that keeps running when the window is closed |
+| Capture | Windows Graphics Capture and Direct3D 11 |
+| Video | NVENC and Media Foundation, on the graphics card |
+| Sound | WASAPI, one track for each source |
+| Interface | egui, drawn with Direct3D 11 |
+| Library | SQLite |
+
+[Architecture](docs/ARCHITECTURE.md) explains how the parts fit together, and [Design](DESIGN.md) how FastRec should look.
+
+---
+
+## Limitations
+
+- FastRec runs only on Windows. It was tested on Windows 11.
+- The files are not signed.
+- Clips in full quality are large: about 130 MB for a minute at 1080p and 60 FPS.
+- HEVC and AV1 clips need an extension from the Microsoft Store on some PCs. H.264 plays everywhere.
+- Compressing a long clip into a small size costs quality.
+
+---
+
+## Building
+
+You need Windows 11, stable [Rust](https://rustup.rs) and the Windows SDK.
+
+```powershell
+git clone https://github.com/infinite667/FastRec.git
+cd FastRec
+cargo build --release --bin fastrec --bin fastrec-recorder
+```
+
+[Contributing](CONTRIBUTING.md) explains how to test a change.
+
+---
+
+## Licence
+
+[GPL v3](LICENSE) with [extra terms](NOTICE.md). FastRec is a changed version of [Rewarp](https://github.com/reqonn/Rewarp) by reqonn.
+
+The games, clips and people in the pictures are made up.
+
+---
+
+## Developer
+
+<div align="center">
+
+### Murat Mehmeti
+
+[![GitHub](https://img.shields.io/badge/GITHUB-INFINITE667-181717?style=for-the-badge&logo=github&logoColor=white&labelColor=555555)](https://github.com/infinite667)
+
+</div>
