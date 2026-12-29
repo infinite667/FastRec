@@ -8,7 +8,6 @@ mod small_clips;
 mod choices;
 mod clip_length;
 mod encoder_load;
-mod former;
 mod load;
 mod normalize;
 mod parse;

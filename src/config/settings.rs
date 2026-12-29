@@ -1,8 +1,7 @@
 //! The settings themselves and their defaults, in groups by topic.
 //!
 //! The groups are the tables of the settings file, and their order is the
-//! order people see there. New fields need nothing but a default. How the
-//! file looked before there were groups is in `former`.
+//! order people see there. New fields need nothing but a default.
 
 use super::paths::default_clips_folder;
 use super::{

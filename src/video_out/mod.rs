@@ -18,7 +18,7 @@
 use std::collections::VecDeque;
 use std::path::Path;
 
-use windows::Win32::Graphics::Direct3D11::{ID3D11Texture2D, D3D11_TEXTURE2D_DESC};
+use windows::Win32::Graphics::Direct3D11::ID3D11Texture2D;
 
 use crate::config::VideoCodec;
 use crate::remuxer::{AacEncoder, Mp4Writer, AAC_FRAME};
@@ -199,22 +199,6 @@ pub fn attempts(codec: VideoCodec) -> Vec<(Backend, VideoCodec)> {
 }
 
 impl VideoOut {
-    /// Opens the first encoder that works, down to software H.264. Check
-    /// [`Self::codec`] for what it became.
-    pub fn open_any(path: &Path, settings: Settings, gpu: Option<&Gpu>) -> Result<Self, String> {
-        let mut last = "no encoder".to_owned();
-        for (backend, codec) in attempts(settings.codec) {
-            match Self::open(path, Settings { codec, ..settings }, backend, gpu) {
-                Ok(v) => return Ok(v),
-                Err(e) => {
-                    crate::log::warn("video_out", &format!("{backend:?} {codec:?} not usable: {e}"));
-                    last = e;
-                }
-            }
-        }
-        Err(last)
-    }
-
     /// Opens one particular encoder. Needs [`MediaFoundation`] on this thread.
     /// `gpu` must be given when textures of an existing device are pushed.
     pub fn open(path: &Path, settings: Settings, backend: Backend, gpu: Option<&Gpu>) -> Result<Self, String> {
@@ -414,10 +398,3 @@ impl NvencSink {
     }
 }
 
-/// Size of a texture in pixels.
-pub fn texture_size(tex: &ID3D11Texture2D) -> (u32, u32) {
-    let mut d = D3D11_TEXTURE2D_DESC::default();
-    // SAFETY: fills a plain struct.
-    unsafe { tex.GetDesc(&mut d) };
-    (d.Width, d.Height)
-}

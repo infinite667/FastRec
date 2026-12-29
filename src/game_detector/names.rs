@@ -148,6 +148,7 @@ pub(super) fn is_browser(exe: &str) -> bool {
         "arc" | "thorium" | "duckduckgo" | "maxthon" | "iexplore" => true,
         // Firefox and its relatives.
         "firefox" | "zen" | "floorp" | "librewolf" | "waterfox" | "palemoon" => true,
+        "viewzero" => true,
         _ => false,
     }
 }
@@ -306,7 +307,7 @@ mod tests {
     #[test]
     fn browsers_are_never_games() {
         assert!(is_browser(r"C:\Program Files\Google\Chrome.EXE"));
-        assert!(is_browser("opera_gx"));
+        assert!(is_browser("opera_gx") && is_browser("ViewZero.exe"));
         assert!(!is_browser("archeage.exe"));
         let video = judge_look("Elden Ring trailer", "SomeClass", true, &[], &[]);
         assert_eq!(judge_program(video, Some("firefox.exe"), &list(&["firefox.exe"]), &[]), None);

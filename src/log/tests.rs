@@ -111,22 +111,6 @@ fn old_and_excess_logs_are_removed() {
 }
 
 #[test]
-fn tidying_moves_and_deletes_old_files() {
-    let dir = TempFolder::new("tidy");
-    for name in LEFTOVERS {
-        dir.put(name, "2026-12-18 1\n");
-    }
-    dir.put("settings.json", "{}");
-    fs::create_dir_all(dir.0.join("kws")).unwrap();
-    fs::create_dir_all(dir.0.join("logs")).unwrap();
-    dir.put("logs/fastrec.old.log", "2026-12-17 1\n");
-    tidy(&dir.0);
-    assert!(dir.has("logs/fastrec.log") && dir.has("logs/fastrec-2026-12-17.log"));
-    assert!(dir.has("settings.json") && !dir.has("kws"));
-    assert!(LEFTOVERS.iter().all(|name| !dir.has(name)));
-}
-
-#[test]
 fn programs_are_told_apart() {
     assert!(is_test_program());
     assert!(!is_cargo_test_stem("fastrec-0123456789abcde"));

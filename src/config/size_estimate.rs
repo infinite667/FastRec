@@ -9,6 +9,9 @@ const BYTES_PER_MB: u64 = 1024 * 1024;
 /// Room for everything that is neither picture nor sound.
 const SPARE_MB: u64 = 16;
 const SMALLEST_RING_MB: u64 = 48;
+/// In memory unless the user sets another limit. The rest waits in temporary
+/// files, which Windows keeps in the memory nobody else needs.
+const USUAL_MB: u64 = 24;
 /// The ring may always grow to this, also when the PC's memory is unknown.
 const CEILING_FLOOR_MB: u64 = 1024;
 
@@ -29,10 +32,10 @@ impl AppConfig {
         self.needed_mb(screen).min(self.chosen_mb())
     }
 
-    /// The user's own limit for the memory of the replay.
+    /// The limit for the memory of the replay.
     fn chosen_mb(&self) -> u64 {
         match self.limits.replay_mb {
-            0 => u64::MAX,
+            0 => USUAL_MB,
             mb => u64::from(mb).max(SMALLEST_RING_MB),
         }
     }
@@ -42,8 +45,11 @@ impl AppConfig {
     pub fn replay_room(&self, source: (u32, u32)) -> Room {
         let ram = crate::win_ffi::physical_memory_bytes();
         let bytes = |mb: u64| usize::try_from(mb.saturating_mul(BYTES_PER_MB)).unwrap_or(usize::MAX);
-        let memory = self.ring_budget_mb(source, ram).min(self.chosen_mb());
-        Room { total: bytes(self.wish_mb(source).max(memory)), memory: bytes(memory) }
+        let all = self.ring_budget_mb(source, ram);
+        let memory = all.min(self.chosen_mb());
+        // A limit of the user counts in any case.
+        let alone = if self.limits.replay_mb == 0 { all } else { memory };
+        Room { total: bytes(self.wish_mb(source).max(memory)), memory: bytes(memory), alone: bytes(alone) }
     }
 
     /// Quality mode can go far above its average in busy scenes, hence the
@@ -160,7 +166,8 @@ mod tests {
     fn check(change: impl FnOnce(&mut AppConfig), clip: u32, ram: u64, ring: u64) {
         let cfg = with(change);
         assert_eq!(cfg.estimated_clip_mb(FULL_HD), clip);
-        assert_eq!(cfg.replay_ram_estimate_mb(FULL_HD), ram);
+        assert_eq!(cfg.needed_mb(FULL_HD), ram);
+        assert_eq!(cfg.replay_ram_estimate_mb(FULL_HD), ram.min(24));
         assert_eq!(cfg.ring_budget_mb(FULL_HD, 32 * GB), ring);
     }
 
@@ -231,7 +238,7 @@ mod tests {
             c.video.rate_control = RateControl::Cbr;
             c.replay.length = ClipLength::Custom(1800);
         });
-        assert_eq!(cfg.replay_ram_estimate_mb(FULL_HD), 7441);
+        assert_eq!(cfg.needed_mb(FULL_HD), 7441);
         for (gb, ring) in [(32, 8192), (16, 7441), (8, 4096), (0, 7441)] {
             assert_eq!(cfg.ring_budget_mb(FULL_HD, gb * GB), ring);
         }
@@ -243,7 +250,7 @@ mod tests {
             c.video.rate_control = RateControl::Cbr;
             c.video.mbps = 0;
         });
-        assert_eq!(tiny.replay_room(FULL_HD).memory as u64, 48 * BYTES_PER_MB);
+        assert_eq!(tiny.replay_room(FULL_HD).alone as u64, 48 * BYTES_PER_MB);
         let huge = with(|c| {
             c.video.rate_control = RateControl::Cbr;
             c.video.mbps = u32::MAX;
@@ -254,11 +261,20 @@ mod tests {
     #[test]
     fn a_limit_for_the_memory_does_not_shorten_the_clip() {
         let free = with(|_| ());
-        let limited = with(|c| c.limits.replay_mb = 64);
+        let limited = with(|c| c.limits.replay_mb = 128);
         let (free, room) = (free.replay_room(FULL_HD), limited.replay_room(FULL_HD));
-        assert_eq!((room.total, room.memory), (free.total, 64 << 20));
-        assert_eq!(limited.replay_ram_estimate_mb(FULL_HD), 64);
-        assert_eq!(with(|c| c.limits.replay_mb = 9000).replay_room(FULL_HD), free);
+        assert_eq!((room.total, room.memory, room.alone), (free.total, 128 << 20, 128 << 20));
+        assert_eq!(limited.replay_ram_estimate_mb(FULL_HD), 128);
+        // All of it in memory, for who wants that.
+        let all = with(|c| c.limits.replay_mb = 9000).replay_room(FULL_HD);
+        assert_eq!((all.memory, all.alone), (free.alone, free.alone));
+    }
+
+    #[test]
+    fn most_of_the_replay_waits_outside_the_memory() {
+        let room = with(|c| c.replay.length = ClipLength::Min2).replay_room(FULL_HD);
+        assert_eq!(room.memory, 24 << 20);
+        assert!(room.alone > 400 << 20, "a full drive does not shorten the clip");
     }
 
     #[test]

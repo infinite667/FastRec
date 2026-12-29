@@ -35,11 +35,13 @@ type Number = u64;
 pub struct Room {
     pub total: usize,
     pub memory: usize,
+    /// In memory while the drive takes nothing, so clips do not get short.
+    pub alone: usize,
 }
 
 impl From<usize> for Room {
     fn from(memory: usize) -> Self {
-        Self { total: memory, memory }
+        Self { total: memory, memory, alone: memory }
     }
 }
 
@@ -62,6 +64,8 @@ pub struct CompressedRingBuffer {
     wanted_budget: usize,
     /// The part of the budget that is for memory.
     memory_limit: usize,
+    /// The same while the drive takes nothing.
+    alone_limit: usize,
     /// Off while the drive takes nothing: then there is only the memory.
     drive_ok: bool,
     /// With more than this in memory the drive cannot keep up.
@@ -87,6 +91,7 @@ impl CompressedRingBuffer {
             budget: room.total,
             wanted_budget: room.total,
             memory_limit: room.memory,
+            alone_limit: room.alone.max(room.memory),
             drive_ok: true,
             far_behind: usize::MAX,
             first_in_memory: 0,
@@ -106,6 +111,7 @@ impl CompressedRingBuffer {
         self.window_secs = max_duration_secs.max(1);
         self.wanted_budget = room.total;
         self.memory_limit = room.memory;
+        self.alone_limit = room.alone.max(room.memory);
         self.far_behind = usize::MAX;
         if room.total == 0 {
             self.release();
@@ -210,7 +216,7 @@ impl CompressedRingBuffer {
         if self.drive_ok {
             self.budget
         } else {
-            self.budget.min(self.memory_limit)
+            self.budget.min(self.alone_limit)
         }
     }
 
@@ -251,7 +257,8 @@ impl CompressedRingBuffer {
         old
     }
 
-    pub fn has_keyframe(&self) -> bool {
+    #[cfg(test)]
+    fn has_keyframe(&self) -> bool {
         !self.key_frames.is_empty()
     }
 

@@ -17,6 +17,10 @@ const COUNT_DISK_USE: Duration = Duration::from_secs(600);
 const CHECK_TAGS: Duration = Duration::from_secs(3600);
 /// Clips checked per tick: a few small reads each.
 const TAGS_PER_TICK: usize = 4;
+/// What was only needed to start, or for a clip, goes back to Windows after
+/// this long. Not in a game, where it could be felt.
+const GIVE_BACK: Duration = Duration::from_secs(300);
+const STARTED: Duration = Duration::from_secs(45);
 /// "Undo" is offered for this long after deleting a clip.
 const UNDO_SECS: i64 = 8;
 
@@ -26,6 +30,11 @@ struct Every(Duration, Option<Instant>);
 impl Every {
     fn new(time: Duration) -> Self {
         Self(time, None)
+    }
+
+    /// The first time after `wait`.
+    fn starting_in(time: Duration, wait: Duration) -> Self {
+        Self(time, Instant::now().checked_sub(time.saturating_sub(wait)))
     }
 
     fn is_due(&mut self) -> bool {
@@ -50,6 +59,7 @@ pub(super) fn run_upkeep(core: &Arc<Mutex<DaemonCore>>, stop: &AtomicBool) {
     let (mut room, mut warned) = (Every::new(LOOK_FOR_ROOM), std::collections::HashSet::new());
     let mut health = fastrec::health::Health::default();
     let mut tell_taken = TellTaken::default();
+    let mut give_back = Every::starting_in(GIVE_BACK, STARTED);
     while !stop.load(Ordering::Acquire) {
         if let (Ok(lib), Ok(cfg)) = (ClipLibrary::open_own(), core.lock().map(|g| g.config.clone())) {
             let root = PathBuf::from(&cfg.library.folder);
@@ -78,6 +88,10 @@ pub(super) fn run_upkeep(core: &Arc<Mutex<DaemonCore>>, stop: &AtomicBool) {
             let kept = kept.and_then(|sink| sink.lock().ok().map(|s| s.ring_buffer.memory_bytes() >> 20)).unwrap_or(0);
             format!("; {kept} MB of it are the replay")
         });
+        let in_game = hold(core).active_game.is_some();
+        if !in_game && give_back.is_due() {
+            fastrec::win_ffi::give_memory_back();
+        }
         let language = hold(core).config.app.language;
         tell_taken.look(language);
         sleep_unless_stopped(stop, TICK);
@@ -228,6 +242,17 @@ fn empty_trash(core: &Arc<Mutex<DaemonCore>>, lib: &ClipLibrary, cfg: &AppConfig
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_first_time_can_come_later() {
+        let hour = Duration::from_secs(3600);
+        // Not on a PC that was started a moment ago: it counts from there.
+        if Instant::now().checked_sub(hour).is_some() {
+            assert!(!Every::starting_in(hour, Duration::from_secs(60)).is_due());
+        }
+        assert!(Every::starting_in(hour, Duration::ZERO).is_due());
+        assert!(Every::new(hour).is_due());
+    }
 
     #[test]
     fn a_change_is_backed_up_once_it_has_settled() {

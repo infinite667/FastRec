@@ -7,6 +7,11 @@ use egui::{Color32, FontFamily, FontId, Pos2, Rect, RichText};
 pub use egui_phosphor::fill as glyph;
 use egui_phosphor::bold;
 
+/// The icons that FastRec shows, out of the 1,500 there are. `tools/icons.py`
+/// makes these from the names below.
+pub const FILLED: &[u8] = include_bytes!("../../assets/icons/fill.ttf");
+pub const OUTLINED: &[u8] = include_bytes!("../../assets/icons/bold.ttf");
+
 /// Font family holding Phosphor Bold. Plain line symbols (check, x, plus,
 /// caret, dots) come from Bold because the Fill style draws them as filled
 /// squares. Both fonts use the same code points, so always paint icons
@@ -15,11 +20,8 @@ pub const BOLD_FAMILY: &str = "phosphor-bold";
 
 pub const HOME: &str = glyph::HOUSE;
 pub const CLIPS: &str = glyph::FILM_STRIP;
-pub const ALL_CLIPS: &str = glyph::SQUARES_FOUR;
 pub const FOLDER: &str = glyph::FOLDER_SIMPLE;
-pub const FOLDER_NEW: &str = glyph::FOLDER_SIMPLE_PLUS;
 pub const FOLDER_OPEN: &str = glyph::FOLDER_OPEN;
-pub const FOLDER_REMOVE: &str = glyph::FOLDER_SIMPLE_MINUS;
 pub const COPY: &str = glyph::COPY;
 pub const OPEN: &str = glyph::PLAY_CIRCLE;
 pub const GAMES: &str = glyph::GAME_CONTROLLER;
@@ -53,7 +55,6 @@ pub const EDIT: &str = glyph::PENCIL_SIMPLE;
 pub const TRIM: &str = glyph::SCISSORS;
 pub const AUDIO: &str = glyph::SPEAKER_HIGH;
 pub const MUTED: &str = glyph::SPEAKER_SLASH;
-pub const SPEED: &str = glyph::GAUGE;
 pub const MIC: &str = glyph::MICROPHONE;
 pub const EXPORT: &str = glyph::EXPORT;
 pub const COMPRESS: &str = glyph::FILE_ARCHIVE;
@@ -92,7 +93,6 @@ pub const ARROW: &str = bold::ARROW_UP_RIGHT;
 pub const LINE: &str = bold::LINE_SEGMENT;
 pub const SQUARE: &str = bold::SQUARE;
 pub const CIRCLE: &str = bold::CIRCLE;
-pub const POINTER: &str = glyph::CURSOR;
 /// The tools of the photo editor are all outlined, see `FAVORITE_OUTLINE`.
 pub const POINTER_LINE: &str = "line:\u{E1DC}";
 pub const PEN: &str = "line:\u{E3B4}";
@@ -102,7 +102,6 @@ pub const BLUR: &str = "line:\u{E210}";
 pub const ADJUST: &str = "line:\u{E434}";
 pub const NUMBER: &str = "line:\u{E2A2}";
 pub const IMAGE: &str = "line:\u{E2CA}";
-pub const EMOJI: &str = "line:\u{E436}";
 pub const PASTE: &str = glyph::CLIPBOARD;
 /// Something is seen, or not.
 pub const SHOWN: &str = glyph::EYE;
@@ -220,4 +219,40 @@ pub fn paint(painter: &egui::Painter, center: Pos2, icon: &str, size: f32, color
         return rect;
     }
     paint_glyph(painter, center, icon, font(icon, size), color)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ab_glyph::{Font, FontRef};
+
+    /// Every source file, as an icon may be named anywhere.
+    fn sources(folder: &std::path::Path) -> String {
+        std::fs::read_dir(folder).unwrap().flatten().map(|entry| match entry.path() {
+            folder if folder.is_dir() => sources(&folder),
+            file => std::fs::read_to_string(file).unwrap_or_default(),
+        }).collect()
+    }
+
+    #[test]
+    fn every_icon_in_use_is_in_the_small_fonts() {
+        let text = sources(std::path::Path::new("src"));
+        let named = |module: &str, all: &[(&str, &'static str)]| -> Vec<char> {
+            text.split(module).skip(1).filter_map(|rest| {
+                let name: String = rest.chars().take_while(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == '_').collect();
+                all.iter().find(|(n, _)| *n == name).and_then(|(_, icon)| icon.chars().next())
+            }).collect()
+        };
+        let lines = [FAVORITE_OUTLINE, POINTER_LINE, PEN, MARKER, ERASER, BLUR, ADJUST, NUMBER, IMAGE];
+        let mut outlined = named("bold::", bold::ICONS);
+        outlined.extend(lines.iter().filter_map(|l| l.trim_start_matches("line:").chars().next()));
+        let filled = named("glyph::", glyph::ICONS);
+        assert!(filled.len() > 40 && outlined.len() > 30);
+        for (font, icons) in [(FILLED, filled), (OUTLINED, outlined)] {
+            let font = FontRef::try_from_slice(font).unwrap();
+            for icon in icons {
+                assert_ne!(font.glyph_id(icon).0, 0, "{icon:?} is missing: run tools/icons.py");
+            }
+        }
+    }
 }

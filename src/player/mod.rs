@@ -31,4 +31,4 @@ pub(crate) use reel::Reel;
 pub use room::open_videos;
 pub use scrub::Scrubber;
 pub(crate) use stretch::Stretch;
-pub use stills::{decode_poster, extract_mp4_thumbnail_jpg, prewarm_device, prewarm_video};
+pub use stills::{decode_poster, extract_mp4_thumbnail_jpg, free_device, prewarm_device, prewarm_video};

@@ -1,6 +1,5 @@
 //! Writing the settings so that no crash or reader ever meets half a file.
 
-use super::former::{FORMER_FILE, FORMER_SPARE};
 use super::AppConfig;
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -62,7 +61,7 @@ fn keep_unread_files(dir: &Path) -> io::Result<()> {
         return Ok(());
     }
     let now = crate::win_ffi::unix_now_secs();
-    for name in [MAIN_FILE, SPARE_FILE, FORMER_FILE, FORMER_SPARE] {
+    for name in [MAIN_FILE, SPARE_FILE] {
         match fs::copy(dir.join(name), dir.join(format!("{name}.kept.{now}"))) {
             Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
             _ => {}
