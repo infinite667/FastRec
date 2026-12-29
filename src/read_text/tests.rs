@@ -53,3 +53,16 @@ fn looks() {
     let text = in_folder(Path::new(&var("FASTREC_TEXT_DIR")), &picture);
     println!("{:?}\n{}", start.elapsed(), text.flatten().unwrap_or_default());
 }
+
+#[test]
+#[ignore = "for looking"]
+fn look_same_words() {
+    let dir = std::path::PathBuf::from(std::env::var("FASTREC_TEXT_DIR").unwrap());
+    for m in &super::models::MODELS {
+        println!("LOAD {} {}", m.name, super::Net::load(&m.net_in(&dir)).map_or_else(|e| e.to_string(), |_| "ok".into()));
+    }
+    let picture = image::open(std::env::var("LOOK_PICTURE").unwrap()).unwrap().into_rgb8();
+    let began = std::time::Instant::now();
+    println!("WORDS {:?}", super::in_folder(&dir, &picture));
+    println!("TIME {:?}", began.elapsed());
+}

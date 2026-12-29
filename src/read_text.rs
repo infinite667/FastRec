@@ -41,7 +41,7 @@ struct Net {
 
 impl Net {
     fn load(file: &Path) -> Result<Self, Failed> {
-        let model = rten::ModelOptions::with_ops(steps()).load_file(file)?;
+        let model = (if std::env::var_os("ALL_STEPS").is_some() { rten::ModelOptions::with_all_ops() } else { rten::ModelOptions::with_ops(steps()) }).load_file(file)?;
         let first = |ids: &[NodeId]| ids.first().copied().ok_or("a model without an end");
         let (input, output) = (first(model.input_ids())?, first(model.output_ids())?);
         Ok(Self { model, input, output })

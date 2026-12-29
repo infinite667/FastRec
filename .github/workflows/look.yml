@@ -1,0 +1,54 @@
+# Throwaway branch: the smaller Setup and the smaller text reading.
+name: Look at 1.4.0
+on:
+  push:
+    branches: ["look/**"]
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - shell: pwsh
+        run: |
+          cargo build --release --locked --bin fastrec --bin fastrec-recorder
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/fastrec.exe, target/release/fastrec-recorder.exe dist
+          ./tools/get-inno-setup.ps1
+          ./tools/setup.ps1
+          Get-ChildItem dist | ForEach-Object { Write-Host "RESULT $($_.Name) $($_.Length)" }
+          Invoke-WebRequest https://github.com/infinite667/FastRec/releases/download/v1.2.0/FastRec-Setup-x64.exe -OutFile old.exe
+          $dir = "$env:LOCALAPPDATA\Programs\FastRec"
+          function Run($f, $a) { $p = Start-Process $f $a -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(90000)) { 'hangs' } else { $p.ExitCode } }
+          function Show($t) {
+            Write-Host "RESULT == $t"
+            Get-ChildItem $dir -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "RESULT   $($_.Name) $($_.Length) $($_.VersionInfo.FileVersion)" }
+            foreach ($r in 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKCU:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') {
+              Get-ChildItem $r -ErrorAction SilentlyContinue | Where-Object Name -like '*FastRec*' | ForEach-Object { Write-Host "RESULT   key $($_.Name) $($_.GetValue('DisplayVersion')) $($_.GetValue('InstallLocation'))" }
+            }
+          }
+          Write-Host "RESULT old $(Run (Resolve-Path old.exe) '/SILENT /SUPPRESSMSGBOXES')"; Show 'after 1.2.0'
+          Write-Host "RESULT new $(Run (Resolve-Path dist\FastRec-Setup-x64.exe) "/SILENT /NOCANCEL --dir `"$dir`"")"; Start-Sleep 3; Show 'after 1.4.0'
+          Get-Process fastrec* | Stop-Process -Force
+          Write-Host "RESULT gone $(Run "$dir\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES')"; Start-Sleep 5; Show 'after removing'
+  words:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - shell: pwsh
+        run: |
+          pip install -q pillow; python draw.py
+          $env:FASTREC_TEXT_DIR = "$PWD\models"; $env:LOOK_PICTURE = "$PWD\look.png"
+          New-Item -ItemType Directory models | Out-Null
+          cargo test --release --lib models_arrive -- --ignored --nocapture
+          foreach ($i in 1, 2) {
+            Remove-Item Env:ALL_STEPS -ErrorAction SilentlyContinue
+            Write-Host 'RESULT ours'; cargo test --release --lib look_same_words -- --ignored --nocapture
+            $env:ALL_STEPS = '1'
+            Write-Host 'RESULT all'; cargo test --release --lib look_same_words -- --ignored --nocapture
+          }
