@@ -229,7 +229,7 @@ impl Job<'_> {
         let (mut plan, limit) = if self.stays {
             plan::make_full_size(clip, options, sound, limit)
         } else {
-            (plan::make_within(clip, options, sound, limit), limit)
+            (plan::make_to_share(clip, options, sound, limit), limit)
         };
         let part = Part { start, end, fps: average_fps(info, start, end, plan.fps) };
         let mut best: Option<(Temp, f64)> = None;
@@ -304,7 +304,6 @@ impl Job<'_> {
         let mut out = VideoOut::open(to, settings, backend, gpu)?;
         let mut picker = Picker::new(info.fps, p.fps);
         let mut sound_secs = 0.0;
-        let mut gentle = super::Gentle::default();
         let mut next = Some(first);
         while let Some(f) = next {
             if self.cancelled() {
@@ -330,7 +329,6 @@ impl Job<'_> {
                 }
                 let pct = span.0 + (f64::from(span.1 - span.0) * (at as f64 / 1e7 / secs).clamp(0.0, 1.0)) as u32;
                 self.progress.fetch_max(pct, Ordering::AcqRel);
-                gentle.wait(at as f64 / 1e7);
             }
             next = src.next()?;
         }

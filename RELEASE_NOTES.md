@@ -1,11 +1,14 @@
 A lighter window, League of Legends matches and bug fixes.
 
 ### Improved
-- More FPS in games: clips are compressed once the game is closed
-- Compressed clips keep the resolution you set. Clips from about a minute on go down to 30 FPS, and long ones can be over 20 MB
+- More FPS in games: clips are no longer compressed by themselves. They stay at full size until you press **Compress** and pick 10, 20, 30, 50 MB or your own size
+- Compressing keeps the resolution. It goes down to 30 FPS first, and only makes the picture smaller where it would be a blur
 - FastRec's window opens faster and needs far less memory
+- Smaller download and smaller programs
+- **Size of copied clips** in Clips settings: what Copy makes of a big clip, or full size
 
 ### Fixed
+- Setup showed version 0.4.99
 - League of Legends: hotkeys did nothing during a match, so no clip was saved
 - League of Legends: the client was recorded instead of the match
 - Compressed clips and saved edits asked for the "HEVC Video Extensions"

@@ -36,8 +36,11 @@ PrivilegesRequired=lowest
 ; It guards an administrator's Setup. FastRec would have it too when Setup starts
 ; it, and not get into a clips folder behind a link.
 RedirectionGuard=no
-; For 64-bit Windows like FastRec.
-SetupArchitecture=x64
+; Only for 64-bit Windows like FastRec. Setup itself is a 32-bit program: that one
+; is a quarter smaller, and so is the program that removes FastRec.
+SetupArchitecture=x86
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19041
 
 DefaultDirName={code:ProgramFolder}

@@ -60,7 +60,7 @@ Shared by all three binaries.
 | `audio::sessions` | Which programs play on which device, and the check that the game track really hears them (reopens, or falls back to the whole system). |
 | `audio` | Audio capture: system, game and microphone tracks. |
 | `audio::sound_check`, `loudness` | The sound test in Settings, with streams of its own; decibels, factors and percent. |
-| `remuxer`, `transcoder` | Writing clips to disk, lossless trims, compressing to a size limit. `transcoder::by_app` is the same in a program of its own (`fastrec.exe --shrink`), which the recorder starts for new clips (`fastrec_recorder/shrink.rs`). |
+| `remuxer`, `transcoder` | Writing clips to disk, lossless trims, compressing to a size limit. `transcoder::by_app` is the same in a program of its own (`fastrec.exe --shrink`), which the recorder starts, once no game is open, for clips that are to be small for good (`fastrec_recorder/shrink.rs`). |
 | `enhance` | Programs for the graphics card: sharpening and HDR to ordinary colours. |
 | `gpu` | Makes graphics devices; capture, playback and encoding have one each. |
 | `video_out` | Encodes D3D11 textures or BGRA pictures plus sound into an MP4: NVENC, then Media Foundation, then the CPU. Used by `transcoder`. |

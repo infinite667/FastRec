@@ -5,6 +5,8 @@ $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $compiler = "$env:ProgramFiles\Inno Setup 7\ISCC.exe"
 if (-not (Test-Path $compiler)) { $compiler = (Get-Command ISCC.exe).Source }
-$version = (cargo metadata --no-deps --format-version 1 --locked | ConvertFrom-Json).packages[0].version
+# The first package is one of those in crates.
+$packages = (cargo metadata --no-deps --format-version 1 --locked | ConvertFrom-Json).packages
+$version = ($packages | Where-Object name -eq 'fastrec').version
 & $compiler /Q "/DVersion=$version" installer\setup.iss
 exit $LASTEXITCODE

@@ -106,7 +106,7 @@ fn other_bytes(secs: f64, fps: u32, audio_bps: u32) -> f64 {
 }
 
 pub(super) fn make(s: CompressSource, o: CompressOptions, has_audio: bool) -> Plan {
-    make_within(s, o, has_audio, limit_bytes(o.max_mb) as f64)
+    make_to_share(s, o, has_audio, limit_bytes(o.max_mb) as f64)
 }
 
 /// The same for a limit in bytes, for when something else needs a part of it.
@@ -165,6 +165,34 @@ pub(super) fn make_full_size(s: CompressSource, o: CompressOptions, has_audio: b
     let bytes = need(codec, width, height, lowest) * secs / 8.0 + other_bytes(secs, lowest, sound);
     let limit = limit.max(bytes / AIM);
     (plan(lowest, limit), limit)
+}
+
+/// For a copy that has to fit the limit. Its picture stays as large as it is, and
+/// the frame rate goes down to 30 before anything else, unless one of them was
+/// picked. Only where even that would be a blur the picture gets smaller, step by step.
+pub(super) fn make_to_share(s: CompressSource, o: CompressOptions, has_audio: bool, limit: f64) -> Plan {
+    /// Of what a clean picture needs.
+    const BLUR: f64 = 0.4;
+    if o.height > 0 || o.fps > 0 {
+        return make_within(s, o, has_audio, limit);
+    }
+    let codec = if o.codec == CompressCodec::Auto { CompressCodec::Hevc } else { o.codec };
+    let (width, height) = scaled(&s, 0, codec);
+    let own = s.fps.clamp(1, 480);
+    let try_at = |h: u32, fps| {
+        let plan = make_within(s, CompressOptions { height: h, fps, ..o }, has_audio, limit);
+        (plan, f64::from(plan.video_bps) / need(codec, plan.width, plan.height, fps))
+    };
+    let short = width.min(height);
+    for fps in [own, 60].into_iter().filter(|fps| *fps <= own) {
+        let (plan, share) = try_at(short, fps);
+        if share >= 1.0 {
+            return plan;
+        }
+    }
+    let heights = std::iter::once(short).chain(HEIGHTS.into_iter().filter(|h| *h < short));
+    let mut plans = heights.map(|h| try_at(h, own.min(30)));
+    plans.find(|(_, share)| *share >= BLUR).map_or_else(|| make_within(s, o, has_audio, limit), |(plan, _)| plan)
 }
 
 /// Whether a clip has hardly more bytes than [`make_full_size`] would give it,
@@ -270,6 +298,23 @@ mod tests {
         let (minute, allowed) = full_hd(60.0);
         assert_eq!((minute.fps, allowed == limit), (30, true), "a minute still fits Discord");
         assert!((30.0..40.0).contains(&(full_hd(120.0).1 / 1_048_576.0)), "two minutes");
+    }
+
+    #[test]
+    fn a_copy_keeps_its_picture_until_it_would_be_a_blur() {
+        let plan = |h, secs, mb| {
+            let source = clip(h * 16 / 9, h, 60, secs, 60.0);
+            let p = make(source, CompressOptions { codec: CompressCodec::H264, ..auto(mb) }, true);
+            (p.height, p.fps)
+        };
+        assert_eq!(plan(1080, 30.0, 20), (1080, 60));
+        for secs in [60.0, 90.0, 120.0] {
+            assert_eq!(plan(1080, secs, 20), (1080, 30), "{secs} s");
+        }
+        assert_eq!(plan(1080, 60.0, 10), (1080, 30));
+        assert_eq!(plan(2160, 60.0, 50), (2160, 30));
+        assert_eq!(plan(1440, 75.0, 10), (1080, 30), "the next size, not a tiny one");
+        assert!(plan(1080, 900.0, 20).0 < 720, "a quarter of an hour");
     }
 
     #[test]

@@ -32,6 +32,11 @@ pub(super) struct Quality {
 /// A clip begins with a key frame, so there has to be one this often.
 const LONGEST_WITHOUT_KEY: i64 = 2 * SECOND;
 
+/// How long the encoder is left alone while there is no new picture for it: at
+/// first, and at most on a still screen.
+const FIRST_LOOK: Duration = Duration::from_millis(8);
+const LAST_LOOK: Duration = Duration::from_millis(64);
+
 /// The running thread. Dropping it stops and waits for it.
 pub(super) struct EncodeThread {
     jobs: Option<mpsc::SyncSender<EncodeJob>>,
@@ -189,9 +194,10 @@ impl Worker {
     /// The next picture. Packets that get ready meanwhile are passed on.
     fn next_job(&mut self) -> Option<EncodeJob> {
         let usual = 10_000_000 / self.quality.fps.max(1) as i64;
-        // Packets are for the replay, so a few milliseconds do not matter, and
-        // some encoders keep the last one until the next picture anyway.
-        let mut pause = Duration::from_millis(1);
+        // Packets are for the replay, so a few milliseconds do not matter. Some
+        // encoders keep the last one until the next picture, so asking often only
+        // wakes the processor for nothing.
+        let mut pause = FIRST_LOOK;
         let job = loop {
             if self.stop.load(Ordering::Acquire) {
                 return None;
@@ -202,7 +208,7 @@ impl Worker {
             self.collect(usual);
             match self.jobs.recv_timeout(pause) {
                 Ok(job) => break job,
-                Err(mpsc::RecvTimeoutError::Timeout) => pause = (pause * 2).min(Duration::from_millis(8)),
+                Err(mpsc::RecvTimeoutError::Timeout) => pause = (pause * 2).min(LAST_LOOK),
                 Err(mpsc::RecvTimeoutError::Disconnected) => return None,
             }
         };
