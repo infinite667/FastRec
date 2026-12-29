@@ -348,6 +348,11 @@ impl DaemonCore {
         self.active_game.is_some() && !self.game_away
     }
 
+    /// Any game, also one that is minimized or was open before the recorder.
+    pub(super) fn game_is_open(&self) -> bool {
+        self.active_game.is_some() || !self.running_games.is_empty()
+    }
+
     pub(super) fn game_is_away(&self) -> bool {
         self.game_away
     }

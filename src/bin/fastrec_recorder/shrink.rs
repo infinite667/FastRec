@@ -137,7 +137,7 @@ fn next(core: &Core, is_ready: impl Fn(i64) -> bool) -> Option<(ClipRecord, u32)
 /// A game that is only minimized counts too: the match may go on.
 fn waits_for_game(c: &DaemonCore) -> bool {
     // Without an encoder on the card the processor does it, which a game needs.
-    c.active_game.is_some() && !c.config.sharing.fit_in_games || c.game_in_front() && !c.hardware.has_encoder()
+    c.game_is_open() && !c.config.sharing.fit_in_games || c.game_in_front() && !c.hardware.has_encoder()
 }
 
 /// `None` if a game came in between.
@@ -150,7 +150,7 @@ fn shrink(core: &Core, stop: &AtomicBool, app: &Path, dir: &Path, clip: &ClipRec
         let mut c = hold(core);
         waits = waits_for_game(&c);
         c.to_shrink.now = (!waits).then_some(Shrinking { id: clip.id, percent });
-        (!stopped(stop) && !waits).then(|| c.active_game.is_some())
+        (!stopped(stop) && !waits).then(|| c.game_is_open())
     });
     if waits {
         let _ = std::fs::remove_file(&small);
@@ -240,6 +240,8 @@ mod tests {
         assert_eq!(is_next(0), None, "minimized in the middle of a match");
         core.hold().active_game = None;
         assert_eq!(is_next(0), Some((big, 20)), "closed");
+        core.hold().running_games = vec!["Doom".into()];
+        assert_eq!(is_next(0), None, "another one is still open");
     }
 
     #[test]
