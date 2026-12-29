@@ -1,8 +1,7 @@
-//! Makes new clips small enough for a chat, one after the other. The app does
-//! the work in a process of its own; here is only what waits and what to do with
-//! the result. A clip stays as it was recorded until the small one is complete.
+//! Makes clips small for good when the user asks for it, one after the other. The
+//! app does the work in a process of its own; here is only what waits and what to do
+//! with the result. A clip stays as it was recorded until the small one is complete.
 
-use fastrec::config::SharingSettings;
 use fastrec::ipc::Shrinking;
 use fastrec::library::ClipRecord;
 use fastrec::remuxer::{content_mark, probe_mp4_metadata, replace_clip};
@@ -11,12 +10,9 @@ use fastrec::transcoder::{by_app, is_lean, CompressSource};
 use super::*;
 
 const LIST_FILE: &str = "to_compress.json";
-/// Up to 1.3.2 every new clip was on it, which nobody asked for.
+/// Up to 1.3 every new clip was on it, which nobody asked for.
 const FORMER_LIST: &str = "to_shrink.json";
 const LOOK_EVERY: Duration = Duration::from_secs(5);
-/// Megabytes per second of a long clip that it may have in any case: about
-/// three minutes fit into 20 MB, and an hour in there would be a blur.
-const LEAST_MB_PER_SEC: f32 = 0.1;
 /// Not worth it for less than this.
 const CLOSE_ENOUGH: f64 = 0.985;
 
@@ -47,6 +43,10 @@ impl ToShrink {
         NEW_WORK.wake();
     }
 
+    fn is_empty(&self) -> bool {
+        self.waiting.is_empty()
+    }
+
     fn done(&mut self, id: i64) {
         self.now = None;
         self.waiting.retain(|waiting| *waiting != id);
@@ -69,12 +69,6 @@ impl ToShrink {
         let percent = |id| self.now.filter(|now| now.id == id).map_or(0, |now| now.percent);
         self.waiting.iter().map(|&id| Shrinking { id, percent: percent(id) }).collect()
     }
-}
-
-/// How big a clip of this length may be. It gets bigger where the picture would
-/// have to be made smaller.
-fn limit_mb(sharing: &SharingSettings, secs: f32) -> u32 {
-    sharing.mb.max((secs * LEAST_MB_PER_SEC).ceil() as u32)
 }
 
 fn is_small(clip: &ClipRecord, mb: u32) -> bool {
@@ -102,7 +96,9 @@ pub(super) fn run_shrink_loop(core: &Core, stop: &AtomicBool) {
         ready.retain(|done| !put_in_place(core, done));
         let next = next(core, |id| ready.iter().any(|done| done.id == id));
         let Some((clip, mb)) = next else {
-            NEW_WORK.wait(Some(LOOK_EVERY));
+            // Without anything to do it sleeps until somebody asks.
+            let idle = hold(core).to_shrink.is_empty();
+            NEW_WORK.wait((!idle).then_some(LOOK_EVERY));
             continue;
         };
         match shrink(core, stop, &app, &dir, &clip, mb) {
@@ -123,23 +119,19 @@ pub(super) fn run_shrink_loop(core: &Core, stop: &AtomicBool) {
 /// The next clip there is something to do for, and its limit.
 fn next(core: &Core, is_ready: impl Fn(i64) -> bool) -> Option<(ClipRecord, u32)> {
     let mut c = hold(core);
-    if waits_for_game(&c) {
+    // A game that is only minimized counts too: the match may go on.
+    if c.game_is_open() {
         return None;
     }
+    let mb = c.config.sharing.mb;
     for id in c.to_shrink.waiting.clone().into_iter().filter(|id| !is_ready(*id)) {
-        let sharing = c.config.sharing.clone();
         let clip = c.library.get_by_id(id).ok().flatten().filter(|clip| Path::new(&clip.file).is_file());
-        match clip.map(|clip| (limit_mb(&sharing, clip.secs), clip)) {
-            Some((mb, clip)) if !is_small(&clip, mb) => return Some((clip, mb)),
+        match clip {
+            Some(clip) if !is_small(&clip, mb) => return Some((clip, mb)),
             _ => c.to_shrink.done(id),
         }
     }
     None
-}
-
-/// A game that is only minimized counts too: the match may go on.
-fn waits_for_game(c: &DaemonCore) -> bool {
-    c.game_is_open()
 }
 
 /// `None` if a game came in between.
@@ -150,7 +142,7 @@ fn shrink(core: &Core, stop: &AtomicBool, app: &Path, dir: &Path, clip: &ClipRec
     let mut waits = false;
     let made = by_app::ask(app, file, &small, mb, |percent| {
         let mut c = hold(core);
-        waits = waits_for_game(&c);
+        waits = c.game_is_open();
         c.to_shrink.now = (!waits).then_some(Shrinking { id: clip.id, percent });
         !stopped(stop) && !waits
     });
@@ -213,14 +205,6 @@ fn replace(core: &Core, done: &Ready, clip: &ClipRecord) -> Result<(), String> {
 mod tests {
     use super::super::testing::{game, TestCore};
     use super::*;
-
-    #[test]
-    fn long_clips_may_be_bigger() {
-        let sharing = SharingSettings::default();
-        assert_eq!([15.0, 30.0, 120.0, 200.0].map(|secs| limit_mb(&sharing, secs)), [20; 4]);
-        assert_eq!(limit_mb(&sharing, 600.0), 60);
-        assert_eq!(limit_mb(&SharingSettings { mb: 100, ..sharing }, 600.0), 100);
-    }
 
     #[test]
     fn only_big_clips_are_next_and_games_can_come_first() {

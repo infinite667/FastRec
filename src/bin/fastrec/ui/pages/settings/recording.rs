@@ -427,40 +427,26 @@ pub(super) fn full_recording(ui: &mut Ui, state: &mut FastRecUiState, now: f64) 
     });
 }
 
-/// How big new clips may be.
-pub(super) fn small_clips(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
-    card(ui, "Clip size", |ui| clip_size_row(ui, state, now));
+/// What "Copy" makes of a clip that is too big to send.
+pub(super) fn sharing(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
+    card(ui, "Sharing", |ui| copy_size_row(ui, state, now));
 }
 
-/// `0` stands for clips that stay as they were recorded.
-const CLIP_SIZES: [(u32, &str); 5] = [(0, "Full size"), (10, "10 MB"), (20, "20 MB, for Discord"), (50, "50 MB"), (100, "100 MB")];
+/// `0` stands for copies as large as the clip.
+const COPY_SIZES: [(u32, &str); 5] = [(0, "Full size"), (10, "10 MB"), (20, "20 MB, for Discord"), (50, "50 MB"), (100, "100 MB")];
 
-pub(super) fn clip_size_row(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
+pub(super) fn copy_size_row(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
     let sharing = &state.snapshot.config.sharing;
-    let current = if sharing.fit_new_clips { sharing.mb } else { 0 };
-    let desc = if sharing.fit_new_clips { "Compressed once no game is open. The resolution stays; long clips go down to 30 FPS and can be bigger." } else { "Clips stay as they were recorded. Press Compress on one to make a smaller copy." };
-    row(ui, "Size of new clips", tr_ui(desc), |ui| {
-        if let Some(mb) = kit::choice(ui, "clip_size", current, &CLIP_SIZES, 190.0) {
+    let current = if sharing.fit_copies { sharing.mb } else { 0 };
+    row(ui, "Size of copied clips", tr_ui("Copy makes a smaller version of bigger clips. The clip itself stays as it was recorded."), |ui| {
+        if let Some(mb) = kit::choice(ui, "copy_size", current, &COPY_SIZES, 190.0) {
             let sharing = &mut state.snapshot.config.sharing;
-            sharing.fit_new_clips = mb > 0;
+            sharing.fit_copies = mb > 0;
             if mb > 0 {
                 sharing.mb = mb;
             }
             commit(state, now);
         }
-    });
-}
-
-/// What "Copy" makes of a clip that is too big to send.
-pub(super) fn sharing(ui: &mut Ui, state: &mut FastRecUiState, now: f64) {
-    card(ui, "Sharing", |ui| {
-        let limit = state.snapshot.config.sharing.mb;
-        let about = format!("{} {limit} MB. {}", tr_ui("Copy makes a smaller version of a clip over"), tr_ui("The clip itself stays."));
-        row(ui, "Copied clips fit Discord", &about, |ui| {
-            if ui.add(Toggle::new(&mut state.snapshot.config.sharing.fit_copies, color::ACCENT_DEFAULT)).changed() {
-                commit(state, now);
-            }
-        });
     });
 }
 

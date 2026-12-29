@@ -38,7 +38,7 @@ pub(in crate::ui::pages) fn clips(ui: &mut Ui, state: &mut FastRecUiState, now: 
         }
         recording::hotkey_row(ui, state, Hotkey::SaveClip);
         divider(ui);
-        recording::clip_size_row(ui, state, now);
+        recording::copy_size_row(ui, state, now);
     });
     ui.add_space(space::MD);
     note(ui, &format!("{} {} {}", tr_ui("The replay buffer uses"), recording::ram_label(ui, state, now), tr_ui("of RAM.")));

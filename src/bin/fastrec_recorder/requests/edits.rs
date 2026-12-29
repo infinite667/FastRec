@@ -84,10 +84,6 @@ pub(super) fn trim(core: &Core, edit: &TrimEdit) -> Answer {
     let _ = g.library.set_bookmarks(clip.id, &marks);
     g.clips_dirty = true;
     g.push_event(format!("Exported edited clip: {}", clip.title));
-    // One that is small already is only looked at.
-    if g.config.sharing.fit_new_clips {
-        g.to_shrink.add(clip.id);
-    }
     done(&mut g, format!("Saved {}", clip.title))
 }
 

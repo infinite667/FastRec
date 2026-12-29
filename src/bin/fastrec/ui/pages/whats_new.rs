@@ -47,44 +47,44 @@ enum Trying {
 const PAGES: [Page; 0] = [];
 
 /// Newest first. Only what somebody notices.
-const NEWS: [News; 15] = [
+const NEWS: [News; 14] = [
     News {
-        version: "1.3.3",
+        version: "1.4.0",
         icon: icons::QUALITY,
         title: "Clips keep their resolution",
         text: "Compress goes down to 30 FPS before it makes the picture smaller.",
         at: Some(NavTab::Settings),
     },
     News {
-        version: "1.3.2",
+        version: "1.4.0",
         icon: icons::GAMES,
         title: "Hotkeys work in League of Legends",
         text: "The game kept them from FastRec, so no clip was saved.",
         at: None,
     },
     News {
-        version: "1.3.0",
+        version: "1.4.0",
         icon: icons::QUALITY,
         title: "More FPS while you play",
         text: "FastRec only compresses a clip when you press Compress.",
         at: Some(NavTab::Settings),
     },
     News {
-        version: "1.3.0",
+        version: "1.4.0",
         icon: icons::GAMES,
         title: "League of Legends",
         text: "FastRec records the match now, not the client before it.",
         at: None,
     },
     News {
-        version: "1.3.0",
+        version: "1.4.0",
         icon: icons::WINDOW,
         title: "A lighter window",
         text: "It opens faster and needs far less memory.",
         at: None,
     },
     News {
-        version: "1.3.0",
+        version: "1.4.0",
         icon: icons::COMPRESS,
         title: "Compressed clips always play",
         text: "They no longer need an extension from the Microsoft Store.",
@@ -103,13 +103,6 @@ const NEWS: [News; 15] = [
         title: "Lighter on your PC",
         text: "Needs less memory and does less while nothing moves on the screen.",
         at: None,
-    },
-    News {
-        version: "1.1.0",
-        icon: icons::COMPRESS,
-        title: "Clips of 20 MB",
-        text: "New clips are compressed by themselves. Pick another size in Clips settings.",
-        at: Some(NavTab::Settings),
     },
     News {
         version: "1.1.0",

@@ -253,11 +253,7 @@ group! {
         mb: u32 = 20,
         /// Copying a bigger clip copies a smaller version of it. The clip stays as it is.
         fit_copies: bool = true,
-        /// New clips are made small enough for `mb` by themselves, once no game is
-        /// open. Up to 1.3.2 this was on as `fit_clips`. That name is not read any
-        /// more: a saved `true` was nearly always the starting value.
-        fit_new_clips: bool = false,
-        /// The size picked last to compress a single clip.
+        /// The size picked last to compress a single clip. Not in settings of 1.0.
         last_mb: u32 = 20,
         height: u32 = 0,
         fps: u32 = 0,

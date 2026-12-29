@@ -1,6 +1,6 @@
-//! Up to 1.0 clips stayed as big as they were recorded, and had one sound
-//! track unless somebody looked for the switch. Settings saved by then hold
-//! those starting values, which nobody chose.
+//! Up to 1.0 clips had one sound track unless somebody looked for the switch, and
+//! more bytes than they needed. Settings saved by then hold those starting values,
+//! which nobody chose.
 
 use super::parse::Tree;
 use serde_json::{json, Value};
@@ -10,7 +10,7 @@ const FORMER_QUALITY: u64 = 23;
 
 pub(super) fn from_big_clips(tree: &mut Tree) {
     let saved_by_1_0 = tree.get("sharing").and_then(Value::as_object).is_some_and(|sharing| {
-        sharing.contains_key("fit_copies") && !["fit_clips", "fit_new_clips"].iter().any(|key| sharing.contains_key(*key))
+        sharing.contains_key("fit_copies") && !sharing.contains_key("last_mb")
     });
     if !saved_by_1_0 {
         return;
@@ -44,16 +44,15 @@ mod tests {
         assert_eq!((cfg.video.quality, cfg.sharing.mb, cfg.sharing.last_mb), (26, 20, 250));
         assert_eq!(read(&old.replace("23", "19")).video.quality, 19, "chosen by hand");
         // Saved by this version, so it is what the user wants.
-        let own = read(&format!("{old}fit_new_clips = true\n"));
-        assert!(own.sharing.fit_new_clips && !own.sound.separate_tracks);
+        let own = read(&format!("{old}last_mb = 50\n"));
+        assert!(!own.sound.separate_tracks);
         assert_eq!((own.video.quality, own.sharing.mb), (23, 250));
     }
 
+    /// Up to 1.3 new clips were compressed by themselves.
     #[test]
-    fn clips_stay_as_recorded_after_the_update() {
-        let read = |line: &str| from_toml(&format!("[sharing]\nfit_copies = true\n{line}\n")).unwrap();
-        let old = read("fit_clips = true\nfit_between_games = true");
-        assert!(!old.config.sharing.fit_new_clips && old.reset_keys.is_empty());
-        assert!(read("fit_new_clips = true").config.sharing.fit_new_clips, "chosen since then");
+    fn former_switches_are_left_out_quietly() {
+        let old = from_toml("[sharing]\nfit_copies = true\nfit_clips = true\nfit_after_game = true\nmb = 50\nlast_mb = 10\n").unwrap();
+        assert!(old.config.sharing.mb == 50 && old.reset_keys.is_empty());
     }
 }

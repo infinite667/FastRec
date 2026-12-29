@@ -23,6 +23,16 @@ type Failed = Box<dyn std::error::Error + Send + Sync>;
 /// A line of text in the picture: left, top, right, bottom.
 type Place = [f32; 4];
 
+/// What the networks in `models` are made of. Only this much of `rten` gets into the
+/// program; a network with anything else does not load.
+fn steps() -> rten::OpRegistry {
+    rten::op_registry!(
+        Add, AveragePool, BatchNormalization, Concat, Conv, ConvTranspose, Div, Erf, GlobalAveragePool, HardSigmoid,
+        Identity, MatMul, MaxPool, Mul, Pow, ReduceMean, Relu, Reshape, Resize, Shape, Sigmoid, Slice, Softmax, Sqrt,
+        Squeeze, Sub, Transpose, Unsqueeze
+    )
+}
+
 struct Net {
     model: rten::Model,
     input: NodeId,
@@ -31,7 +41,7 @@ struct Net {
 
 impl Net {
     fn load(file: &Path) -> Result<Self, Failed> {
-        let model = rten::Model::load_file(file)?;
+        let model = rten::ModelOptions::with_ops(steps()).load_file(file)?;
         let first = |ids: &[NodeId]| ids.first().copied().ok_or("a model without an end");
         let (input, output) = (first(model.input_ids())?, first(model.output_ids())?);
         Ok(Self { model, input, output })
