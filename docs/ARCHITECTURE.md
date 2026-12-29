@@ -6,6 +6,7 @@ FastRec is two Windows programs built from one Cargo package, and a Setup.
 |---|---|---|
 | `fastrec.exe` | `src/bin/fastrec/` | The window: library, player, editor, settings. |
 | `fastrec-recorder.exe` | `src/bin/fastrec_recorder/` | Windowless background service: capture, replay buffer, saving clips, the clip database. |
+| `FastRec-Codecs.dll` | `codecs/` | x264, SVT-AV1 and dav1d behind one small C interface (`fastrec_codecs.h`), made on Linux by `codecs/build.sh` from pinned sources. `src/codecs.rs` loads it only when it is needed; without it FastRec uses what Windows has. |
 | `FastRec-Setup-x64.exe` | `installer/setup.iss` | Setup, made with [Inno Setup](https://jrsoftware.org/isinfo.php) by `tools/setup.ps1`. Its window is in `installer/window.pas`. Installs, updates and removes both programs for one user, without an administrator. Closes them the way the tray menu does and never touches clips. `tools/test-setup.ps1` tries it out. |
 
 The UI and the daemon talk over a named pipe using the types in `src/ipc.rs`
@@ -63,7 +64,8 @@ Shared by all three binaries.
 | `remuxer`, `transcoder` | Writing clips to disk, lossless trims, compressing to a size limit. `transcoder::by_app` is the same in a program of its own (`fastrec.exe --shrink`), which the recorder starts, once no game is open, for clips that are to be small for good (`fastrec_recorder/shrink.rs`). |
 | `enhance` | Programs for the graphics card: sharpening and HDR to ordinary colours. |
 | `gpu` | Makes graphics devices; capture, playback and encoding have one each. |
-| `video_out` | Encodes D3D11 textures or BGRA pictures plus sound into an MP4: NVENC, then Media Foundation, then the CPU. Used by `transcoder`. |
+| `video_out` | Encodes D3D11 textures or BGRA pictures plus sound into an MP4: NVENC, then Media Foundation, then the CPU. For copies of a size `careful` comes first: x264 in two passes, SVT-AV1 in one. Used by `transcoder`. |
+| `codecs` | The other side of `FastRec-Codecs.dll`. `av1_for_windows` offers its AV1 decoder to Media Foundation in this process where Windows has none, so everything that reads clips can read AV1. |
 | `remuxer::mp4_mux`, `mkv` | Writing captured packets to a new MP4 or MKV; `remuxer/mod.rs` picks between them. |
 | `remuxer::mp4_boxes`, `mp4_parse` | Building MP4 boxes; reading an existing MP4's tracks, metadata and keyframes. |
 | `remuxer::edit` | Lossless trims, cuts and mutes of an existing MP4. Before changing how files are written, run the `fingerprint` test and compare its output afterwards. |

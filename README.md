@@ -118,8 +118,11 @@ No clip is compressed by itself. It stays as it was recorded, and your game does
 
 1. Open a clip and press **Compress**.
 2. Pick 10, 20, 30 or 50 MB, or type your own size. FastRec shows the resolution, the frame rate and the size you will get.
-3. Press **Compress and copy**, then paste it into your chat. The compressed clip is also saved under **Projects**.
-4. FastRec asks whether to delete the original or keep both.
+3. Pick how it is made:
+   - **Plays everywhere** makes H.264, which every phone, PC, TV and app can play.
+   - **Best quality** makes AV1, which is much sharper at the same size. Older phones and TVs can't play it.
+4. Press **Compress and copy**, then paste it into your chat. The compressed clip is also saved under **Projects**.
+5. FastRec asks whether to delete the original or keep both.
 
 The clip keeps its resolution. It goes down to 30 FPS first, and gets a smaller picture only where it would be a blur otherwise. An original you delete waits in the Trash first.
 
@@ -127,7 +130,9 @@ The clip keeps its resolution. It goes down to 30 FPS first, and gets a smaller 
 <img src="docs/images/projects.jpg" width="820" alt="The Projects page with edited clips on top and compressed clips below">
 </div>
 
-**Copy** does the same in one click: a clip over 20 MB is copied as a smaller version. Under **Settings > Clips > Size of copied clips** you can choose another size or full size.
+Both are made on the processor, with [x264](https://www.videolan.org/developers/x264.html) and [SVT-AV1](https://gitlab.com/AOMediaCodec/SVT-AV1). That takes longer than on the graphics card and looks much better. It only starts when you press the button.
+
+**Copy** is quicker and made on the graphics card: a clip over 20 MB is copied as a smaller version. Under **Settings > Clips > Size of copied clips** you can choose another size or full size.
 
 ---
 
@@ -244,6 +249,7 @@ Every anti-cheat makes its own decisions, so nobody can promise anything for eve
 | Recorder | A small program of its own that keeps running when the window is closed |
 | Capture | Windows Graphics Capture and Direct3D 11 |
 | Video | NVENC and Media Foundation, on the graphics card |
+| Small clips | x264 and SVT-AV1, on the processor, and dav1d to play AV1 |
 | Sound | WASAPI, one track for each source |
 | Interface | egui, drawn with Direct3D 11 |
 | Library | SQLite |
@@ -257,7 +263,7 @@ Every anti-cheat makes its own decisions, so nobody can promise anything for eve
 - FastRec runs only on Windows. It was tested on Windows 11.
 - The files are not signed.
 - Clips in full quality are large: about 130 MB for a minute at 1080p and 60 FPS.
-- HEVC and AV1 clips need an extension from the Microsoft Store on some PCs. H.264 plays everywhere.
+- HEVC clips need an extension from the Microsoft Store on some PCs. H.264 and AV1 clips always play in FastRec.
 - Compressing a long clip into a small size costs quality.
 
 ---

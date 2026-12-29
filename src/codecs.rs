@@ -51,7 +51,7 @@ macro_rules! functions {
             /// # Safety
             /// `dll` is a library with this very interface.
             unsafe fn of(dll: windows::Win32::Foundation::HMODULE) -> Option<Self> {
-                Some(Self { $($name: std::mem::transmute::<unsafe extern "system" fn() -> isize, _>(
+                Some(Self { $($name: std::mem::transmute::<unsafe extern "system" fn() -> isize, unsafe extern "C" fn($($arg),*) $(-> $back)?>(
                     GetProcAddress(dll, PCSTR(concat!($as, "\0").as_ptr()))?
                 ),)* })
             }

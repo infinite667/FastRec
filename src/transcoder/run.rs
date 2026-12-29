@@ -473,6 +473,33 @@ mod tests {
     }
 
     #[test]
+    fn a_copy_made_with_care_meets_the_size() {
+        assert!(crate::codecs::there() || std::env::var_os("CI").is_none());
+        let dir = std::env::temp_dir().join(format!("fastrec-care-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let _mf = MediaFoundation::start().unwrap();
+        let clip = noisy_clip(&dir);
+        for (codec, name) in [(CompressCodec::H264, "H.264"), (CompressCodec::Av1, "AV1")] {
+            let (out, options) = (dir.join(format!("{name}.mp4")), CompressOptions { max_mb: 2, height: 0, fps: 0, codec });
+            let part = Some((1.0, 11.0));
+            let (_, size) = super::super::compress(&clip, &out, options, part, 12.0, &Arc::default(), &AtomicBool::new(false), None).unwrap();
+            assert!(size < 2 << 20 && size > (2 << 20) * 8 / 10, "{name}: {size}");
+            let meta = crate::remuxer::probe_mp4_metadata(&out).unwrap();
+            assert_eq!((meta.codec.as_str(), meta.width, meta.height), (name, 640, 360));
+            assert!((meta.duration_secs - 10.0).abs() < 0.2, "{name}: {}", meta.duration_secs);
+            assert!(!crate::player::decode_audio_tracks_for_export(&out, 10.0).is_empty(), "{name} has no sound");
+            // And once more from the copy, so it can be read.
+            let again = dir.join("again.mp4");
+            let options = CompressOptions { max_mb: 1, codec: CompressCodec::H264, ..options };
+            super::super::compress(&out, &again, options, None, 10.0, &Arc::default(), &AtomicBool::new(false), None).unwrap();
+        }
+        let left = fs::read_dir(&dir).unwrap().flatten().filter(|f| f.file_name().to_string_lossy().contains(".tmp.")).count();
+        assert_eq!(left, 0, "nothing is left behind");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn a_clip_shrinks_and_keeps_its_sounds_apart() {
         let dir = std::env::temp_dir().join(format!("fastrec-shrink-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);

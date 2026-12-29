@@ -10,7 +10,8 @@
    and the programs it installs. Do not push the tag
    yourself: publishing the draft makes it.
 5. Look at the summary of that workflow run: it has a result for Setup,
-   `fastrec.exe`, `fastrec-recorder.exe` and `unins000.exe`, which removes FastRec.
+   `fastrec.exe`, `fastrec-recorder.exe`, `FastRec-Codecs.dll` and `unins000.exe`,
+   which removes FastRec.
    If VirusTotal found something, scan it again with the workflow "Scan a
    release with VirusTotal". If only Microsoft flags a file, report it as below
    and scan the same file again after its answer. To change only Setup, run the
