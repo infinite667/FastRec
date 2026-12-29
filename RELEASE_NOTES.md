@@ -5,6 +5,7 @@ A lighter window, League of Legends matches and bug fixes.
 - FastRec's window opens faster and needs far less memory
 
 ### Fixed
+- League of Legends: hotkeys did nothing during a match, so no clip was saved
 - League of Legends: the client was recorded instead of the match
 - Compressed clips and saved edits asked for the "HEVC Video Extensions"
 - Old icon in the taskbar

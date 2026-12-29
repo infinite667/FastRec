@@ -14,9 +14,11 @@ every website, both see your IP address then. See
 If you turn on "Show activity on Discord", FastRec tells the Discord app on your PC
 which game you are playing. Discord shows it on your profile.
 
-FastRec does not read your keyboard. It registers your hotkeys with Windows, and
-Windows tells it when one of them is pressed. Only if you turn on push to talk
-does it check whether that one key is held down, while the microphone is recorded.
+FastRec does not read what you type. It registers your hotkeys with Windows, and
+Windows tells it when one of them is pressed. Some games keep Windows from doing
+that, so while a game is in front FastRec also checks whether one of your hotkeys is
+held down, and no other key but Ctrl, Alt, Shift and Windows together with it. If you
+turn on push to talk, it checks that one key while the microphone is recorded.
 
 The seconds before a clip wait in memory and in temporary files in the folder of its settings.
 Windows deletes those by itself, also after a crash.

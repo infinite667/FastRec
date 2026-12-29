@@ -26,7 +26,8 @@ keeps running if the daemon restarts.
 | `upkeep` | Every few seconds, whether a window is open or not: missing files, details in clip files, the backup shortly after every change, the Trash. Uses its own database connection; slow library work belongs here, never under the core lock. |
 | `games` | Reacts to foreground and pin changes, with a periodic check for closed windows. |
 | `lifecycle` | Wakes idle capture, audio and Discord workers on source or settings changes. Shutdown releases all waits. |
-| `hotkeys` | Registers the hotkeys with Windows (in games also with Shift and Ctrl held) and says when another program has one. The keyboard is never read; the window chooses hotkeys from its own messages. |
+| `hotkeys` | Registers the hotkeys with Windows (in games also with Shift and Ctrl held) and says when another program has one. The window chooses hotkeys from its own messages. |
+| `game_keys` | League and some other games switch off registered hotkeys while they are in front, so then our own hotkeys are looked at too, and no other key. |
 | `talk_key` | Push to talk: looks at that one key, only while it is on and the microphone is recorded. |
 | `tray`, `menu`, `window` | The tray icon and its menu, and opening the FastRec window on click. A second launch brings the existing window forward if Windows allows it. |
 | `hardware`, `discord` | Encoder checks, Discord status. |

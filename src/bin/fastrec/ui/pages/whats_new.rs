@@ -47,7 +47,14 @@ enum Trying {
 const PAGES: [Page; 0] = [];
 
 /// Newest first. Only what somebody notices.
-const NEWS: [News; 13] = [
+const NEWS: [News; 14] = [
+    News {
+        version: "1.3.2",
+        icon: icons::GAMES,
+        title: "Hotkeys work in League of Legends",
+        text: "The game kept them from FastRec, so no clip was saved.",
+        at: None,
+    },
     News {
         version: "1.3.0",
         icon: icons::QUALITY,
