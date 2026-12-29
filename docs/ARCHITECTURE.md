@@ -33,6 +33,15 @@ keeps running if the daemon restarts.
 | `auto_clips` | Automatic clips, only built with Cargo feature `auto-clips`: asks League for its events, takes the game state CS2 and Dota 2 post to `127.0.0.1:3721`, and saves a clip after a kill. |
 | `crash` | Starts the recorder again when all of it crashes; single threads are restarted by `supervised` in `main`. |
 
+## `crates`
+
+The programs are built for size, these two for speed. `picture` scales and converts
+video pictures on the processor, for PCs whose graphics card can't (`video_out::cpu`).
+
+`easyfft` stands in for the library of that name, which brings an FFT for every size and
+processor (0.9 MB in each program). The noise filter needs one of them. It is put in
+place with `[patch.crates-io]` in `Cargo.toml`.
+
 ## Lib crate (`src/lib.rs`)
 
 Shared by all three binaries.
