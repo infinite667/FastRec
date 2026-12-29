@@ -1,9 +1,14 @@
-Clips that FastRec compresses always play on your PC now.
+A lighter window, League of Legends matches and bug fixes.
+
+### Improved
+- FastRec's window needs less memory
+- The window draws with Direct3D 11 instead of OpenGL
 
 ### Fixed
-- Clips were compressed to HEVC even where Windows can't play it, and asked for the "HEVC Video Extensions". They are H.264 there now, and so are saved edits
-
-Clips that are already HEVC stay as they are. They play in VLC, or in FastRec with the extension.
+- League of Legends: the client was recorded instead of the match
+- Compressed clips and saved edits asked for the "HEVC Video Extensions"
+- Flickering window
+- Old icon in the taskbar
 
 **To install or update:** run `FastRec-Setup-x64.exe` below. Your clips and settings stay.
 
