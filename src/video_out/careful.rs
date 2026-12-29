@@ -17,19 +17,16 @@ pub(super) struct CarefulSink {
     done: Vec<Coded>,
 }
 
-/// How thorough each encoder works. x264's "slow"; for SVT-AV1 6 to 10, less being
-/// better, so that it ends in about three minutes at most.
+/// How thorough each encoder works, so that it ends in about three minutes. For
+/// x264 6 ("slow") down to 2 ("veryfast"), for SVT-AV1 6 up to 10, the quickest.
 fn effort(kind: Kind, pixels: f64, cores: usize) -> i32 {
-    /// Pixels in a second that one core of a laptop from 2021 gets done with 6.
-    const SPEED: f64 = 4.9e6;
     const PATIENCE: f64 = 180.0;
-    if kind == Kind::H264 {
-        return 6;
-    }
-    let secs = pixels / SPEED / cores.clamp(1, 16) as f64;
+    // Pixels in a second that one core of a laptop from 2021 gets done with 6.
+    let speed = if kind == Kind::H264 { 7.9e6 } else { 4.9e6 };
+    let secs = pixels / speed / cores.clamp(1, 16) as f64;
     // Each step is about 1.4 times as fast as the one before.
-    let steps = (secs / PATIENCE).max(1.0).ln() / 1.4_f64.ln();
-    6 + (steps.ceil() as i32).min(4)
+    let steps = ((secs / PATIENCE).max(1.0).ln() / 1.4_f64.ln()).ceil().min(4.0) as i32;
+    if kind == Kind::H264 { 6 - steps } else { 6 + steps }
 }
 
 impl CarefulSink {
@@ -126,12 +123,13 @@ mod tests {
     }
 
     #[test]
-    fn av1_does_not_take_for_ever() {
+    fn long_clips_do_not_take_for_ever() {
         let two_minutes = |w: f64, h: f64, fps: f64, cores| effort(Kind::Av1, w * h * fps * 120.0, cores);
         assert_eq!(two_minutes(1920.0, 1080.0, 30.0, 12), 6);
         assert_eq!(two_minutes(1920.0, 1080.0, 60.0, 12), 8);
         assert_eq!(two_minutes(1920.0, 1080.0, 30.0, 4), 9);
         assert_eq!(two_minutes(3840.0, 2160.0, 60.0, 4), 10);
-        assert_eq!(effort(Kind::H264, 1e12, 1), 6);
+        assert_eq!(effort(Kind::H264, 1920.0 * 1080.0 * 30.0 * 120.0, 12), 6);
+        assert_eq!(effort(Kind::H264, 1920.0 * 1080.0 * 30.0 * 1800.0, 12), 2);
     }
 }
