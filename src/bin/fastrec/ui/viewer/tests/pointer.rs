@@ -171,6 +171,19 @@ fn without_the_recorder_nothing_is_saved_or_lost() {
 }
 
 #[test]
+fn without_the_drive_of_the_clips_the_edits_stay() {
+    let mut v = Viewer::new();
+    v.trim();
+    v.state.snapshot.library.warning = Some(fastrec::library::StorageWarning::NoDrive);
+    for _ in 0..4 {
+        v.frame(vec![]);
+    }
+    v.click(v.find("Save as new clip").expect("save button"));
+    assert_eq!((v.open_id(), v.state.viewer.trim.from), (Some(2), 3.0));
+    assert!(v.state.sent().is_empty());
+}
+
+#[test]
 fn reset_takes_the_edits_back() {
     let mut v = Viewer::new();
     v.trim();

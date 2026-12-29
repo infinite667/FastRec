@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32};
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 pub mod by_app;
 mod plan;
@@ -15,6 +15,9 @@ pub use plan::{is_lean, preview_compress};
 pub(crate) use run::Force;
 
 const EXPORTS_KEPT: usize = 8;
+/// What a compression left behind when it was ended in the middle. Longer than
+/// any takes, so the one of another program is safe.
+const LEFT_BEHIND: Duration = Duration::from_secs(6 * 60 * 60);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CompressCodec {
@@ -113,6 +116,13 @@ fn keep_newest(folder: &Path, keep: usize) {
             (mp4 && meta.is_file()).then(|| (meta.modified().unwrap_or(SystemTime::UNIX_EPOCH), path))
         })
         .collect();
+    files.retain(|(written, path)| {
+        let unfinished = path.to_string_lossy().ends_with(".tmp.mp4");
+        if unfinished && written.elapsed().is_ok_and(|age| age > LEFT_BEHIND) {
+            let _ = std::fs::remove_file(path);
+        }
+        !unfinished
+    });
     files.sort_unstable_by(|a, b| b.cmp(a));
     for (_, path) in files.iter().skip(keep) {
         let _ = std::fs::remove_file(path);
@@ -166,7 +176,6 @@ pub fn shrink(src: &Path, out: &Path, o: CompressOptions, progress: &Arc<AtomicU
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
 
     #[test]
     fn a_small_clip_plays_on_this_pc() {
@@ -196,10 +205,15 @@ mod tests {
             file.set_modified(start + Duration::from_secs(i)).unwrap();
         }
         std::fs::write(folder.join("notes.txt"), "x").unwrap();
+        for (name, age) in [("now.1-1.tmp.mp4", 60), ("old.1-1.tmp.mp4", 24 * 60 * 60)] {
+            let file = std::fs::File::create(folder.join(name)).unwrap();
+            file.set_modified(SystemTime::now() - Duration::from_secs(age)).unwrap();
+        }
         keep_newest(&folder, EXPORTS_KEPT);
         let left: Vec<bool> =
             (0..11).map(|i| folder.join(format!("{i}.mp4")).exists()).collect();
         let other_kept = folder.join("notes.txt").exists();
+        assert!(folder.join("now.1-1.tmp.mp4").exists() && !folder.join("old.1-1.tmp.mp4").exists());
         std::fs::remove_dir_all(&folder).unwrap();
         assert_eq!(left.iter().filter(|&&there| there).count(), 8);
         assert!(!left[0] && !left[2] && left[3] && left[10] && other_kept);

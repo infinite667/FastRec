@@ -14,7 +14,7 @@ const NO_GAME: &str = "Desktop";
 
 /// Most characters of a title that go into a file name, so that the whole
 /// path stays well below what Windows allows.
-const MAX_TITLE_CHARS: usize = 80;
+pub(super) const MAX_TITLE_CHARS: usize = 80;
 
 /// How many numbered names are tried before giving up.
 const MAX_NUMBERED: u32 = 9999;
@@ -50,7 +50,7 @@ pub fn is_inside(dir: &Path, path: &Path) -> bool {
 /// The game a clip belongs to, judged by the first folder below the clips
 /// folder. Clips lying loose in the clips folder belong to no game.
 pub(super) fn infer_game_from_path(file: &Path, root: &Path) -> String {
-    if !is_inside(root, file) {
+    if !is_inside(root, file) || Made::of(file).is_some() {
         return NO_GAME.to_string();
     }
     let (file, root) = (plain_text(file), plain_text(root));
@@ -331,6 +331,7 @@ mod tests {
             (r"C:\Clips\a.mp4", "Desktop"),
             (r"C:\Other\Valorant\a.mp4", "Desktop"),
             (r"C:\Clips", "Desktop"),
+            (r"C:\Clips\Projects\EDITED\a.mp4", "Desktop"),
         ] {
             assert_eq!(
                 infer_game_from_path(p(file), p(r"C:\Clips")),

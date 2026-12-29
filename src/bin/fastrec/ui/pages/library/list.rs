@@ -62,8 +62,9 @@ fn pick(clips: &[ClipRecord], view: Option<&LibraryView>, game: Option<&str>, qu
     let fits = |c: &ClipRecord| {
         let in_view = match view {
             None | Some(LibraryView::Trash) => true,
-            // Clips filed in a folder live in that folder, not in the main list.
-            Some(LibraryView::All) => c.collection.is_none(),
+            // Clips filed in a folder live in that folder, not in the main list,
+            // and those FastRec made of others in Projects. A search finds them.
+            Some(LibraryView::All) => c.collection.is_none() && (!query.is_empty() || in_projects(c).is_none()),
             Some(LibraryView::Favorites) => c.favorite,
             Some(LibraryView::Folder(f)) => c.collection.as_deref() == Some(f.as_str()),
         };
@@ -76,6 +77,30 @@ fn pick(clips: &[ClipRecord], view: Option<&LibraryView>, game: Option<&str>, qu
         places.sort_by(|&a, &b| sort.compare(&clips[a], &clips[b]));
     }
     places
+}
+
+/// Edited and compressed clips are on the Projects page until somebody puts
+/// them into a folder.
+pub(in crate::ui) fn in_projects(c: &ClipRecord) -> Option<Made> {
+    if c.collection.is_some() { None } else { Made::of(std::path::Path::new(&c.file)) }
+}
+
+/// Those of one kind for the Projects page, newest first. Cached until the
+/// clips change.
+pub(in crate::ui) fn made_clips(state: &mut FastRecUiState, made: Made) -> Rc<[usize]> {
+    let rev = state.clips_rev;
+    let clips = &state.snapshot.library.clips;
+    let cache = &mut state.pages.made_cache;
+    if cache.as_ref().is_none_or(|c| c.0 != rev) {
+        let of = |made| {
+            let mut places: Vec<usize> = (0..clips.len()).filter(|&i| in_projects(&clips[i]) == Some(made)).collect();
+            places.sort_by(|&a, &b| SortOrder::Newest.compare(&clips[a], &clips[b]));
+            Rc::from(places)
+        };
+        *cache = Some((rev, [of(Made::Edited), of(Made::Compressed)]));
+    }
+    let of_both = &cache.as_ref().expect("just made").1;
+    of_both[usize::from(made == Made::Compressed)].clone()
 }
 
 /// The clips of the page behind the viewer, in their order there. Other pages
@@ -92,8 +117,11 @@ pub(in crate::ui) fn recent_clips(state: &mut FastRecUiState) -> Rc<[usize]> {
     if state.pages.home_cache.key.as_ref() == Some(&key) {
         return state.pages.home_cache.indices.clone();
     }
-    // Home shows every clip, filed or not, newest first.
-    let indices: Rc<[usize]> = pick(&state.snapshot.library.clips, None, None, "", Some(SortOrder::Newest)).into();
+    // Home shows every recorded clip, filed or not, newest first.
+    let clips = &state.snapshot.library.clips;
+    let mut places = pick(clips, None, None, "", Some(SortOrder::Newest));
+    places.retain(|&i| Made::of(std::path::Path::new(&clips[i].file)).is_none());
+    let indices: Rc<[usize]> = places.into();
     state.pages.home_cache = ClipListCache { key: Some(key), indices: indices.clone() };
     indices
 }
@@ -115,7 +143,7 @@ pub(in crate::ui) fn game_list(state: &FastRecUiState) -> Vec<(String, usize)> {
 
 pub(in crate::ui) fn build_game_list(state: &FastRecUiState) -> Vec<(String, usize)> {
     let mut map: std::collections::HashMap<&str, (usize, i64)> = Default::default();
-    for c in &state.snapshot.library.clips {
+    for c in state.snapshot.library.clips.iter().filter(|c| in_projects(c).is_none()) {
         let e = map.entry(c.game.as_str()).or_insert((0, c.made_at));
         e.0 += 1;
         e.1 = e.1.max(c.made_at);
@@ -180,6 +208,26 @@ mod tests {
         assert_eq!(page_order(&mut state), [3]);
         state.browsing.page = NavTab::Home;
         assert_eq!(page_order(&mut state), [1, 2, 3]);
+    }
+
+    #[test]
+    fn edited_and_compressed_clips_are_in_projects() {
+        let at = |id, dir: &str, made_at| ClipRecord { file: format!("D:/Clips/{dir}/{id}.mp4"), made_at, ..clip(id) };
+        let mut state = library(vec![
+            at(1, "Doom", 1),
+            at(2, "Projects/EDITED", 2),
+            at(3, "Projects/COMPRESSED", 3),
+            at(4, "Projects/COMPRESSED", 4),
+            ClipRecord { collection: Some("Best".into()), ..at(5, "Projects/COMPRESSED", 5) },
+        ]);
+        let made = |state: &mut FastRecUiState, m| made_clips(state, m).iter().map(|&i| state.snapshot.library.clips[i].id).collect::<Vec<_>>();
+        assert_eq!(made(&mut state, Made::Edited), [2]);
+        assert_eq!(made(&mut state, Made::Compressed), [4, 3]);
+        assert_eq!(page_order(&mut state), [1], "not among the recordings");
+        state.browsing.search = "ace".into();
+        assert_eq!(page_order(&mut state).len(), 4, "but found");
+        state.browsing.page = NavTab::Home;
+        assert_eq!(page_order(&mut state), [1]);
     }
 
     #[test]

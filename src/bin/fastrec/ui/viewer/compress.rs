@@ -144,7 +144,7 @@ fn card(ctx: &egui::Context, state: &mut FastRecUiState, f: &ViewerFrame, anchor
     if go {
         let trim = f.is_trimmed(state).then_some((state.viewer.trim.from, state.viewer.trim.to));
         state.viewer.compress_open = false;
-        state.start_compress(clip, o, trim, f.now_secs);
+        state.start_compress(clip, o, trim, true, f.now_secs);
         return;
     }
     let outside = ctx.input(|i| {

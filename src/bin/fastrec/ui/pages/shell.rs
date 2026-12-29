@@ -102,7 +102,7 @@ pub(in crate::ui) fn render_shell(
             }
             match state.browsing.page {
                 NavTab::Home => super::home::render(&mut c, state, now_secs),
-                NavTab::Projects => super::projects::render(&mut c, state),
+                NavTab::Projects => super::projects::render(&mut c, state, now_secs),
                 NavTab::Screenshots => super::screenshots::render(&mut c, state, now_secs),
                 NavTab::Settings => super::settings::render(&mut c, state, now_secs),
                 _ => library::render_page(&mut c, state, now_secs),

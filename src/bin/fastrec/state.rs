@@ -6,6 +6,7 @@
 //! once per frame.
 
 mod jobs;
+mod kept;
 mod nav;
 mod parts;
 mod pictures;
@@ -29,6 +30,7 @@ use fastrec::library::ClipRecord;
 use fastrec::player::VideoDecoder;
 use fastrec::updater::ReleaseInfo;
 
+pub use kept::*;
 pub use parts::*;
 pub use player::Player;
 

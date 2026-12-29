@@ -222,6 +222,8 @@ pub(in crate::ui) fn sections(ui: &mut Ui, state: &mut FastRecUiState, counts: &
         Section::Clips => "Clips",
         Section::Screenshots => "Screenshots",
         Section::Projects => "Projects",
+        Section::Edited => "Edited",
+        Section::Compressed => "Compressed",
     };
     let mut words = vec![(Section::All, tr_ui("All").to_owned())];
     words.extend(there.iter().map(|(section, n)| (*section, format!("{}  {n}", tr_ui(name(*section))))));

@@ -2,7 +2,9 @@
 
 use super::*;
 use copy_job::CopyJob;
+use crate::state::Keep;
 use fastrec::ipc::TrimEdit;
+use fastrec::library::{Made, StorageWarning};
 
 pub(super) fn reset(state: &mut FastRecUiState, f: &ViewerFrame, l: &ModalLayout) {
     state.viewer.trim.from = 0.0;
@@ -25,9 +27,15 @@ fn track_count(state: &FastRecUiState, l: &ModalLayout) -> usize {
 }
 
 pub(super) fn save_edits(state: &mut FastRecUiState, f: &ViewerFrame, l: &ModalLayout, overwrite: bool) {
-    if !state.link.up {
-        // The recorder does the saving. Keep viewer and edits for a second try.
-        let text = "Could not save: the recorder is not running. Try again in a moment";
+    // The recorder does the saving. Keep viewer and edits for a second try.
+    let trouble = if !state.link.up {
+        Some("Could not save: the recorder is not running. Try again in a moment")
+    } else if !overwrite && state.snapshot.library.warning == Some(StorageWarning::NoDrive) {
+        Some("Could not save: the drive with your clips is not connected")
+    } else {
+        None
+    };
+    if let Some(text) = trouble {
         state.banner = Some((text.to_owned(), f.now_secs));
         state.viewer.trim.ask_replace = None;
         f.ctx.request_repaint();
@@ -79,8 +87,15 @@ pub(super) fn copy(state: &mut FastRecUiState, f: &ViewerFrame, l: &ModalLayout)
             muted: state.effective_muted_tracks(tracks),
             volumes: state.active_stem_gains_vec(tracks),
         };
+        let keep = Keep {
+            made: Made::Edited,
+            clips_root: state.snapshot.config.library.folder.clone().into(),
+            source_id: f.clip.id,
+            title: f.clip.title.clone(),
+            note: String::new(),
+        };
         let ctx = f.ctx.clone();
-        state.waiting.copy = Some(job.start(move || ctx.request_repaint()));
+        state.waiting.copy = Some(job.start(keep, move || ctx.request_repaint()));
         "Copying your edited clip..."
     } else if fastrec::win_ffi::copy_file_to_clipboard(&f.clip.file) {
         "Copied video file to clipboard"

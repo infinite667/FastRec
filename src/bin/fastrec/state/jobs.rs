@@ -7,12 +7,13 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use fastrec::library::ClipRecord;
+use fastrec::ipc::ClipChange;
+use fastrec::library::{ClipRecord, Made};
 use fastrec::remuxer::ClipEditSpec;
 use fastrec::transcoder::CompressOptions;
 use fastrec::updater::ReleaseInfo;
 
-use super::{FastRecUiState, UpdateStatus};
+use super::{AskOriginal, FastRecUiState, Keep, Kept, MadeBefore, UpdateStatus};
 
 const LOOK_FOR_UPDATES_EVERY: Duration = Duration::from_secs(4 * 60 * 60);
 
@@ -218,21 +219,30 @@ impl FastRecUiState {
         };
         self.waiting.copy = None;
         match result {
-            Ok(()) => self.show_banner("Edited clip copied", now_secs),
+            Ok(kept) if kept.saved && !kept.on_clipboard => self.show_banner("Saved in Projects", now_secs),
+            Ok(kept) if kept.saved => self.show_banner("Edited clip copied and saved in Projects", now_secs),
+            Ok(_) => self.show_banner("Edited clip copied but not saved in Projects", now_secs),
             Err(error) => self.show_banner(format!("Nothing was copied: {error}"), now_secs),
         }
     }
 }
 
-pub(super) struct Compressed {
-    pub(super) path: PathBuf,
-    pub(super) bytes: u64,
-    pub(super) on_clipboard: bool,
-}
-
 pub(super) struct RunningExport {
     pub(super) cancel: Arc<AtomicBool>,
-    pub(super) result: Receiver<Result<Compressed, String>>,
+    pub(super) result: Receiver<Result<Kept, String>>,
+    pub(super) order: Order,
+}
+
+/// What is compressed, and what comes after it.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Order {
+    pub(super) clip_id: i64,
+    /// All that the result depends on.
+    pub(super) key: String,
+    /// The result lacks a part or a sound of the original.
+    pub(super) less: bool,
+    /// Asks whether the original goes. Not after a mere Copy.
+    pub(super) ask: bool,
 }
 
 #[derive(Default)]
@@ -240,6 +250,7 @@ pub(super) struct ExportJobs {
     pub(super) running: Option<RunningExport>,
     /// The newest thread, which may still be busy stopping after a cancel.
     last_thread: Option<JoinHandle<()>>,
+    made: Option<MadeBefore>,
 }
 
 /// How the muted tracks get out of the result.
@@ -270,14 +281,15 @@ struct CompressJob {
     options: CompressOptions,
     trim: Option<(f32, f32)>,
     muting: Muting,
+    keep: Keep,
     progress: Arc<AtomicU32>,
     cancel: Arc<AtomicBool>,
 }
 
 impl CompressJob {
-    fn run(&self) -> Result<Compressed, String> {
+    fn run(&self) -> Result<Kept, String> {
         let out = fastrec::transcoder::compress_path(&self.title, self.clip_id, self.options);
-        let (path, bytes) = match &self.muting {
+        let (path, _) = match &self.muting {
             Muting::Nothing => self.encode(&self.source, &out, self.trim, self.duration_secs, None),
             Muting::Gains(gains) => self.encode(
                 &self.source,
@@ -297,13 +309,10 @@ impl CompressJob {
             }
         }?;
         // After "Stop" the clipboard of the user is none of our business.
-        let on_clipboard = !self.cancel.load(Ordering::Relaxed)
-            && fastrec::win_ffi::copy_file_to_clipboard(&path.to_string_lossy());
-        Ok(Compressed {
-            path,
-            bytes,
-            on_clipboard,
-        })
+        if self.cancel.load(Ordering::Relaxed) {
+            return Err("Cancelled".to_owned());
+        }
+        Ok(self.keep.file(&path, true))
     }
 
     fn encode(
@@ -348,10 +357,22 @@ impl FastRecUiState {
         clip: &ClipRecord,
         o: CompressOptions,
         trim_range: Option<(f32, f32)>,
+        ask: bool,
         now_secs: f64,
     ) {
         if self.export.running.is_some() {
             self.show_banner("Already compressing a clip", now_secs);
+            return;
+        }
+        let muting = self.muting_for(clip.id);
+        let order = Order {
+            clip_id: clip.id,
+            key: format!("{} {} {o:?} {trim_range:?} {muting:?}", clip.id, clip.bytes),
+            less: trim_range.is_some() || muting != Muting::Nothing,
+            ask,
+        };
+        if let Some(kept) = self.made_before(&order.key) {
+            self.tell_compressed(kept, order, now_secs);
             return;
         }
         let job = CompressJob {
@@ -361,7 +382,14 @@ impl FastRecUiState {
             duration_secs: clip.secs,
             options: o,
             trim: trim_range,
-            muting: self.muting_for(clip.id),
+            muting,
+            keep: Keep {
+                made: Made::Compressed,
+                clips_root: PathBuf::from(&self.snapshot.config.library.folder),
+                source_id: clip.id,
+                title: clip.title.clone(),
+                note: format!("{}MB", o.max_mb),
+            },
             progress: Arc::default(),
             cancel: Arc::default(),
         };
@@ -377,7 +405,7 @@ impl FastRecUiState {
             let _ = tx.send(job.run());
             waker.wake();
         }));
-        self.export.running = Some(RunningExport { cancel, result });
+        self.export.running = Some(RunningExport { cancel, result, order });
     }
 
     /// Muting is chosen in the viewer, so it only counts for the clip in there.
@@ -387,6 +415,42 @@ impl FastRecUiState {
         }
         let track_count = self.audio_tracks_cached(clip_id).len();
         Muting::plan(track_count, self.active_stem_gains_vec(track_count))
+    }
+
+    /// The same as was made before and is still in the library, on the
+    /// clipboard again.
+    fn made_before(&mut self, key: &str) -> Option<Kept> {
+        let path = self.export.made.get_or_insert_with(MadeBefore::own).find(key)?;
+        let clip = self.snapshot.library.clips.iter().find(|c| Path::new(&c.file) == path.as_path())?;
+        let there = path.exists() && fastrec::win_ffi::copy_file_to_clipboard(&clip.file);
+        there.then(|| Kept { path, bytes: clip.bytes, on_clipboard: true, saved: true })
+    }
+
+    fn tell_compressed(&mut self, kept: Kept, order: Order, now_secs: f64) {
+        self.show_banner(compressed_text(&kept), now_secs + 2.5);
+        if !kept.saved {
+            return;
+        }
+        self.export.made.get_or_insert_with(MadeBefore::own).note(order.key, kept.path.clone());
+        if order.ask {
+            self.waiting.ask_original = Some(AskOriginal { id: order.clip_id, kept: kept.path, kept_bytes: kept.bytes, less: order.less });
+        }
+    }
+
+    /// The compressed clip takes over from the original, also its star.
+    pub fn drop_original(&mut self, ask: &AskOriginal, now_secs: f64) {
+        let Some(original) = self.snapshot.library.clips.iter().find(|c| c.id == ask.id) else { return };
+        if original.favorite {
+            let kept = self.snapshot.library.clips.iter().find(|c| Path::new(&c.file) == ask.kept && !c.favorite);
+            if let Some(id) = kept.map(|c| c.id) {
+                self.change_clips(vec![id], ClipChange::Star, now_secs);
+            }
+        }
+        if self.viewer.clip == Some(ask.id) {
+            // Lets go of the file first.
+            self.close_clip_modal();
+        }
+        self.change_clips(vec![ask.id], ClipChange::ToTrash, now_secs);
     }
 
     /// The thread ends by itself; nobody waits for its result.
@@ -407,10 +471,10 @@ impl FastRecUiState {
         else {
             return;
         };
-        self.export.running = None;
+        let Some(job) = self.export.running.take() else { return };
         self.waiting.compress = None;
         let (text, extra_secs) = match result {
-            Ok(done) => (compressed_text(&done), 2.5),
+            Ok(kept) => return self.tell_compressed(kept, job.order, now_secs),
             Err(error) if error == "Cancelled" => ("Stopped".to_owned(), 2.0),
             Err(error) => (format!("Could not compress: {error}"), 2.0),
         };
@@ -418,10 +482,12 @@ impl FastRecUiState {
     }
 }
 
-fn compressed_text(done: &Compressed) -> String {
+fn compressed_text(done: &Kept) -> String {
     let mb = done.bytes as f64 / (1024.0 * 1024.0);
-    if done.on_clipboard {
-        format!("Ready: {mb:.1} MB, copied. Paste it with Ctrl+V")
+    if done.on_clipboard && done.saved {
+        format!("Ready: {mb:.1} MB, copied and saved in Projects. Paste it with Ctrl+V")
+    } else if done.on_clipboard {
+        format!("Ready: {mb:.1} MB, copied but not saved in Projects. Paste it with Ctrl+V")
     } else {
         format!("Saved {mb:.1} MB to {}", done.path.display())
     }

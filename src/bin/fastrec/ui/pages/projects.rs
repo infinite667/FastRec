@@ -1,12 +1,15 @@
-//! The Projects page: edits that were begun, to go on with, and a button for a
-//! new one.
+//! The Projects page: what was made of clips, edited ones above compressed ones,
+//! then the edits to go on with, and a button for a new one.
 
 use std::sync::{Arc, OnceLock};
 
 use egui::{Align, Align2, Id, Layout, Pos2, Rect, RichText, Sense, Ui, Vec2};
+use fastrec::library::Made;
 use fastrec::ui_kit::theme::{color, space, text};
 use fastrec::ui_kit::{icons, Button};
 
+use super::library::{self, Source};
+use super::Section;
 use super::tile::{self, GAP, INFO_H};
 use super::trash::{restore_or_delete, Forever};
 use super::widgets::{self, forget_menu, menu_item, popup_menu, ItemKind};
@@ -66,7 +69,7 @@ fn read(ctx: &egui::Context, how: impl FnOnce() -> Vec<Listed> + Send + 'static)
     slot
 }
 
-pub(super) fn render(ui: &mut Ui, state: &mut FastRecUiState) {
+pub(super) fn render(ui: &mut Ui, state: &mut FastRecUiState, now_secs: f64) {
     let ctx = ui.ctx().clone();
     let slot = state.pages.projects.list.get_or_insert_with(|| read(&ctx, editor::projects));
     let known = slot.get().cloned();
@@ -77,7 +80,7 @@ pub(super) fn render(ui: &mut Ui, state: &mut FastRecUiState) {
     widgets::above_scroll(ui, |ui| {
         let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 44.0), Sense::hover());
         ui.painter().text(Pos2::new(r.left(), r.top()), Align2::LEFT_TOP, tr_ui("Projects"), text::heading(), color::TEXT);
-        let line = tr_ui("Your edits are saved here automatically.");
+        let line = tr_ui("Edited and compressed clips are saved here automatically.");
         ui.painter().text(Pos2::new(r.left(), r.bottom() + 1.5), Align2::LEFT_BOTTOM, line, text::body(), color::TEXT_MUTED);
         let mut right = ui.new_child(egui::UiBuilder::new().max_rect(r).layout(Layout::right_to_left(Align::Center)));
         if right.add(Button::accent(tr_ui("New project")).icon(icons::ADD)).clicked() {
@@ -85,7 +88,9 @@ pub(super) fn render(ui: &mut Ui, state: &mut FastRecUiState) {
         }
     });
     ui.add_space(space::XL);
-    if state.pages.projects.shown.is_empty() {
+    let (edited, compressed) = (library::made_clips(state, Made::Edited), library::made_clips(state, Made::Compressed));
+    let begun = state.pages.projects.shown.len();
+    if begun + edited.len() + compressed.len() == 0 {
         if ready {
             ui.add_space(space::XXL * 4.0);
             ui.vertical_centered(|ui| {
@@ -95,14 +100,46 @@ pub(super) fn render(ui: &mut Ui, state: &mut FastRecUiState) {
             });
         }
     } else {
-        widgets::page_scroll(ui, "page_projects", |ui| grid(ui, state));
+        let section = library::sections(ui, state, &[(Section::Edited, edited.len()), (Section::Compressed, compressed.len()), (Section::Projects, begun)]);
+        let of = |kind, list: std::rc::Rc<[usize]>| if section.shows(kind) { list } else { Default::default() };
+        let (edited, compressed) = (of(Section::Edited, edited), of(Section::Compressed, compressed));
+        let begun = if section.shows(Section::Projects) { begun } else { 0 };
+        widgets::page_scroll(ui, ("page_projects", section), |ui| groups(ui, state, [(&edited, "Edited"), (&compressed, "Compressed")], begun > 0, now_secs));
     }
     windows(&ctx, state);
 }
 
-fn grid(ui: &mut Ui, state: &mut FastRecUiState) {
-    let list = state.pages.projects.shown.clone();
-    tiles(ui, state, &list, card);
+fn groups(ui: &mut Ui, state: &mut FastRecUiState, made: [(&[usize], &'static str); 2], begun: bool, now_secs: f64) {
+    let all: Vec<usize> = made.iter().flat_map(|m| m.0).copied().collect();
+    if !state.marked.ids.is_empty() {
+        // What is marked but not shown any more would be deleted unseen.
+        let clips = &state.snapshot.library.clips;
+        state.marked.ids.retain(|id| all.iter().any(|&i| clips[i].id == *id));
+    }
+    library::grid_keys(ui, state, &all, now_secs);
+    let selecting = !state.marked.ids.is_empty();
+    let mut drawn = library::Drawn::default();
+    let heading = |ui: &mut Ui, words| {
+        ui.label(RichText::new(tr_ui(words)).font(text::title()).color(color::TEXT));
+        ui.add_space(space::MD);
+    };
+    for (list, name) in made.into_iter().filter(|m| !m.0.is_empty()) {
+        heading(ui, name);
+        let one = library::grid_rows(ui, state, list, Source::Library, None, now_secs);
+        drawn = library::Drawn { clicked: drawn.clicked | one.clicked, typing: drawn.typing | one.typing };
+        ui.add_space(space::MD);
+    }
+    library::end_title(ui, state, drawn.typing, now_secs);
+    if selecting && !drawn.clicked {
+        library::unmark_on_click(ui, state);
+    }
+    if begun {
+        if !all.is_empty() {
+            heading(ui, "Projects");
+        }
+        let list = state.pages.projects.shown.clone();
+        tiles(ui, state, &list, card);
+    }
 }
 
 /// Rows of tiles; only those on the screen are drawn.

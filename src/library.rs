@@ -5,6 +5,7 @@
 mod disk;
 mod files;
 mod import;
+mod made;
 mod marks;
 mod names;
 pub mod rights;
@@ -16,6 +17,7 @@ mod trash;
 
 pub use disk::*;
 pub use import::*;
+pub use made::Made;
 pub use marks::Mark;
 pub use names::*;
 pub use room::StorageWarning;

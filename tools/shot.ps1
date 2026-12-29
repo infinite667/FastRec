@@ -57,14 +57,24 @@ foreach ($name in "fastrec.exe", "fastrec-recorder.exe") {
 $exe = "$dir\fastrec.exe"
 Set-Content "$dir\portable.flag" ""
 if (-not (Test-Path "$dir\data\settings.toml")) {
-    [IO.File]::WriteAllText("$dir\data\config.toml", @"
-clips_folder = '$dir\clips'
-replay_on = false
-auto_start_capture = false
-mic_enabled = false
-discord_rich_presence = false
-onboarding_completed = true
-$( 'save_clip', 'toggle_mic', 'add_bookmark', 'toggle_recording', 'toggle_replay', 'screenshot', 'push_to_talk' | ForEach-Object { "hotkey_$_ = 'None'`n" })
+    [IO.File]::WriteAllText("$dir\data\settings.toml", @"
+[replay]
+on = false
+[sound.mic]
+on = false
+[keys]
+save_clip = 'None'
+bookmark = 'None'
+record = 'None'
+screenshot = 'None'
+quick_screenshot = 'None'
+mic = 'None'
+[library]
+folder = '$dir\clips'
+[app]
+welcomed = true
+sounds = false
+discord = false
 "@)
 }
 

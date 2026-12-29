@@ -334,3 +334,18 @@ fn hidden_recordings_move_beside_the_clips() {
     let left: Vec<_> = scan_media_files(&crate::recorder::recording_folder(root));
     assert!(left.is_empty() && !root.join(".fastrec").exists());
 }
+
+#[test]
+fn edited_and_compressed_clips_stay_in_their_folders() {
+    let dir = TestDir::new("made-stays");
+    let library = memory();
+    let file = Made::Compressed.new_file(&dir, "Ace", "20MB").unwrap();
+    fs::write(&file, "video").unwrap();
+    let clip = library.enter_clip(&file, &dir, "Ace", "Hades", &meta(1920, 1080), 1).unwrap();
+    for layout in [Layout::Together, Layout::ByGame, Layout::AsInApp] {
+        library.file_away(clip.id, &dir, layout).unwrap();
+        assert_eq!(Path::new(&library.clip(clip.id).unwrap().file), file, "{layout:?}");
+    }
+    library.move_clip(clip.id, Some("Best"), &dir, Layout::AsInApp).unwrap();
+    assert!(file.exists());
+}

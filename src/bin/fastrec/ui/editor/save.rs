@@ -1,5 +1,5 @@
 //! Saving an edit, in the background and without any questions. The finished
-//! file becomes a new clip; the original stays.
+//! file becomes a clip in Projects and lies on the clipboard; the original stays.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -8,13 +8,12 @@ use std::sync::Arc;
 
 use egui::Id;
 use fastrec::editor::render::{render as render_video, Options, CANCELLED};
-use fastrec::ipc::Request;
 use fastrec::config::{LibrarySettings, VideoCodec};
-use fastrec::library::Layout;
+use fastrec::library::Made;
 use fastrec::ui_kit::{ConfirmDialog, DialogOutcome};
 
 use super::Editor;
-use crate::state::FastRecUiState;
+use crate::state::{add_to_library, FastRecUiState};
 use crate::ui::tr_ui;
 
 /// Looks like the original next to it, without getting several times as big.
@@ -26,6 +25,8 @@ pub(crate) struct SaveJob {
     cancel: Arc<AtomicBool>,
     rx: Receiver<Result<u64, String>>,
     out: PathBuf,
+    /// It is on the clipboard.
+    copied: Arc<AtomicBool>,
 }
 
 impl SaveJob {
@@ -34,7 +35,7 @@ impl SaveJob {
         // The other end stays open, or the job would count as ended.
         let (tx, rx) = mpsc::channel();
         std::mem::forget(tx);
-        Self { progress: Arc::default(), cancel: Arc::default(), rx, out: PathBuf::new() }
+        Self { progress: Arc::default(), cancel: Arc::default(), rx, out: PathBuf::new(), copied: Arc::default() }
     }
 
     pub(crate) fn stop(&self) {
@@ -58,7 +59,8 @@ pub(super) fn poll(state: &mut FastRecUiState, now: f64) {
     };
     let Some(job) = state.editor_save.take() else { return };
     match done {
-        Ok(_) => state.banner = Some(("Your edit is in the library".to_owned(), now)),
+        Ok(_) if job.copied.load(Ordering::Acquire) => state.banner = Some(("Edited clip copied and saved in Projects".to_owned(), now)),
+        Ok(_) => state.banner = Some(("Saved in Projects".to_owned(), now)),
         Err(e) if e == NOT_ADDED => {
             let name = job.out.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             state.banner = Some((format!("{} {name}", tr_ui(NOT_ADDED)), now + 4.0));
@@ -111,7 +113,7 @@ pub(in crate::ui) fn render_close_question(ctx: &egui::Context, state: &mut Fast
 fn clean_up(dir: &Path) {
     for f in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let name = f.file_name().to_string_lossy().into_owned();
-        if name.contains("_edit_") && name.ends_with(".mp4.part") {
+        if name.ends_with(".mp4.part") {
             let _ = std::fs::remove_file(f.path());
         }
     }
@@ -121,32 +123,12 @@ fn clean_up(dir: &Path) {
 /// clips folder finds it.
 const NOT_ADDED: &str = "Saved, but not in the library yet:";
 
-/// Tells the recorder about the finished file. It may be restarting: tries for
-/// a while.
-fn add_to_library(req: &Request) -> Result<(), String> {
-    for _ in 0..15 {
-        match fastrec::ipc::send_request(req) {
-            Ok(r) if r.ok => return Ok(()),
-            Ok(r) => {
-                fastrec::log::warn("editor", &format!("not added to the library: {}", r.message.unwrap_or_default()));
-                break;
-            }
-            Err(_) => std::thread::sleep(std::time::Duration::from_secs(2)),
-        }
+/// Named as the edit is, else like its first clip.
+fn file_name(name: &str, source: &Path) -> String {
+    match name.trim() {
+        "" => source.file_stem().map_or_else(|| "clip".to_owned(), |s| s.to_string_lossy().into_owned()),
+        name => name.to_owned(),
     }
-    Err(NOT_ADDED.to_owned())
-}
-
-/// A free name next to the original. What was made of pictures goes to the clips
-/// without a game.
-fn out_path(source: &Path, clips_folder: &Path, layout: Layout) -> PathBuf {
-    let stem = source.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "clip".to_owned());
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    let name = format!("{stem}_edit_{secs}.mp4");
-    if fastrec::editor::media::is_picture(source) {
-        return layout.dir(clips_folder, None, "Desktop").join(name);
-    }
-    source.with_file_name(name)
 }
 
 /// The same format as the clip, so it plays wherever that does. Very wide
@@ -161,14 +143,16 @@ fn format_for(clip: &str, longest_side: u32, plays_hevc: bool) -> VideoCodec {
     }
 }
 
-fn start(ctx: &egui::Context, e: &Editor, library: &LibrarySettings) -> SaveJob {
+fn start(ctx: &egui::Context, e: &Editor, library: &LibrarySettings) -> Result<SaveJob, String> {
     let (progress, cancel) = (Arc::new(AtomicU32::new(0)), Arc::new(AtomicBool::new(false)));
     let (tx, rx) = mpsc::channel();
-    let out = out_path(Path::new(&e.clip.file), Path::new(&library.folder), library.layout());
+    let name = file_name(&e.name, Path::new(&e.clip.file));
+    let out = Made::Edited.new_file(Path::new(&library.folder), &name, "")?;
     // Empty means: named by its game, shown as "Untitled".
     let title = e.name.trim().to_owned();
-    let job = SaveJob { progress: progress.clone(), cancel: cancel.clone(), rx, out: out.clone() };
-    let add = Request::AddEdited { path: out.to_string_lossy().into_owned(), source_id: e.clip.id, title };
+    let copied = Arc::new(AtomicBool::new(false));
+    let job = SaveJob { progress: progress.clone(), cancel: cancel.clone(), rx, out: out.clone(), copied: copied.clone() };
+    let source_id = e.clip.id;
     let (project, ctx) = (e.h.now().clone(), ctx.clone());
     let (w, h) = project.canvas();
     let codec = format_for(&e.clip.codec, w.max(h), fastrec::capture::plays_hevc());
@@ -177,15 +161,17 @@ fn start(ctx: &egui::Context, e: &Editor, library: &LibrarySettings) -> SaveJob 
         // Games come first.
         fastrec::win_ffi::lower_thread_priority();
         if let Some(dir) = out.parent() {
-            let _ = std::fs::create_dir_all(dir);
             clean_up(dir);
         }
         let r = render_video(&project, &out, o, &progress, &cancel);
-        let r = r.and_then(|n| add_to_library(&add).map(|()| n));
+        let r = r.and_then(|n| {
+            copied.store(fastrec::win_ffi::copy_file_to_clipboard(&out.to_string_lossy()), Ordering::Release);
+            if add_to_library(&out, source_id, &title) { Ok(n) } else { Err(NOT_ADDED.to_owned()) }
+        });
         let _ = tx.send(r);
         ctx.request_repaint();
     });
-    job
+    Ok(job)
 }
 
 /// Saves the edit as it is: the format, size and frame rate of the clip, and a
@@ -195,8 +181,11 @@ pub(super) fn save(ctx: &egui::Context, e: &mut Editor, state: &mut FastRecUiSta
         return;
     }
     e.preview.pause();
-    state.editor_save = Some(start(ctx, e, &state.snapshot.config.library));
     state.banner = None;
+    match start(ctx, e, &state.snapshot.config.library) {
+        Ok(job) => state.editor_save = Some(job),
+        Err(e) => state.banner = Some((format!("Could not save the edit: {e}"), ctx.input(|i| i.time))),
+    }
 }
 
 #[cfg(test)]
@@ -214,10 +203,9 @@ mod tests {
     }
 
     #[test]
-    fn videos_of_pictures_do_not_go_among_the_screenshots() {
-        let clips = Path::new("D:/Clips");
-        let of = |file: &str| out_path(Path::new(file), clips, Layout::ByGame).parent().unwrap().to_owned();
-        assert_eq!(of("D:/Clips/Doom/a.mp4"), Path::new("D:/Clips/Doom"));
-        assert_eq!(of("D:/Clips/Screenshots/a.png"), Path::new("D:/Clips/Desktop"));
+    fn the_file_is_called_like_the_edit() {
+        let source = Path::new("D:/Clips/Doom/a.mp4");
+        assert_eq!(file_name(" Best jump ", source), "Best jump");
+        assert_eq!(file_name(" ", source), "a");
     }
 }

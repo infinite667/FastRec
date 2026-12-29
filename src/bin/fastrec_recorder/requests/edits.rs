@@ -2,7 +2,7 @@
 //! The core is only locked to look things up and to enter the result.
 
 use fastrec::ipc::TrimEdit;
-use fastrec::library::ClipRecord;
+use fastrec::library::{ClipRecord, Made};
 use fastrec::remuxer::{edit_mp4_with_segments, kept_bookmarks, probe_mp4_metadata, ClipEditSpec};
 
 use super::*;
@@ -17,12 +17,12 @@ pub(super) fn trim(core: &Core, edit: &TrimEdit) -> Answer {
     let source = source.ok_or("Source clip not found")?;
     let from = PathBuf::from(&source.file);
     let now = unix_now_secs();
-    let kind = if edit.muted_audio_tracks.is_empty() && edit.cut_ranges.is_empty() && edit.audio_mute_ranges.is_empty() {
-        ("trim", "Trim")
+    let to = if edit.overwrite {
+        in_place(&from, now)
     } else {
-        ("edited", "Edited")
+        let name = if source.title.trim().is_empty() { "clip" } else { &source.title };
+        Made::Edited.new_file(&root, name, "").map_err(|e| format!("Could not save: {e}"))?
     };
-    let to = target(&from, edit.overwrite, kind.0, now);
     fastrec::log::info(
         "trim",
         &format!("{:.2}-{:.2} s of {} to {}", edit.start_secs, edit.end_secs, from.display(), to.display()),
@@ -73,27 +73,24 @@ pub(super) fn trim(core: &Core, edit: &TrimEdit) -> Answer {
         return done(&mut g, message);
     }
 
-    let title = format!("{} ({})", source.title, kind.1);
     // Made here, so that the core is not locked for it.
     fastrec::library::ensure_thumbnail(&to, &fastrec::library::thumb_path_for(&root, &to), meta.duration_secs);
     let mut g = lock(core)?;
     let clip = g
         .library
-        .enter_clip(&to, &root, &title, &source.game, &meta, now)
+        .enter_clip(&to, &root, &source.title, &source.game, &meta, now)
         .map_err(|e| format!("The clip was saved as {} but could not be added to the library: {e}", to.display()))?;
     let _ = g.library.set_bookmarks(clip.id, &marks);
+    g.tag_later(clip.id);
     g.clips_dirty = true;
     g.push_event(format!("Exported edited clip: {}", clip.title));
-    done(&mut g, format!("Saved {}", clip.title))
+    done(&mut g, "Saved in Projects".to_owned())
 }
 
-/// Where the edited file goes. Edits are always MP4, so a changed MKV gets a
-/// new file too.
-fn target(from: &Path, overwrite: bool, suffix: &str, now: i64) -> PathBuf {
+/// The file that takes the place of the clip. Edits are always MP4, so a
+/// changed MKV gets a new one.
+fn in_place(from: &Path, now: i64) -> PathBuf {
     let stem = from.file_stem().and_then(|s| s.to_str()).unwrap_or("clip");
-    if !overwrite {
-        return from.with_file_name(format!("{stem}_{suffix}_{now}.mp4"));
-    }
     if !from.extension().is_some_and(|e| e.eq_ignore_ascii_case("mkv")) {
         return from.to_path_buf();
     }
@@ -101,7 +98,8 @@ fn target(from: &Path, overwrite: bool, suffix: &str, now: i64) -> PathBuf {
     if same_name.exists() { from.with_file_name(format!("{stem}_{now}.mp4")) } else { same_name }
 }
 
-/// Enters a file of the editor into the library, in the folder of its source.
+/// Enters a file into the library that the window has made: an edit or a
+/// compressed clip.
 pub(super) fn add_edited(core: &Core, path: &Path, source_id: i64, title: &str) -> Answer {
     let failed = |e| format!("Could not add the edited clip: {e}");
     let meta = probe_mp4_metadata(path).map_err(failed)?;
@@ -112,12 +110,16 @@ pub(super) fn add_edited(core: &Core, path: &Path, source_id: i64, title: &str) 
 
     let mut g = lock(core)?;
     let clip = g.library.enter_clip(path, &root, &title, game, &meta, unix_now_secs()).map_err(failed)?;
-    if let Some(folder) = source.as_ref().and_then(|s| s.collection.as_deref()) {
-        let _ = g.library.set_collection(clip.id, Some(folder));
+    let compressed = Made::of(path) == Some(Made::Compressed);
+    // As long as the original: its moments are where they were.
+    if let Some(source) = source.as_ref().filter(|s| compressed && (s.secs - meta.duration_secs).abs() < 0.5) {
+        let _ = g.library.set_bookmarks(clip.id, &source.marks);
     }
+    g.tag_later(clip.id);
     g.clips_dirty = true;
-    g.push_event(format!("Edited clip saved: {}", clip.title));
-    done(&mut g, "Your edit is in the library".to_owned())
+    let what = if compressed { "Compressed" } else { "Edited" };
+    g.push_event(format!("{what} clip saved: {}", clip.title));
+    done(&mut g, "Saved in Projects".to_owned())
 }
 
 #[cfg(test)]
@@ -127,8 +129,7 @@ mod tests {
     #[test]
     fn edits_go_to_a_file_that_is_not_taken() {
         let (mp4, mkv) = (Path::new(r"C:\clips\a.mp4"), Path::new(r"C:\clips\a.MKV"));
-        assert_eq!(target(mp4, true, "trim", 7), mp4);
-        assert_eq!(target(mp4, false, "trim", 7), Path::new(r"C:\clips\a_trim_7.mp4"));
-        assert_eq!(target(mkv, true, "trim", 7), Path::new(r"C:\clips\a.mp4"));
+        assert_eq!(in_place(mp4, 7), mp4);
+        assert_eq!(in_place(mkv, 7), Path::new(r"C:\clips\a.mp4"));
     }
 }

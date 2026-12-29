@@ -9,7 +9,7 @@ use egui::{
     Stroke, Ui, Vec2,
 };
 use fastrec::ipc::Request;
-use fastrec::library::ClipRecord;
+use fastrec::library::{ClipRecord, Made};
 use fastrec::ui_kit::theme::{color, radius, space, text};
 use fastrec::ui_kit::{icons, Button};
 
@@ -151,6 +151,63 @@ pub(super) fn clip_grid(
     now_secs: f64,
 ) {
     let list = &list[..one_row.map_or(list.len(), |l| l.min(list.len()))];
+    if src == Source::Library && one_row.is_none() {
+        grid_keys(ui, state, list, now_secs);
+    }
+    let selecting = !state.marked.ids.is_empty();
+    let drawn = grid_rows(ui, state, list, src, one_row, now_secs);
+    if src == Source::Library && one_row.is_none() {
+        end_title(ui, state, drawn.typing, now_secs);
+    }
+    if selecting && !drawn.clicked {
+        unmark_on_click(ui, state);
+    }
+}
+
+/// While a name is typed, Ctrl, Shift and the letters belong to the text.
+fn is_typing(ui: &Ui, state: &FastRecUiState) -> bool {
+    ui.ctx().wants_keyboard_input() || state.pages.title_edit.is_some()
+}
+
+/// The keys for the clips of a page, once, however many grids it has.
+pub(super) fn grid_keys(ui: &Ui, state: &mut FastRecUiState, list: &[usize], now_secs: f64) {
+    if state.viewer.clip.is_some() || is_typing(ui, state) {
+        return;
+    }
+    let selecting = !state.marked.ids.is_empty();
+    if ui.input(|i| i.key_pressed(Key::Escape)) && selecting {
+        state.marked.clear();
+    } else if ui.input(|i| i.modifiers.command && i.key_pressed(Key::A)) {
+        state.marked.ids = list.iter().map(|&i| state.snapshot.library.clips[i].id).collect();
+    } else if selecting && ui.input(|i| i.key_pressed(Key::Delete)) {
+        // Delete: selected clips to the Trash.
+        super::deleting::clips(state, state.marked.ids.clone(), now_secs);
+    } else if selecting && ui.input(|i| i.key_pressed(Key::F) && !i.modifiers.any()) {
+        // F: favourite the selection (or unfavourite if all already are).
+        let ids = state.marked.ids.clone();
+        let all_fav = ids.iter().all(|id| state.snapshot.library.clips.iter().any(|c| c.id == *id && c.favorite));
+        star_clips(state, &ids, !all_fav, now_secs);
+    } else if state.marked.ids.len() == 1 && ui.input(|i| i.key_pressed(Key::Enter)) {
+        // Enter: open the one selected clip.
+        let id = state.marked.ids[0];
+        if let Some(c) = state.snapshot.library.clips.iter().find(|c| c.id == id).cloned() {
+            state.marked.clear();
+            open_from_list(ui.ctx(), state, &c, Source::Library, list, now_secs);
+        }
+    }
+}
+
+/// What came of drawing a grid.
+#[derive(Default, Clone, Copy)]
+pub(super) struct Drawn {
+    pub clicked: bool,
+    /// The clip whose name is typed is on the screen.
+    pub typing: bool,
+}
+
+/// The cards alone: what goes for the page as a whole is up to the caller.
+pub(super) fn grid_rows(ui: &mut Ui, state: &mut FastRecUiState, list: &[usize], src: Source, one_row: Option<usize>, now_secs: f64) -> Drawn {
+    let list = &list[..one_row.map_or(list.len(), |l| l.min(list.len()))];
     let avail = ui.available_width();
     let cols = one_row.unwrap_or_else(|| super::tile::columns(avail, state.pages.compact).0);
     let card_w = (avail - CARD_GAP * (cols - 1) as f32) / cols as f32;
@@ -163,34 +220,9 @@ pub(super) fn clip_grid(
     let first = (((clip_r.top() - start_y) / row_h).floor().max(0.0) as usize).min(rows);
     let last = (((clip_r.bottom() - start_y) / row_h).ceil().max(0.0) as usize).min(rows);
 
-    // While a name is typed, Ctrl and Shift belong to the text.
-    let typing = ui.ctx().wants_keyboard_input() || state.pages.title_edit.is_some();
+    let typing = is_typing(ui, state);
     let (ctrl, shift) = ui.input(|i| (i.modifiers.command && !typing, i.modifiers.shift && !typing));
-    let selecting = !state.marked.ids.is_empty();
     let mut any_card_clicked = false;
-
-    if src == Source::Library && state.viewer.clip.is_none() && !typing && one_row.is_none() {
-        if ui.input(|i| i.key_pressed(Key::Escape)) && selecting {
-            state.marked.clear();
-        } else if ui.input(|i| i.modifiers.command && i.key_pressed(Key::A)) {
-            state.marked.ids = list.iter().map(|&i| state.snapshot.library.clips[i].id).collect();
-        } else if selecting && ui.input(|i| i.key_pressed(Key::Delete)) {
-            // Delete: selected clips to the Trash.
-            super::deleting::clips(state, state.marked.ids.clone(), now_secs);
-        } else if selecting && ui.input(|i| i.key_pressed(Key::F) && !i.modifiers.any()) {
-            // F: favourite the selection (or unfavourite if all already are).
-            let ids = state.marked.ids.clone();
-            let all_fav = ids.iter().all(|id| state.snapshot.library.clips.iter().any(|c| c.id == *id && c.favorite));
-            star_clips(state, &ids, !all_fav, now_secs);
-        } else if state.marked.ids.len() == 1 && ui.input(|i| i.key_pressed(Key::Enter)) {
-            // Enter: open the one selected clip.
-            let id = state.marked.ids[0];
-            if let Some(c) = state.snapshot.library.clips.iter().find(|c| c.id == id).cloned() {
-                state.marked.clear();
-                open_from_list(ui.ctx(), state, &c, src, list, now_secs);
-            }
-        }
-    }
 
     ui.allocate_space(Vec2::new(avail, first as f32 * row_h));
     for row in first..last {
@@ -209,25 +241,32 @@ pub(super) fn clip_grid(
     }
     ui.allocate_space(Vec2::new(avail, rows.saturating_sub(last) as f32 * row_h));
 
-    // Scrolled away or filtered out while its name was typed: the name counts,
-    // and the keys belong to the library again.
-    if let (Some((id, _)), Source::Library, None) = (&state.pages.title_edit, src, one_row) {
-        let drawn = &list[(first * cols).min(list.len())..(last * cols).min(list.len())];
-        if !drawn.iter().any(|&i| state.snapshot.library.clips.get(i).is_some_and(|c| c.id == *id)) {
-            card::finish_title(ui.ctx(), state, true, now_secs);
-        }
-    }
+    let shown = &list[(first * cols).min(list.len())..(last * cols).min(list.len())];
+    let typing = state.pages.title_edit.as_ref().is_some_and(|(id, _)| shown.iter().any(|&i| state.snapshot.library.clips.get(i).is_some_and(|c| c.id == *id)));
+    Drawn { clicked: any_card_clicked, typing }
+}
 
-    if selecting && !any_card_clicked && ui.input(|i| i.pointer.primary_clicked()) {
-        let over_bar = ui
-            .ctx()
-            .data(|d| d.get_temp::<Rect>(Id::new("bulk_bar_rect")))
-            .zip(ui.ctx().pointer_interact_pos())
-            .is_some_and(|(r, p)| r.contains(p));
-        let inside = ui.ctx().pointer_interact_pos().is_some_and(|p| ui.clip_rect().contains(p));
-        if inside && !over_bar {
-            state.marked.clear();
-        }
+/// Scrolled away or filtered out while its name was typed: the name counts,
+/// and the keys belong to the library again.
+pub(super) fn end_title(ui: &Ui, state: &mut FastRecUiState, on_screen: bool, now_secs: f64) {
+    if state.pages.title_edit.is_some() && !on_screen {
+        card::finish_title(ui.ctx(), state, true, now_secs);
+    }
+}
+
+/// A click beside the cards takes the marks away.
+pub(super) fn unmark_on_click(ui: &Ui, state: &mut FastRecUiState) {
+    if !ui.input(|i| i.pointer.primary_clicked()) {
+        return;
+    }
+    let over_bar = ui
+        .ctx()
+        .data(|d| d.get_temp::<Rect>(Id::new("bulk_bar_rect")))
+        .zip(ui.ctx().pointer_interact_pos())
+        .is_some_and(|(r, p)| r.contains(p));
+    let inside = ui.ctx().pointer_interact_pos().is_some_and(|p| ui.clip_rect().contains(p));
+    if inside && !over_bar {
+        state.marked.clear();
     }
 }
 
