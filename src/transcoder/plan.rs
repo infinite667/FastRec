@@ -170,6 +170,11 @@ pub(super) fn smaller(width: u32, height: u32) -> (u32, u32) {
 
 /// What [`super::compress`] will make of a clip. Pure and cheap.
 pub fn preview_compress(clip: CompressSource, o: CompressOptions) -> CompressPreview {
+    preview_with(clip, o, crate::capture::plays_hevc())
+}
+
+fn preview_with(clip: CompressSource, o: CompressOptions, plays_hevc: bool) -> CompressPreview {
+    let o = CompressOptions { codec: o.codec.chosen(plays_hevc), ..o };
     let p = make(clip, o, true);
     let secs = f64::from(clip.secs.max(0.3));
     let bytes = f64::from(p.video_bps) * secs / 8.0 + other_bytes(secs, p.fps, p.audio_bps);
@@ -178,7 +183,7 @@ pub fn preview_compress(clip: CompressSource, o: CompressOptions) -> CompressPre
         height: p.height,
         fps: p.fps,
         mb: bytes / 1_048_576.0,
-        hevc: matches!(o.codec, CompressCodec::Auto | CompressCodec::Hevc),
+        hevc: o.codec == CompressCodec::Hevc,
         quality: p.quality,
     }
 }
@@ -186,6 +191,10 @@ pub fn preview_compress(clip: CompressSource, o: CompressOptions) -> CompressPre
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn preview(clip: CompressSource, o: CompressOptions) -> CompressPreview {
+        preview_with(clip, o, true)
+    }
 
     fn clip(width: u32, height: u32, fps: u32, secs: f32, mbps: f64) -> CompressSource {
         CompressSource {
@@ -237,7 +246,7 @@ mod tests {
         for mb in [8, 10, 20, 50, 500] {
             for secs in [3.0, 30.0, 300.0] {
                 let c = clip(2560, 1440, 120, secs, 40.0);
-                let v = preview_compress(c, auto(mb));
+                let v = preview(c, auto(mb));
                 assert!(v.mb <= f64::from(mb) * CEILING, "{mb} MB {secs} s: {}", v.mb);
             }
         }
@@ -247,7 +256,7 @@ mod tests {
     fn small_clips_do_not_grow() {
         let c = clip(1920, 1080, 60, 2.0, 0.8);
         for codec in [CompressCodec::Auto, CompressCodec::H264, CompressCodec::Av1] {
-            let v = preview_compress(c, CompressOptions { codec, ..auto(100) });
+            let v = preview(c, CompressOptions { codec, ..auto(100) });
             assert!(v.mb * 1_048_576.0 <= c.bytes as f64 * 1.01, "{codec:?}: {} MB", v.mb);
         }
     }
@@ -276,7 +285,7 @@ mod tests {
     #[test]
     fn a_smaller_picture_or_rate_makes_a_smaller_file() {
         let c = clip(1920, 1080, 60, 30.0, 33.0);
-        let mb = |max_mb, height, fps| preview_compress(c, CompressOptions { height, fps, ..auto(max_mb) }).mb;
+        let mb = |max_mb, height, fps| preview(c, CompressOptions { height, fps, ..auto(max_mb) }).mb;
         for limit in [20, 50, 100] {
             assert!((mb(limit, 1080, 60) - mb(limit, 0, 0)).abs() < 0.01, "the clip's own size and rate change nothing");
             assert!(mb(limit, 720, 0) < mb(limit, 1080, 0) * 0.75, "{limit}");
@@ -289,7 +298,7 @@ mod tests {
     #[test]
     fn tight_limits_are_used_up() {
         let c = clip(1920, 1080, 60, 300.0, 20.0);
-        let v = preview_compress(c, CompressOptions { height: 720, ..auto(20) });
+        let v = preview(c, CompressOptions { height: 720, ..auto(20) });
         assert!(v.mb > 19.0, "{}", v.mb);
     }
 
@@ -305,10 +314,11 @@ mod tests {
     #[test]
     fn h264_needs_more_bits_for_the_same_look() {
         let c = clip(1920, 1080, 60, 60.0, 20.0);
-        let hevc = preview_compress(c, auto(20));
-        let h264 = preview_compress(c, CompressOptions { codec: CompressCodec::H264, ..auto(20) });
+        let hevc = preview(c, auto(20));
+        let h264 = preview(c, CompressOptions { codec: CompressCodec::H264, ..auto(20) });
         assert!(hevc.quality > h264.quality);
         assert!(hevc.hevc && !h264.hevc);
+        assert!(!preview_with(c, auto(20), false).hevc, "Windows can't play it here");
     }
 
     #[test]
