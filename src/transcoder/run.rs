@@ -528,10 +528,18 @@ mod tests {
             let options = CompressOptions { max_mb: 1, codec: CompressCodec::H264, ..options };
             super::super::compress(&out, &again, options, None, 10.0, &Arc::default(), &AtomicBool::new(false), None).unwrap();
         }
-        // No size: noise takes a lot then, but never more than the clip has.
+        // No size: smaller than the clip, and even noise looks the same.
         let (out, options) = (dir.join("kept.mp4"), CompressOptions { max_mb: KEEP, height: 0, fps: 0, codec: CompressCodec::H264 });
         let (_, size) = super::super::compress(&clip, &out, options, None, 12.0, &Arc::default(), &AtomicBool::new(false), None).unwrap();
-        assert!(size > 2 << 20 && size <= fs::metadata(&clip).unwrap().len(), "{size}");
+        assert!(size < fs::metadata(&clip).unwrap().len(), "{size}");
+        let start_of = |video: &Path| {
+            let picture = dir.join("start.jpg");
+            crate::player::extract_mp4_thumbnail_jpg(video, &picture, 0.0).unwrap();
+            image::open(&picture).unwrap().into_luma8().into_raw()
+        };
+        let (was, is) = (start_of(&clip), start_of(&out));
+        let error = was.iter().zip(&is).map(|(a, b)| (f64::from(*a) - f64::from(*b)).powi(2)).sum::<f64>() / was.len() as f64;
+        assert!(was.len() == is.len() && error < 65.0, "30 dB or better: {error}");
         let left = fs::read_dir(&dir).unwrap().flatten().filter(|f| f.file_name().to_string_lossy().contains(".tmp.")).count();
         assert_eq!(left, 0, "nothing is left behind");
         fs::remove_dir_all(&dir).unwrap();
