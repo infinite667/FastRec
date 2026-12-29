@@ -47,7 +47,14 @@ enum Trying {
 const PAGES: [Page; 0] = [];
 
 /// Newest first. Only what somebody notices.
-const NEWS: [News; 14] = [
+const NEWS: [News; 15] = [
+    News {
+        version: "1.3.3",
+        icon: icons::QUALITY,
+        title: "Clips keep their resolution",
+        text: "Long ones go down to 30 FPS instead and can be bigger.",
+        at: Some(NavTab::Settings),
+    },
     News {
         version: "1.3.2",
         icon: icons::GAMES,

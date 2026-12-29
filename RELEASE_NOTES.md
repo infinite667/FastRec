@@ -2,6 +2,7 @@ A lighter window, League of Legends matches and bug fixes.
 
 ### Improved
 - More FPS in games: clips are compressed once the game is closed
+- Compressed clips keep the resolution you set. Clips from about a minute on go down to 30 FPS, and long ones can be over 20 MB
 - FastRec's window opens faster and needs far less memory
 
 ### Fixed

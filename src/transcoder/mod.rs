@@ -11,7 +11,7 @@ mod run;
 pub(crate) mod sound;
 pub(crate) mod source;
 
-pub use plan::preview_compress;
+pub use plan::{is_lean, preview_compress};
 pub(crate) use run::Force;
 
 const EXPORTS_KEPT: usize = 8;
@@ -175,15 +175,16 @@ pub(crate) fn compress_with(
     stem_gains: Option<&[(usize, f32)]>,
     force: Force,
 ) -> Result<(PathBuf, u64), String> {
-    run::Job { src, out, options: o, trim, secs_hint: dur_hint, progress, cancel, stem_gains, force, keep_tracks: false }
+    run::Job { src, out, options: o, trim, secs_hint: dur_hint, progress, cancel, stem_gains, force, stays: false }
         .run()
 }
 
-/// Like `compress` for a whole clip, but its separate sounds stay separate: the
-/// result takes the place of the clip in the library.
+/// Like `compress` for a whole clip, but the result takes the place of the clip in
+/// the library. So its separate sounds stay separate, and the picture stays as
+/// large as it is, even if the file gets bigger than the limit.
 pub fn shrink(src: &Path, out: &Path, o: CompressOptions, progress: &Arc<AtomicU32>, cancel: &AtomicBool) -> Result<u64, String> {
     let force = Force::default();
-    run::Job { src, out, options: o, trim: None, secs_hint: 0.0, progress, cancel, stem_gains: None, force, keep_tracks: true }
+    run::Job { src, out, options: o, trim: None, secs_hint: 0.0, progress, cancel, stem_gains: None, force, stays: true }
         .run()
         .map(|(_, bytes)| bytes)
 }

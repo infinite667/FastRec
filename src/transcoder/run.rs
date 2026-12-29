@@ -57,8 +57,9 @@ pub(super) struct Job<'a> {
     pub cancel: &'a AtomicBool,
     pub stem_gains: Option<&'a [(usize, f32)]>,
     pub force: Force,
-    /// Keeps the separate sound tracks, behind the mix.
-    pub keep_tracks: bool,
+    /// The result takes the place of the clip: it keeps the separate sound
+    /// tracks, behind the mix, and the size of the picture.
+    pub stays: bool,
 }
 
 /// The part of the clip to encode, in seconds.
@@ -109,7 +110,7 @@ impl Job<'_> {
         let copy = if whole && self.fits_already(&info, bytes) { self.copy_as_mp4(full)? } else { None };
         let temp = match copy {
             Some(copy) => copy,
-            None if self.keep_tracks && whole => {
+            None if self.stays && whole => {
                 let stems = Stems::of(self.src, &info.sound, f64::from(end), &|| self.cancelled());
                 let small = self.encode_any(&info, clip, f64::from(start), f64::from(end), stems.bytes())?;
                 let all = Temp::new(self.out);
@@ -224,7 +225,12 @@ impl Job<'_> {
         // A little is always left for the picture, however short the rest is.
         let whole = plan::limit_bytes(options.max_mb) as f64;
         let limit = (whole - taken as f64).max(whole * 0.25);
-        let mut plan = plan::make_within(clip, options, !info.sound.is_empty(), limit);
+        let sound = !info.sound.is_empty();
+        let (mut plan, limit) = if self.stays {
+            plan::make_full_size(clip, options, sound, limit)
+        } else {
+            (plan::make_within(clip, options, sound, limit), limit)
+        };
         let part = Part { start, end, fps: average_fps(info, start, end, plan.fps) };
         let mut best: Option<(Temp, f64)> = None;
         let mut grown = 0;
@@ -257,7 +263,7 @@ impl Job<'_> {
             plan.video_bps = bps;
             // An encoder can only leave out so much. What is still too much for
             // it a second time needs a smaller picture.
-            if !fits && pass > 0 && self.options.height == 0 {
+            if !fits && pass > 0 && self.options.height == 0 && !self.stays {
                 (plan.width, plan.height) = plan::smaller(plan.width, plan.height);
             }
         }
@@ -394,7 +400,7 @@ mod tests {
                 cancel: &cancel,
                 stem_gains: None,
                 force: Force::default(),
-                keep_tracks: false,
+                stays: false,
             };
             let copy = job.copy_as_mp4(1.0).unwrap().expect("a copy");
             assert!(!is_mkv(&copy.0));
@@ -444,9 +450,10 @@ mod tests {
         let clip = noisy_clip(&dir);
         let (before, out) = (fs::metadata(&clip).unwrap().len(), dir.join("small.mp4"));
         assert!(before > 3 << 20, "{before}");
-        let options = CompressOptions { max_mb: 2, height: 0, fps: 0, codec: CompressCodec::Auto };
+        let mut options = CompressOptions { max_mb: 2, height: 0, fps: 0, codec: CompressCodec::Auto };
         let size = super::super::shrink(&clip, &out, options, &Arc::default(), &AtomicBool::new(false)).unwrap();
         assert!(size < 2 << 20 && size > 1 << 20, "{size}");
+        assert_eq!(crate::remuxer::probe_mp4_metadata(&out).map(|m| (m.width, m.height)), Ok((640, 360)));
         assert_eq!(crate::remuxer::probe_mp4_audio_track_names(&out), ["FastRec Mix", "Game Audio", "Microphone"], "without the silent one");
         let meta = crate::remuxer::probe_mp4_metadata(&out).unwrap();
         assert!((meta.duration_secs - 12.0).abs() < 0.2, "{}", meta.duration_secs);
@@ -455,6 +462,11 @@ mod tests {
         let levels: Vec<(String, i32)> = sounds.iter().map(|(name, pcm)| (name.clone(), level(pcm))).collect();
         assert_eq!(levels.len(), 2, "{levels:?}");
         assert!((5000..7000).contains(&levels[0].1) && (2500..3500).contains(&levels[1].1), "{levels:?}");
+        // Too tight for this picture: the limit gives way, not the picture.
+        options.max_mb = 1;
+        let size = super::super::shrink(&clip, &out, options, &Arc::default(), &AtomicBool::new(false)).unwrap();
+        assert!(size < before, "{size}");
+        assert_eq!(crate::remuxer::probe_mp4_metadata(&out).map(|m| (m.width, m.height)), Ok((640, 360)));
         fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -6,7 +6,7 @@ use fastrec::config::SharingSettings;
 use fastrec::ipc::Shrinking;
 use fastrec::library::ClipRecord;
 use fastrec::remuxer::{content_mark, probe_mp4_metadata, replace_clip};
-use fastrec::transcoder::by_app;
+use fastrec::transcoder::{by_app, is_lean, CompressSource};
 
 use super::*;
 
@@ -68,13 +68,17 @@ impl ToShrink {
     }
 }
 
-/// How big a clip of this length may be.
+/// How big a clip of this length may be. It gets bigger where the picture would
+/// have to be made smaller.
 fn limit_mb(sharing: &SharingSettings, secs: f32) -> u32 {
     sharing.mb.max((secs * LEAST_MB_PER_SEC).ceil() as u32)
 }
 
 fn is_small(clip: &ClipRecord, mb: u32) -> bool {
-    clip.bytes as f64 <= f64::from(mb) * 1_048_576.0 * CLOSE_ENOUGH
+    let (secs, bytes) = (clip.secs, clip.bytes);
+    // A long one that was compressed can be over the limit, see `shrink` there.
+    bytes as f64 <= f64::from(mb) * 1_048_576.0 * CLOSE_ENOUGH
+        || is_lean(CompressSource { width: clip.width, height: clip.height, fps: clip.fps, secs, bytes, full_secs: secs })
 }
 
 /// A small one that is complete, for a clip that somebody has open.
