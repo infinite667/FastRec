@@ -116,7 +116,7 @@ fn next(core: &Core, is_ready: impl Fn(i64) -> bool) -> Option<(ClipRecord, u32)
     let mut c = hold(core);
     let in_game = c.game_in_front();
     // Without an encoder on the card the processor does it, which a game needs.
-    if in_game && (c.config.sharing.fit_after_game || !c.hardware.has_encoder()) {
+    if in_game && (c.config.sharing.fit_between_games || !c.hardware.has_encoder()) {
         return None;
     }
     for id in c.to_shrink.waiting.clone().into_iter().filter(|id| !is_ready(*id)) {
@@ -137,7 +137,7 @@ fn shrink(core: &Core, stop: &AtomicBool, app: &Path, dir: &Path, clip: &ClipRec
     by_app::ask(app, file, &small, mb, |percent| {
         let mut c = hold(core);
         c.to_shrink.now = Some(Shrinking { id: clip.id, percent });
-        let waits = c.game_in_front() && c.config.sharing.fit_after_game;
+        let waits = c.game_in_front() && c.config.sharing.fit_between_games;
         (!stopped(stop) && !waits).then(|| c.game_in_front())
     })?;
     let now = std::fs::metadata(&small).map_err(|e| format!("read result: {e}"))?.len();
@@ -216,9 +216,10 @@ mod tests {
         assert_eq!(core.hold().snapshot().library.shrinking, [Shrinking { id: big, percent: 0 }], "nothing to do for the others");
         assert_eq!(is_next(big), None, "it waits for its place");
         core.hold().track_game(&game(1, "Quake"));
+        assert_eq!(is_next(0), None, "it would cost the game FPS");
+        core.hold().config.sharing.fit_between_games = false;
         assert_eq!(is_next(0), Some((big, 20)));
-        core.hold().config.sharing.fit_after_game = true;
-        assert_eq!(is_next(0), None);
+        core.hold().config.sharing.fit_between_games = true;
         core.hold().set_game_away(true);
         assert_eq!(is_next(0), Some((big, 20)));
     }

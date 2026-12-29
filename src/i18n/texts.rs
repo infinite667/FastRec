@@ -71,7 +71,7 @@ pub(super) static TEXTS: &[(&str, &str, &str)] = &[
     ("20 MB, for Discord", "20 MB, für Discord", "20 MB, για Discord"),
     ("Full size", "Volle Größe", "Πλήρες μέγεθος"),
     ("Wait until the game is closed", "Warten, bis das Spiel geschlossen ist", "Αναμονή μέχρι να κλείσει το παιχνίδι"),
-    ("Clips stay big while you play. For weak PCs.", "Clips bleiben groß, solange du spielst. Für schwache PCs.", "Τα κλιπ μένουν μεγάλα όσο παίζεις. Για αδύναμους υπολογιστές."),
+    ("Compressing during a game costs FPS.", "Komprimieren während eines Spiels kostet FPS.", "Η συμπίεση την ώρα του παιχνιδιού ρίχνει τα FPS."),
     ("Waiting to be compressed", "Wartet auf Komprimierung", "Αναμονή για συμπίεση"),
     ("Make it small for good", "Dauerhaft verkleinern", "Μόνιμη σμίκρυνση"),
     ("Sharing", "Teilen", "Κοινοποίηση"),
