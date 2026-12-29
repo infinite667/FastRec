@@ -61,6 +61,7 @@ impl CopyJob {
             audio_mute_ranges: &[],
             track_volumes: &self.volumes,
             cancel: None,
+            too_early_secs: None,
         };
         // A panic becomes a message too, instead of a button that stays grey.
         let written = catch_unwind(AssertUnwindSafe(|| write(&self.src, &part, &spec)))

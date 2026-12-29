@@ -489,6 +489,7 @@ pub(super) static TEXTS: &[(&str, &str, &str)] = &[
     ("Frame rate", "Bildrate", "Ρυθμός καρέ"),
     ("Encoding", "Kodierung", "Κωδικοποίηση"),
     ("GPU", "GPU", "GPU"),
+    ("Can't cut this clip there and replace it. Use Save as new clip instead", "Der Clip lässt sich dort nicht schneiden und ersetzen. Nimm stattdessen Als neuen Clip speichern", "Το κλιπ δεν μπορεί να κοπεί εκεί και να αντικατασταθεί. Χρησιμοποίησε την αποθήκευση ως νέο κλιπ"),
     ("Can't record", "Kann nicht aufnehmen", "Δεν κάνει εγγραφή"),
     ("used while the chosen GPU is off.", "wird verwendet, solange die gewählte GPU aus ist.", "χρησιμοποιείται όσο η επιλεγμένη GPU είναι κλειστή."),
     ("Not on this GPU", "Nicht auf dieser GPU", "Όχι σε αυτή την GPU"),

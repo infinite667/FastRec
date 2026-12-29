@@ -111,7 +111,7 @@ impl Job<'_> {
         let temp = match copy {
             Some(copy) => copy,
             None if self.stays && whole => {
-                let stems = Stems::of(self.src, &info.sound, f64::from(end), &|| self.cancelled());
+                let stems = Stems::of(self.src, &info.sound, 0.0, f64::from(end), &|| self.cancelled());
                 let small = self.encode_any(&info, clip, f64::from(start), f64::from(end), stems.bytes())?;
                 let all = Temp::new(self.out);
                 add_stems(&small.0, &all.0, &stems.mix, &stems.tracks)?;

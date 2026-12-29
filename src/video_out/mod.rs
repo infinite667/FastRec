@@ -47,6 +47,10 @@ pub enum Backend {
     Software,
 }
 
+/// From one full picture to the next. Longer saves a few bits, but a clip can
+/// only be cut there without making it anew.
+const KEY_SECS: f64 = 2.0;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Rate {
     /// Average video bits per second, for a file of a known size.

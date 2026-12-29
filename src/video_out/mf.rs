@@ -93,7 +93,7 @@ unsafe fn encoder_options(s: &Settings, full: bool, kind: Encoder) -> Result<IMF
             set(&CODECAPI_AVEncCommonQuality, (116 - 2 * u32::from(q.min(50))).min(100))?;
         }
     }
-    set(&CODECAPI_AVEncMPVGOPSize, (s.fps * 8.0).round().max(30.0) as u32)?;
+    set(&CODECAPI_AVEncMPVGOPSize, (s.fps * super::KEY_SECS).round().max(30.0) as u32)?;
     if s.codec == VideoCodec::H264 {
         set(&CODECAPI_AVEncH264CABACEnable, 1)?;
     }

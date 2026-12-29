@@ -38,6 +38,8 @@ pub(super) fn trim(core: &Core, edit: &TrimEdit) -> Answer {
         audio_mute_ranges: &edit.audio_mute_ranges,
         track_volumes: &edit.track_volumes,
         cancel: None,
+        // Those of FastRec have a full picture every 1 or 2 seconds.
+        too_early_secs: Some(2.5),
     };
     let (meta, kept) = edit_mp4_with_segments(&from, &to, &spec).map_err(|e| {
         fastrec::log::warn("trim", &format!("failed: {e}"));

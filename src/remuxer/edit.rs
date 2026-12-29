@@ -29,6 +29,8 @@ const DISK_RESERVE: u64 = 500 * MB;
 const AAC_PACKET_FRAMES: u32 = 1024;
 const PCM_PACKET_BYTES: usize = 4096;
 
+pub const NO_CUT_THERE: &str = "Can't cut this clip there and replace it. Use Save as new clip instead";
+
 /// What to do with a clip. Times are seconds of the source; sound tracks are counted without
 /// the mix.
 #[derive(Debug, Clone, Default)]
@@ -40,6 +42,8 @@ pub struct ClipEditSpec<'a> {
     pub audio_mute_ranges: &'a [(usize, f32, f32)],
     pub track_volumes: &'a [(usize, f32)],
     pub cancel: Option<&'a AtomicBool>,
+    /// Fails instead of beginning this much earlier than wanted, or more.
+    pub too_early_secs: Option<f32>,
 }
 
 pub fn edit_mp4_lossless(
@@ -233,6 +237,10 @@ fn write_edit(
     }
     let secs = |index: usize| seconds(times[index], video.timescale);
     let pieces: Vec<_> = ranges.iter().map(|&(a, b)| (secs(a), secs(b))).collect();
+
+    if spec.too_early_secs.is_some_and(|most| wanted[0].0 - pieces[0].0 >= f64::from(most)) {
+        return Err(NO_CUT_THERE.to_owned());
+    }
 
     // Everything that can fail about the sound comes first, before gigabytes are copied.
     let plan = SoundPlan::new(movie.tracks.iter().filter(|t| !t.is_video).collect(), spec);

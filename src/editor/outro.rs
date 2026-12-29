@@ -153,7 +153,15 @@ pub fn edit(
     let end_secs = if spec.start_secs + 0.2 < without { spec.end_secs.min(without) } else { spec.end_secs };
     let cut = PathBuf::from(format!("{}.cut.mp4", out.display()));
     let done = edit_mp4_with_segments(clip, &cut, &ClipEditSpec { end_secs, cancel: Some(cancel), ..spec.clone() })
-        .and_then(|(_, pieces)| add(&cut, out, o, progress, cancel).map(|()| pieces));
+        .and_then(|(_, mut pieces)| {
+            // Cut at full pictures; what is too much before the start goes now.
+            let early = pieces.first().map_or(0.0, |p| (spec.start_secs - p.0).max(0.0));
+            add(&cut, f64::from(early), out, o, progress, cancel)?;
+            if let Some(first) = pieces.first_mut() {
+                first.0 += early;
+            }
+            Ok(pieces)
+        });
     let _ = std::fs::remove_file(&cut);
     done
 }
@@ -175,19 +183,21 @@ pub fn note(path: &Path) {
     }
 }
 
-/// Writes `clip` with the outro behind it to `out`. Its separate sounds stay
+/// Writes `clip` from `start` on, with the outro behind it, to `out`. Its separate sounds stay
 /// separate. Slow: for a background thread.
-fn add(clip: &Path, out: &Path, o: Options, progress: &AtomicU32, cancel: &AtomicBool) -> Result<(), String> {
+fn add(clip: &Path, start: f64, out: &Path, o: Options, progress: &AtomicU32, cancel: &AtomicBool) -> Result<(), String> {
     let media = super::media::video(clip, "clip")?;
     let stems = {
         let _mf = MediaFoundation::start()?;
         let info = source::probe(clip, media.secs as f32)?;
-        Stems::of(clip, &info.sound, media.secs, &|| cancel.load(Ordering::Acquire))
+        Stems::of(clip, &info.sound, start, media.secs - start, &|| cancel.load(Ordering::Acquire))
     };
     // As good as the clip, and hardly bigger: more would not make it better.
     let size = std::fs::metadata(clip).map_or(0, |m| m.len());
     let bps = (size as f64 * 8.0 / media.secs.max(0.1) * 1.1).clamp(1e6, 2e8) as u32;
-    render(&Project::new(media), out, Options { outro: true, bps, ..o }, progress, cancel)?;
+    let mut project = Project::new(media);
+    project.parts[0].start = start;
+    render(&project, out, Options { outro: true, bps, ..o }, progress, cancel)?;
     if stems.tracks.is_empty() {
         return Ok(());
     }

@@ -170,8 +170,7 @@ impl Nvenc {
         self.check(e, "preset")?;
         let c = &mut pc.config;
         c.profile = profile;
-        // Long stretches between full pictures save bits; 8 s still seeks well.
-        let gop = (fps * 8.0).round().max(30.0) as u32;
+        let gop = (fps * super::KEY_SECS).round().max(30.0) as u32;
         c.gop_length = gop;
         c.frame_interval_p = t.b_frames as i32 + 1;
         let rc = &mut c.rc;

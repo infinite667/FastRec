@@ -38,7 +38,7 @@ pub(crate) struct Stems {
 impl Stems {
     /// Leaves out tracks in which nothing is heard. One that is left alone is
     /// the same as the mix, so then there is only that one.
-    pub(crate) fn of(path: &Path, streams: &[u32], secs: f64, cancelled: &dyn Fn() -> bool) -> Self {
+    pub(crate) fn of(path: &Path, streams: &[u32], start_secs: f64, secs: f64, cancelled: &dyn Fn() -> bool) -> Self {
         let names = probe_mp4_audio_track_names(path);
         let has_mix = names.len() >= 2 && is_mix_track_name(&names[0]);
         let first = names.first().filter(|n| !n.is_empty()).cloned().unwrap_or_else(|| MIX_TRACK_NAME.to_owned());
@@ -49,7 +49,7 @@ impl Stems {
         let alone = |n: usize| (0..apart.len()).map(|i| (i, f32::from(u8::from(i == n)))).collect::<Vec<_>>();
         let mut tracks: Vec<Stem> = Vec::new();
         for (n, name) in apart.iter().enumerate() {
-            let Some(mut sound) = Sound::open(path, streams, 0, secs, Some(&alone(n))) else { continue };
+            let Some(mut sound) = Sound::open(path, streams, (start_secs * 1e7) as i64, secs, Some(&alone(n))) else { continue };
             let Some(mut encoder) = AacEncoder::new(STEM_BYTES_PER_SEC) else { continue };
             let (mut packets, mut heard) = (Vec::new(), false);
             while let Some(pcm) = sound.read(48_000) {
