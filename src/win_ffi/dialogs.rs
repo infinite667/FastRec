@@ -16,7 +16,6 @@ type Filter = (&'static str, &'static str);
 
 /// Follows every other filter, for files with an unusual ending.
 const ALL_FILES: Filter = ("All Files (*.*)", "*.*");
-const VIDEOS: Filter = ("Videos", "*.mp4;*.mkv;*.mov;*.m4v;*.avi;*.wmv;*.webm");
 const MEDIA: Filter = ("Videos and pictures", "*.mp4;*.mkv;*.mov;*.m4v;*.avi;*.wmv;*.webm;*.png;*.jpg;*.jpeg;*.bmp;*.webp");
 const SOUNDS: Filter = (
     "Music and sounds",
@@ -47,11 +46,6 @@ pub fn pick_backup_file_dialog(initial_dir: &str) -> Option<String> {
 /// Asks where the selected clips should be copied to.
 pub fn pick_export_folder_dialog() -> Option<String> {
     pick("Export Selected Clips To Folder", Choice::Folder, "")
-}
-
-/// Asks for a video.
-pub fn pick_video_file_dialog() -> Option<String> {
-    pick("Choose a video", Choice::File(Some(VIDEOS)), "")
 }
 
 /// Asks for things to put into a video. Empty for cancel.

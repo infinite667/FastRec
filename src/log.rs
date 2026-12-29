@@ -32,17 +32,6 @@ const CRASH_MARK: &str = "crashed";
 /// Label of a finished log whose day can't be told.
 const UNKNOWN_DAY: &str = "old";
 
-/// Files that earlier versions left directly in the data folder.
-const LEFTOVERS: [&str; 7] = [
-    "fastrec.log",
-    "fastrec.log.old",
-    "rewind.log",
-    "rewind.log.old",
-    "audio_diag.log",
-    "encoder_diag.log",
-    "ui_panic.log",
-];
-
 static JOURNAL: Mutex<Option<Journal>> = Mutex::new(None);
 static WARNED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
 
@@ -324,7 +313,7 @@ impl Journal {
         if is_test_program() {
             return Self::at(std::env::temp_dir().join(LOG_NAME));
         }
-        tidy(&AppConfig::app_data_dir());
+        let _ = fs::create_dir_all(log_dir());
         Self::at(log_path())
     }
 
@@ -468,25 +457,6 @@ fn remove_excess(dir: &Path, now: SystemTime) {
             total -= size;
         }
     }
-}
-
-/// Brings the files of earlier versions in order.
-fn tidy(data: &Path) {
-    let logs = data.join("logs");
-    let _ = fs::create_dir_all(&logs);
-    let current = logs.join(LOG_NAME);
-    if !current.exists() {
-        let _ = fs::rename(data.join(LOG_NAME), &current);
-    }
-    let previous = logs.join("fastrec.old.log");
-    if previous.is_file() {
-        put_away(&previous, &label_for(day_of_log(&previous)));
-    }
-    for name in LEFTOVERS {
-        let _ = fs::remove_file(data.join(name));
-    }
-    // Fails if there is anything inside, as it should.
-    let _ = fs::remove_dir(data.join("kws"));
 }
 
 #[cfg(test)]

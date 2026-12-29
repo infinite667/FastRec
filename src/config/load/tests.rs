@@ -234,30 +234,3 @@ fn the_first_warning_stays_even_after_a_panic() {
     slot.report("second".into());
     assert_eq!(slot.get().take().as_deref(), Some("first"));
 }
-
-#[test]
-fn settings_of_an_older_version_are_taken_over_once() {
-    let dir = TestDir::new("cfg-former");
-    let old = "mic_volume = 1\nfps = \"Fps30\"";
-    put(&dir, FORMER_FILE, old);
-    put(&dir, MAIN_FILE, BROKEN);
-    let (cfg, warning) = load_quietly(&dir);
-    assert_eq!((cfg.sound.mic.volume, cfg.video.fps), (1, FrameRate::Fps30));
-    assert!(warning.is_some() && names_with(&dir, ".bad.").len() == 1);
-    // From now on the new file counts, and the old one stays as it was.
-    put(&dir, MAIN_FILE, "sound.mic.volume = 2");
-    assert_eq!(load_quietly(&dir).0.sound.mic.volume, 2);
-    assert_eq!(text_of(&dir, FORMER_FILE), old);
-}
-
-#[test]
-fn old_settings_do_not_stand_in_for_locked_ones() {
-    let dir = TestDir::new("cfg-formerlock");
-    put(&dir, FORMER_FILE, "mic_volume = 1");
-    put(&dir, MAIN_FILE, "sound.mic.volume = 2");
-    let held = lock(&dir, MAIN_FILE);
-    let (cfg, warning) = load_quietly(&dir);
-    drop(held);
-    assert_eq!((cfg, warning.is_some()), (AppConfig::default(), true));
-    assert_eq!(load_quietly(&dir).0.sound.mic.volume, 2);
-}

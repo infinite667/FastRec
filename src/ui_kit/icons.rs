@@ -15,11 +15,8 @@ pub const BOLD_FAMILY: &str = "phosphor-bold";
 
 pub const HOME: &str = glyph::HOUSE;
 pub const CLIPS: &str = glyph::FILM_STRIP;
-pub const ALL_CLIPS: &str = glyph::SQUARES_FOUR;
 pub const FOLDER: &str = glyph::FOLDER_SIMPLE;
-pub const FOLDER_NEW: &str = glyph::FOLDER_SIMPLE_PLUS;
 pub const FOLDER_OPEN: &str = glyph::FOLDER_OPEN;
-pub const FOLDER_REMOVE: &str = glyph::FOLDER_SIMPLE_MINUS;
 pub const COPY: &str = glyph::COPY;
 pub const OPEN: &str = glyph::PLAY_CIRCLE;
 pub const GAMES: &str = glyph::GAME_CONTROLLER;
@@ -53,7 +50,6 @@ pub const EDIT: &str = glyph::PENCIL_SIMPLE;
 pub const TRIM: &str = glyph::SCISSORS;
 pub const AUDIO: &str = glyph::SPEAKER_HIGH;
 pub const MUTED: &str = glyph::SPEAKER_SLASH;
-pub const SPEED: &str = glyph::GAUGE;
 pub const MIC: &str = glyph::MICROPHONE;
 pub const EXPORT: &str = glyph::EXPORT;
 pub const COMPRESS: &str = glyph::FILE_ARCHIVE;
@@ -92,7 +88,6 @@ pub const ARROW: &str = bold::ARROW_UP_RIGHT;
 pub const LINE: &str = bold::LINE_SEGMENT;
 pub const SQUARE: &str = bold::SQUARE;
 pub const CIRCLE: &str = bold::CIRCLE;
-pub const POINTER: &str = glyph::CURSOR;
 /// The tools of the photo editor are all outlined, see `FAVORITE_OUTLINE`.
 pub const POINTER_LINE: &str = "line:\u{E1DC}";
 pub const PEN: &str = "line:\u{E3B4}";
@@ -102,7 +97,6 @@ pub const BLUR: &str = "line:\u{E210}";
 pub const ADJUST: &str = "line:\u{E434}";
 pub const NUMBER: &str = "line:\u{E2A2}";
 pub const IMAGE: &str = "line:\u{E2CA}";
-pub const EMOJI: &str = "line:\u{E436}";
 pub const PASTE: &str = glyph::CLIPBOARD;
 /// Something is seen, or not.
 pub const SHOWN: &str = glyph::EYE;

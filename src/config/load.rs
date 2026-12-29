@@ -3,7 +3,6 @@
 //! A damaged file is set aside and replaced. One that merely cannot be read
 //! right now is left alone, since it most likely holds good settings.
 
-use super::former::{from_former_json, from_former_toml, FORMER_FILE, FORMER_SPARE};
 use super::parse::{from_json, from_toml, Parsed};
 use super::save::{mark_unread, MAIN_FILE, RETRIES, RETRY_PAUSE, SPARE_FILE};
 use super::AppConfig;
@@ -23,7 +22,8 @@ impl AppConfig {
     }
 
     /// Whether a warning is waiting for the user.
-    pub fn last_load_failed() -> bool {
+    #[cfg(test)]
+    fn last_load_failed() -> bool {
         WARNING.get().is_some()
     }
 
@@ -69,49 +69,32 @@ enum Problem {
 
 type Reader = fn(&str) -> Result<Parsed, String>;
 
-/// Where settings may be, best first. The former ones only count when there
-/// are none of today, not when those are merely locked.
-const TODAY: [(&str, Reader); 2] = [(MAIN_FILE, from_toml), (SPARE_FILE, from_json)];
-const FORMER: [(&str, Reader); 2] = [(FORMER_FILE, from_former_toml), (FORMER_SPARE, from_former_json)];
+/// Where settings may be, best first.
+const FILES: [(&str, Reader); 2] = [(MAIN_FILE, from_toml), (SPARE_FILE, from_json)];
 
 fn load(dir: &Path, warning: &WarningSlot) -> AppConfig {
     let mut problems = Vec::new();
-    if let Some((_, cfg)) = first_usable(dir, TODAY, &mut problems) {
+    if let Some(cfg) = first_usable(dir, &mut problems) {
         mark_unread(dir, false);
         return cfg;
-    }
-    if !any_locked(&problems) {
-        if let Some((name, cfg)) = first_usable(dir, FORMER, &mut problems) {
-            crate::log::info(LOG, &format!("settings taken over from {name}"));
-            mark_unread(dir, false);
-            set_damaged_aside(dir, &problems, warning);
-            // If this fails, the next start simply does it all again.
-            let _ = cfg.save_to_dir(dir);
-            return cfg;
-        }
     }
     start_over(dir, &problems, warning)
 }
 
-/// The first file that can be used, with its name. Notes what was wrong with
-/// the ones before it.
-fn first_usable(
-    dir: &Path,
-    files: [(&'static str, Reader); 2],
-    problems: &mut Vec<(&'static str, Problem)>,
-) -> Option<(&'static str, AppConfig)> {
-    let before = problems.len();
-    for (name, parse) in files {
+/// The first file that can be used. Notes what was wrong with the ones before
+/// it.
+fn first_usable(dir: &Path, problems: &mut Vec<(&'static str, Problem)>) -> Option<AppConfig> {
+    for (name, parse) in FILES {
         match look_at(dir, name, parse) {
             Found::Settings(cfg) => {
-                for (bad, problem) in &problems[before..] {
+                for (bad, problem) in problems.iter() {
                     let what = match problem {
                         Problem::Damaged(reason) => format!("is damaged ({reason})"),
                         Problem::Locked(reason) => format!("could not be read ({reason})"),
                     };
                     crate::log::warn(LOG, &format!("{bad} {what}; settings taken from {name}"));
                 }
-                return Some((name, *cfg));
+                return Some(*cfg);
             }
             Found::Nothing => {}
             Found::Unusable(problem) => problems.push((name, problem)),

@@ -89,7 +89,6 @@ pub mod color {
     pub const RECORD: Color32 = Color32::from_rgb(226, 52, 60);
     pub const RECORD_HOVER: Color32 = Color32::from_rgb(240, 68, 76);
     pub const WARNING: Color32 = Color32::from_rgb(245, 166, 35);
-    pub const SUCCESS: Color32 = Color32::from_rgb(62, 207, 142);
     pub const FAVORITE: Color32 = Color32::from_rgb(255, 209, 102);
 
     /// Accent, used sparingly: switches that are on, ticks, small dots, the
