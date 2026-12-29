@@ -11,9 +11,10 @@ use super::plan::{self, Plan};
 use super::sound::{Sound, Stems};
 use super::source::{self, Info, Picker, Pixels, Source};
 use super::{CompressCodec, CompressOptions, CompressSource};
+use crate::codecs::{forget_notes, Pass};
 use crate::config::VideoCodec;
 use crate::remuxer::{add_stems, edit_mp4_lossless, ClipEditSpec};
-use crate::video_out::{attempts, Backend, Gpu, MediaFoundation, Rate, Settings, Tune, VideoOut};
+use crate::video_out::{attempts, careful_attempts, Backend, Gpu, MediaFoundation, Rate, Settings, Tune, VideoOut};
 
 const CANCELLED: &str = "Cancelled";
 /// Shortest stretch in seconds, as when trimming a clip.
@@ -68,6 +69,18 @@ struct Part {
     end: f64,
     /// Frames that will be encoded per second of it, on average.
     fps: f64,
+}
+
+/// What a first pass saw, for the second one, and at which size of the picture.
+struct Notes {
+    file: PathBuf,
+    of: Option<(u32, u32, u32)>,
+}
+
+impl Drop for Notes {
+    fn drop(&mut self) {
+        forget_notes(&self.file);
+    }
 }
 
 impl Job<'_> {
@@ -188,7 +201,9 @@ impl Job<'_> {
             }
         };
         let mut last = "No video encoder available".to_owned();
-        for (backend, codec) in attempts(wanted) {
+        // What takes the place of a clip has to be done soon, a copy to look good.
+        let list = if self.stays { attempts(wanted) } else { careful_attempts(wanted) };
+        for (backend, codec) in list {
             if self.force.backend.is_some_and(|b| backend < b) {
                 continue;
             }
@@ -232,12 +247,29 @@ impl Job<'_> {
             (plan::make_to_share(clip, options, sound, limit), limit)
         };
         let part = Part { start, end, fps: average_fps(info, start, end, plan.fps) };
+        // x264 meets the size with a quick look at everything first. SVT-AV1 gains
+        // next to nothing by it, so it aims a little lower instead.
+        let mut notes = Notes { file: self.out.with_extension(format!("{}.tmp.notes", std::process::id())), of: None };
+        let two = backend == Backend::Careful && codec == VideoCodec::H264;
+        let slow = matches!(backend, Backend::Careful | Backend::Software);
+        if backend == Backend::Careful && codec == VideoCodec::Av1 {
+            plan.video_bps = (f64::from(plan.video_bps) * 0.985) as u32;
+        }
         let mut best: Option<(Temp, f64)> = None;
         let mut grown = 0;
         for pass in 0..PASSES {
             let temp = Temp::new(self.out);
-            let span = if pass == 0 { (1, 94) } else { (94 + pass, 95 + pass) };
-            self.encode_once(info, &part, plan, backend, codec, gpu, &temp.0, span)?;
+            let mut span = if pass == 0 { (1, 94) } else { (94 + pass, 95 + pass) };
+            let size_now = (plan.width, plan.height, plan.fps);
+            if two && notes.of != Some(size_now) {
+                forget_notes(&notes.file);
+                let look = (span.0, span.0 + (span.1 - span.0) / 3);
+                self.encode_once(info, &part, plan, backend, codec, gpu, &temp.0, look, Pass::Look(&notes.file))?;
+                notes.of = Some(size_now);
+                span.0 = look.1;
+            }
+            let how = if two { Pass::Write(&notes.file) } else { Pass::Only };
+            self.encode_once(info, &part, plan, backend, codec, gpu, &temp.0, span, how)?;
             let size = fs::metadata(&temp.0).map_err(|e| format!("read result: {e}"))?.len() as f64;
             crate::log::info(
                 "transcode",
@@ -250,8 +282,8 @@ impl Job<'_> {
             // Too big must be redone; too small is tried again once, or
             // twice when far off (short clips of still pictures).
             let Some(bps) = plan::corrected(&plan, size, limit) else { break };
-            // The software encoder is slow: good enough will do.
-            if fits && backend == Backend::Software && size > plan.aim * 0.85 {
+            // These are slow: good enough will do.
+            if fits && slow && size > plan.aim * if backend == Backend::Careful { 0.92 } else { 0.85 } {
                 break;
             }
             if fits {
@@ -271,7 +303,7 @@ impl Job<'_> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn encode_once(&self, info: &Info, part: &Part, p: Plan, backend: Backend, codec: VideoCodec, gpu: Option<&Gpu>, to: &Path, span: (u32, u32)) -> Result<(), String> {
+    fn encode_once(&self, info: &Info, part: &Part, p: Plan, backend: Backend, codec: VideoCodec, gpu: Option<&Gpu>, to: &Path, span: (u32, u32), pass: Pass) -> Result<(), String> {
         let mut src = Source::open(self.src, info, gpu, part.start)?;
         // Frames and sound both count from the first frame that is kept.
         let from = ((part.start - 0.4 / f64::from(info.fps)) * 1e7) as i64;
@@ -288,7 +320,8 @@ impl Job<'_> {
         };
         let base = first.pts_100ns;
         let secs = (until - base).max(1) as f64 / 1e7;
-        let mut sound = if p.audio_bps > 0 { Sound::open(self.src, &info.sound, base, secs, self.stem_gains) } else { None };
+        let looks = matches!(pass, Pass::Look(_));
+        let mut sound = if p.audio_bps > 0 && !looks { Sound::open(self.src, &info.sound, base, secs, self.stem_gains) } else { None };
         let settings = Settings {
             width: p.width,
             height: p.height,
@@ -301,7 +334,7 @@ impl Job<'_> {
         };
         // Without a GPU device the software encoder takes frames from memory;
         // the others make their own device.
-        let mut out = VideoOut::open(to, settings, backend, gpu)?;
+        let mut out = VideoOut::open_pass(to, settings, backend, gpu, pass)?;
         let mut picker = Picker::new(info.fps, p.fps);
         let mut sound_secs = 0.0;
         let mut next = Some(first);

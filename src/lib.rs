@@ -5,6 +5,7 @@
 pub mod audio;
 pub mod auto_clip;
 pub mod capture;
+pub mod codecs;
 pub mod enhance;
 pub mod recorder;
 pub mod ring_buffer;

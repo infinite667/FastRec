@@ -2,7 +2,8 @@
 //! anything that renders video (give it D3D11 textures or BGRA pictures with
 //! their times, and 48 kHz stereo s16 sound).
 //!
-//! Three ways to encode, tried in this order: `nvenc` (NVIDIA's own interface,
+//! For copies of a size `careful` comes first (x264 and SVT-AV1 on the processor,
+//! see [`careful_attempts`]). Else three ways to encode, tried in this order: `nvenc` (NVIDIA's own interface,
 //! everything stays on the GPU), `mf` with the GPU maker's encoder (AMD, Intel,
 //! older NVIDIA) and `mf` with the Windows software encoder. `gpu` scales and
 //! converts. Every fallback is logged.
@@ -15,18 +16,19 @@
 //! let done = out.finish()?;
 //! ```
 
-use std::collections::VecDeque;
 use std::path::Path;
 
 use windows::Win32::Graphics::Direct3D11::ID3D11Texture2D;
 
+use crate::codecs::Pass;
 use crate::config::VideoCodec;
-use crate::remuxer::{AacEncoder, Mp4Writer, AAC_FRAME};
 
+mod careful;
 #[cfg(test)]
 mod checks;
 /// A crate of its own, so that it can be built for speed.
 pub use fastrec_picture as cpu;
+mod file;
 pub mod gpu;
 mod mf;
 mod nvenc;
@@ -39,6 +41,8 @@ pub use nvenc::Tune;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Backend {
+    /// x264 or SVT-AV1 on the processor: slow, and the best for its size.
+    Careful,
     /// NVIDIA's own encoder interface.
     Nvenc,
     /// The GPU maker's encoder through Media Foundation.
@@ -113,16 +117,13 @@ pub struct Done {
 enum Sink {
     Nvenc(Box<NvencSink>),
     Mf(mf::MfSink),
+    Careful(Box<careful::CarefulSink>),
 }
 
 struct NvencSink {
     enc: nvenc::Nvenc,
-    mp4: Mp4Writer,
+    file: file::File,
     packets: Vec<Packet>,
-    aac: Option<AacEncoder>,
-    /// AAC packets waiting for the video to catch up.
-    sound: VecDeque<Vec<u8>>,
-    fresh: Vec<Vec<u8>>,
     budget: Option<Budget>,
 }
 
@@ -203,17 +204,35 @@ pub fn attempts(codec: VideoCodec) -> Vec<(Backend, VideoCodec)> {
     v
 }
 
+/// The same for a copy that has to look its best at a size and may take a while.
+/// Where AV1 can't be made, H.264 comes next: that plays everywhere.
+pub fn careful_attempts(codec: VideoCodec) -> Vec<(Backend, VideoCodec)> {
+    let mut v = match codec {
+        VideoCodec::Av1 => vec![(Backend::Careful, VideoCodec::Av1), (Backend::Nvenc, VideoCodec::Av1), (Backend::Careful, VideoCodec::H264)],
+        VideoCodec::H264 => vec![(Backend::Careful, VideoCodec::H264)],
+        VideoCodec::Hevc => Vec::new(),
+    };
+    v.extend(attempts(if codec == VideoCodec::Av1 { VideoCodec::H264 } else { codec }));
+    v
+}
+
 impl VideoOut {
     /// Opens one particular encoder. Needs [`MediaFoundation`] on this thread.
     /// `gpu` must be given when textures of an existing device are pushed.
     pub fn open(path: &Path, settings: Settings, backend: Backend, gpu: Option<&Gpu>) -> Result<Self, String> {
+        Self::open_pass(path, settings, backend, gpu, Pass::Only)
+    }
+
+    /// The same for one of two passes, which only [`Backend::Careful`] makes. The
+    /// first one writes no video.
+    pub fn open_pass(path: &Path, settings: Settings, backend: Backend, gpu: Option<&Gpu>, pass: Pass) -> Result<Self, String> {
         let s = settings;
         if s.width < 16 || s.height < 16 || s.width % 2 + s.height % 2 != 0 || !(1.0..=1000.0).contains(&s.fps) {
             return Err(format!("cannot encode {}x{} at {}", s.width, s.height, s.fps));
         }
         let gpu = match gpu {
             Some(g) => Some(g.clone()),
-            None if backend == Backend::Software => None,
+            None if matches!(backend, Backend::Software | Backend::Careful) => None,
             None => Gpu::new().map_err(|e| crate::log::warn("video_out", &format!("no GPU: {e}"))).ok(),
         };
         let sink = if backend == Backend::Nvenc {
@@ -224,26 +243,15 @@ impl VideoOut {
                 Rate::Bitrate(bps) => Budget::new(bps, s.fps, s.secs, enc.depth()),
                 Rate::Quality(_) => None,
             };
-            let frames = (s.secs * s.fps).ceil() as u64 + 8;
-            let packets = if s.audio_bps > 0 { (s.secs * 48_000.0) as u64 / AAC_FRAME + 4 } else { 0 };
-            let mut mp4 = Mp4Writer::create(path, s.codec, s.width, s.height, frames, packets)?;
-            mp4.set_header(&enc.header()?);
-            let aac = match s.audio_bps {
-                0 => None,
-                bps => Some(AacEncoder::new(bps / 8).ok_or("no AAC encoder")?),
-            };
-            if let Some(a) = &aac {
-                mp4.set_audio_config(&a.config);
-            }
+            let file = file::File::create(path, &s, &enc.header()?)?;
             Sink::Nvenc(Box::new(NvencSink {
                 enc,
-                mp4,
+                file,
                 packets: Vec::new(),
-                aac,
-                sound: VecDeque::new(),
-                fresh: Vec::new(),
                 budget,
             }))
+        } else if backend == Backend::Careful {
+            Sink::Careful(Box::new(careful::CarefulSink::open(path, &s, pass)?))
         } else {
             Sink::Mf(mf::MfSink::open(path, &s, backend == Backend::Hardware, gpu.as_ref())?)
         };
@@ -298,6 +306,11 @@ impl VideoOut {
                 self.converter.draw(gpu, tex, slice, pic, &dst, out)?;
                 m.write_nv12(&gpu.read_nv12(&dst, out.0, out.1)?, pts_100ns, frame)
             }
+            Sink::Careful(c) => {
+                let dst = gpu.nv12_texture(out.0, out.1)?;
+                self.converter.draw(gpu, tex, slice, pic, &dst, out)?;
+                c.write_nv12(&gpu.read_nv12(&dst, out.0, out.1)?, out.0 as usize, pts_100ns)
+            }
         }
     }
 
@@ -330,23 +343,30 @@ impl VideoOut {
         };
         let (ow, oh) = (self.settings.width as usize, self.settings.height as usize);
         let frame = self.frame_100ns();
-        let Sink::Mf(m) = &mut self.sink else { return Err("no GPU".to_owned()) };
-        if (w, h, stride) == (ow, oh, ow) {
-            return m.write_nv12(&src[..(ow * oh * 3 / 2).min(src.len())], pts_100ns, frame);
+        let mut scaled = Vec::new();
+        let ready = if (w, h, stride) == (ow, oh, ow) {
+            &src[..(ow * oh * 3 / 2).min(src.len())]
+        } else {
+            scaled.resize(ow * oh * 3 / 2, 0);
+            cpu::resize_nv12(&cpu::Picture { bytes: src, stride, rows: h, size: (w, h) }, (ow, oh), &mut scaled);
+            &scaled
+        };
+        match &mut self.sink {
+            Sink::Mf(m) => m.write_nv12(ready, pts_100ns, frame),
+            Sink::Careful(c) => c.write_nv12(ready, ow, pts_100ns),
+            Sink::Nvenc(_) => Err("no GPU".to_owned()),
         }
-        let mut scaled = vec![0; ow * oh * 3 / 2];
-        cpu::resize_nv12(&cpu::Picture { bytes: src, stride, rows: h, size: (w, h) }, (ow, oh), &mut scaled);
-        m.write_nv12(&scaled, pts_100ns, frame)
     }
 
     /// Adds sound: 48 kHz stereo s16, following what was pushed before.
     pub fn push_audio(&mut self, pcm: &[u8]) -> Result<(), String> {
         match &mut self.sink {
             Sink::Nvenc(n) => {
-                if let Some(a) = &mut n.aac {
-                    a.push(pcm, &mut n.fresh);
-                    n.queue_sound();
-                }
+                n.file.push_audio(pcm);
+                Ok(())
+            }
+            Sink::Careful(c) => {
+                c.push_audio(pcm);
                 Ok(())
             }
             Sink::Mf(m) => m.push_audio(pcm),
@@ -362,39 +382,25 @@ impl VideoOut {
         let bytes = match self.sink {
             Sink::Nvenc(mut n) => {
                 n.enc.finish(&mut n.packets)?;
-                if let Some(a) = &mut n.aac {
-                    a.finish(&mut n.fresh);
-                }
-                n.queue_sound();
                 n.write_ready()?;
-                while let Some(p) = n.sound.pop_front() {
-                    n.mp4.write_audio(&p)?;
-                }
-                n.mp4.finish(last)?
+                n.file.finish(last)?
             }
             Sink::Mf(ref mut m) => m.finish()?,
+            Sink::Careful(c) => c.finish(last)?,
         };
         Ok(Done { bytes, frames: self.frames })
     }
 }
 
 impl NvencSink {
-    fn queue_sound(&mut self) {
-        self.sound.extend(self.fresh.drain(..));
-    }
-
-    /// Writes finished frames, each with the sound that belongs before it.
+    /// Writes finished frames, and steers the size by them.
     fn write_ready(&mut self) -> Result<(), String> {
         let mut inside = (self.enc.depth() + self.packets.len()) as f64;
         let mut rate = None;
         for p in self.packets.drain(..) {
-            while self.mp4.audio_secs() <= p.pts_100ns as f64 / 1e7 {
-                let Some(a) = self.sound.pop_front() else { break };
-                self.mp4.write_audio(&a)?;
-            }
             inside -= 1.0;
             rate = self.budget.as_mut().and_then(|b| b.frame(p.data.len(), inside)).or(rate);
-            self.mp4.write_video(&p.data, p.pts_100ns, p.key)?;
+            self.file.write(&p)?;
         }
         if let Some(bps) = rate {
             self.enc.set_bitrate(bps)?;
