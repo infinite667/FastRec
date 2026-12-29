@@ -21,6 +21,8 @@ pub(super) static TEXTS: &[(&str, &str, &str)] = &[
     ("It works everywhere: in games, in a call, on the desktop.", "Sie geht überall: im Spiel, im Anruf, auf dem Desktop.", "Δουλεύει παντού: σε παιχνίδια, σε κλήσεις, στην επιφάνεια εργασίας."),
     ("Purple, black and white", "Lila, Schwarz und Weiß", "Μωβ, μαύρο και άσπρο"),
     ("FastRec and its icon have new colors.", "FastRec und sein Symbol haben neue Farben.", "Το FastRec και το εικονίδιό του έχουν νέα χρώματα."),
+    ("Compressed clips always play", "Komprimierte Clips laufen immer", "Τα συμπιεσμένα κλιπ παίζουν πάντα"),
+    ("They no longer need an extension from the Microsoft Store.", "Sie brauchen keine Erweiterung aus dem Microsoft Store mehr.", "Δεν χρειάζονται πια επέκταση από το Microsoft Store."),
     ("Lighter on your PC", "Leichter für deinen PC", "Πιο ελαφρύ για τον υπολογιστή σου"),
     ("Needs less memory and does less while nothing moves on the screen.", "Braucht weniger Speicher und tut weniger, solange sich auf dem Bildschirm nichts bewegt.", "Χρειάζεται λιγότερη μνήμη και κάνει λιγότερα όσο τίποτα δεν κινείται στην οθόνη."),
     ("Clips of 20 MB", "Clips mit 20 MB", "Κλιπ των 20 MB"),

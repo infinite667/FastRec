@@ -149,6 +149,18 @@ fn out_path(source: &Path, clips_folder: &Path, layout: Layout) -> PathBuf {
     source.with_file_name(name)
 }
 
+/// The same format as the clip, so it plays wherever that does. Very wide
+/// pictures do not fit into H.264: they become HEVC, or smaller where Windows
+/// can't play that.
+fn format_for(clip: &str, longest_side: u32, plays_hevc: bool) -> VideoCodec {
+    match clip {
+        "AV1" => VideoCodec::Av1,
+        "H.264" if longest_side <= 4096 => VideoCodec::H264,
+        _ if plays_hevc => VideoCodec::Hevc,
+        _ => VideoCodec::H264,
+    }
+}
+
 fn start(ctx: &egui::Context, e: &Editor, library: &LibrarySettings) -> SaveJob {
     let (progress, cancel) = (Arc::new(AtomicU32::new(0)), Arc::new(AtomicBool::new(false)));
     let (tx, rx) = mpsc::channel();
@@ -158,14 +170,8 @@ fn start(ctx: &egui::Context, e: &Editor, library: &LibrarySettings) -> SaveJob 
     let job = SaveJob { progress: progress.clone(), cancel: cancel.clone(), rx, out: out.clone() };
     let add = Request::AddEdited { path: out.to_string_lossy().into_owned(), source_id: e.clip.id, title };
     let (project, ctx) = (e.h.now().clone(), ctx.clone());
-    // The same format as the clip, so it plays wherever that does. Very wide
-    // pictures do not fit into H.264.
     let (w, h) = project.canvas();
-    let codec = match e.clip.codec.as_str() {
-        "H.264" if w.max(h) <= 4096 => VideoCodec::H264,
-        "AV1" => VideoCodec::Av1,
-        _ => VideoCodec::Hevc,
-    };
+    let codec = format_for(&e.clip.codec, w.max(h), fastrec::capture::plays_hevc());
     let o = Options { codec, quality: QUALITY, ..Options::default() };
     std::thread::spawn(move || {
         // Games come first.
@@ -196,6 +202,16 @@ pub(super) fn save(ctx: &egui::Context, e: &mut Editor, state: &mut FastRecUiSta
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_edit_plays_on_this_pc() {
+        assert_eq!(format_for("H.264", 1920, true), VideoCodec::H264);
+        assert_eq!(format_for("H.264", 5120, true), VideoCodec::Hevc);
+        assert_eq!(format_for("H.264", 5120, false), VideoCodec::H264);
+        assert_eq!(format_for("HEVC", 1920, true), VideoCodec::Hevc);
+        assert_eq!(format_for("HEVC", 1920, false), VideoCodec::H264, "also when only the file of a project is known");
+        assert_eq!(format_for("AV1", 1920, false), VideoCodec::Av1);
+    }
 
     #[test]
     fn videos_of_pictures_do_not_go_among_the_screenshots() {
