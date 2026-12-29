@@ -17,9 +17,11 @@ const HEIGHTS: [u32; 8] = [2160, 1440, 1080, 900, 720, 540, 480, 360];
 /// Frame rates tried when the rate is automatic.
 const RATES: [u32; 5] = [120, 60, 30, 24, 15];
 const MIN_VIDEO_BPS: f64 = 60_000.0;
-/// Constant qualities that score 95 of 100 (VMAF) on fast games in 1080p.
-const AV1_KEEPS: u8 = 32;
-const H264_KEEPS: u8 = 24;
+/// What scores 95 of 100 (VMAF) in 1080p, measured on Valorant and League: the
+/// constant quality and the bitrate it takes, at 30 and at 60 frames a second.
+const AV1_KEEPS: [(f64, f64); 2] = [(45.0, 1.8e6), (36.0, 4.5e6)];
+const H264_KEEPS: [(f64, f64); 2] = [(27.0, 3.0e6), (22.0, 5.8e6)];
+const QUICK_KEEPS: [(f64, f64); 2] = [(23.0, 5.3e6), (23.0, 8.0e6)];
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Plan {
@@ -210,22 +212,24 @@ pub(super) fn make_kept(s: CompressSource, o: CompressOptions, has_audio: bool, 
     let (width, height) = scaled(&s, o.height, o.codec);
     let fps = if o.fps > 0 { o.fps.min(s.fps) } else { s.fps }.clamp(1, 480);
     // A little less where the pixels are too small to see them one by one.
-    let fine = u8::from(width.min(height) > 1080);
-    let (crf, full) = match (o.codec, careful) {
-        (CompressCodec::Av1, true) => (AV1_KEEPS + 3 * fine, 3.0e6),
-        (_, true) => (H264_KEEPS + 2 * fine, 5.0e6),
-        _ => (23 + 2 * fine, 8.0e6),
+    let fine = width.min(height) > 1080;
+    let ([(crf_30, bps_30), (crf_60, bps_60)], less) = match (o.codec, careful) {
+        (CompressCodec::Av1, true) => (AV1_KEEPS, 3.0),
+        (_, true) => (H264_KEEPS, 2.0),
+        _ => (QUICK_KEEPS, 2.0),
     };
+    let doubled = (f64::from(fps) / 30.0).log2();
+    let crf = crf_30 + (crf_60 - crf_30) * doubled.clamp(0.0, 1.0) + if fine { less } else { 0.0 };
     let audio_bps = if has_audio { 192_000 } else { 0 };
     let other = other_bytes(secs, fps, audio_bps);
     let pixels = f64::from(width) * f64::from(height) / (1920.0 * 1080.0);
-    let guess = full * pixels.powf(0.75) * (f64::from(fps) / 60.0).powf(0.6);
+    let guess = bps_30 * (bps_60 / bps_30).powf(doubled) * pixels.powf(0.75);
     let own = match s.bytes {
         0 => f64::MAX,
         b => b as f64 * (secs / f64::from(s.full_secs.max(0.3))).min(1.0),
     };
     let video = guess.min(((own - other) * 8.0 / secs).max(MIN_VIDEO_BPS));
-    Plan { width, height, fps, video_bps: video as u32, crf: Some(crf), audio_bps, aim: video * secs / 8.0 + other, quality: 1.0 }
+    Plan { width, height, fps, video_bps: video as u32, crf: Some(crf.round() as u8), audio_bps, aim: video * secs / 8.0 + other, quality: 1.0 }
 }
 
 /// Whether a clip has hardly more bytes than [`make_full_size`] would give it,
@@ -345,7 +349,8 @@ mod tests {
         let c = clip(1920, 1080, 60, 120.0, 23.0);
         let kept = |codec, c| make_kept(c, CompressOptions { codec, ..auto(KEEP) }, true, true);
         let (av1, h264) = (kept(CompressCodec::Av1, c), kept(CompressCodec::H264, c));
-        assert_eq!((av1.width, av1.height, av1.fps, av1.crf), (1920, 1080, 60, Some(AV1_KEEPS)));
+        assert_eq!((av1.width, av1.height, av1.fps, av1.crf), (1920, 1080, 60, Some(36)));
+        assert_eq!(kept(CompressCodec::Av1, clip(1920, 1080, 30, 120.0, 23.0)).crf, Some(45));
         assert!(av1.aim < h264.aim && h264.aim < c.bytes as f64);
         // From 1440p on a little less is not seen.
         assert!(kept(CompressCodec::Av1, clip(2560, 1440, 60, 60.0, 40.0)).crf > av1.crf);
