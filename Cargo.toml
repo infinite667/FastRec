@@ -180,12 +180,6 @@ opt-level = 3
 [profile.release.package.rten-vecmath]
 opt-level = 3
 
-[profile.release.package.zune-core]
-opt-level = 3
-
-[profile.release.package.zune-jpeg]
-opt-level = 3
-
 [workspace]
 members = ["crates/easyfft", "crates/picture"]
 
