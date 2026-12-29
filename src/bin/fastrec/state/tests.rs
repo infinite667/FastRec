@@ -4,12 +4,12 @@
 use std::thread;
 use fastrec::config::{AppConfig, Hotkey};
 use fastrec::library::Mark;
-use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
 use fastrec::ipc::{ClipChange, Reply};
 
-use super::jobs::{Muting, Order, RunningExport, Starter};
+use super::jobs::{Order, Progress, RunningExport, Starter};
 use super::recorder::{empty_snapshot, Answer, Outgoing, Pace, RecorderLink};
 use super::*;
 
@@ -571,7 +571,7 @@ fn the_pace_follows_the_table() {
         repaint_ms,
     };
     assert_eq!(state.pace(false), pace(1.0, 1000));
-    state.waiting.compress = Some(Arc::default());
+    state.waiting.compress = Some(Progress::default());
     assert_eq!(state.pace(false), pace(0.25, 1000));
     state.snapshot.recording.on = true;
     assert_eq!(state.pace(false), pace(0.25, 150));
@@ -631,14 +631,17 @@ fn muted_tracks_beyond_the_count_are_left_out() {
     assert_eq!((state.viewer.db_of(0), state.viewer.db_of(1)), (6.0, 0.0));
     state.viewer.clear_sound();
     assert!(!state.viewer.sound_is_edited());
+}
 
-    assert_eq!(Muting::plan(1, vec![(0, 2.0)]), Muting::Gains(vec![(0, 2.0)]));
-    assert_eq!(Muting::plan(0, vec![]), Muting::Nothing);
-    assert_eq!(Muting::plan(1, vec![(0, 0.0)]), Muting::CutFirst);
-    assert_eq!(
-        Muting::plan(2, vec![(0, 0.0)]),
-        Muting::Gains(vec![(0, 0.0)])
-    );
+#[test]
+fn an_edited_clip_is_made_first_and_then_compressed() {
+    let (edit, compress) = (Arc::new(AtomicU32::new(50)), Arc::new(AtomicU32::new(0)));
+    let both = Progress { edit: Some(edit.clone()), compress: compress.clone() };
+    assert_eq!(both.percent(), 25);
+    edit.store(100, Relaxed);
+    compress.store(40, Relaxed);
+    assert_eq!(both.percent(), 70);
+    assert_eq!(Progress { edit: None, compress }.percent(), 40);
 }
 
 fn running_export(state: &mut FastRecUiState) -> Sender<Result<Kept, String>> {
@@ -648,7 +651,7 @@ fn running_export(state: &mut FastRecUiState) -> Sender<Result<Kept, String>> {
         result,
         order: Order { clip_id: 1, key: "a".into(), less: false, ask: true },
     });
-    state.waiting.compress = Some(Arc::default());
+    state.waiting.compress = Some(Progress::default());
     tx
 }
 

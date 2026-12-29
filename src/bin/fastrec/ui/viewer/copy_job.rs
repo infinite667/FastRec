@@ -3,9 +3,9 @@
 //! The clip itself is only read, never replaced.
 
 use crate::state::{Keep, Kept};
-use fastrec::editor::outro::{self, length_without};
+use fastrec::editor::outro;
 use fastrec::editor::render::Options;
-use fastrec::remuxer::{edit_mp4_with_segments, kept_bookmarks, ClipEditSpec};
+use fastrec::remuxer::{kept_bookmarks, ClipEditSpec};
 use std::ffi::OsStr;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
@@ -29,21 +29,12 @@ pub(super) struct CopyJob {
 
 impl CopyJob {
     /// Cuts the clip, puts the outro behind it and files it. Slow.
-    pub(super) fn make(mut self, mut keep: Keep, o: Options, progress: &AtomicU32, cancel: &AtomicBool) -> Result<Kept, String> {
-        // One that was edited before has an outro already.
-        let end = length_without(&self.src, f64::from(self.secs)) as f32;
-        if self.range.0 + 0.2 < end {
-            self.range.1 = self.range.1.min(end);
-        }
+    pub(super) fn make(self, mut keep: Keep, o: Options, progress: &AtomicU32, cancel: &AtomicBool) -> Result<Kept, String> {
         let (marks, mut kept) = (std::mem::take(&mut keep.marks), None);
         let write = |src: &Path, dst: &Path, spec: &ClipEditSpec| {
-            let cut = dst.with_extension(format!("cut{PART}"));
-            let done = edit_mp4_with_segments(src, &cut, spec).and_then(|(_, pieces)| {
-                keep.marks = kept_bookmarks(&pieces, &marks);
-                outro::add(&cut, dst, o, progress, cancel)
-            });
-            let _ = std::fs::remove_file(&cut);
-            done
+            let pieces = outro::edit(src, self.secs, dst, spec, o, progress, cancel)?;
+            keep.marks = kept_bookmarks(&pieces, &marks);
+            Ok(())
         };
         self.run(write, |file| {
             kept = Some(PathBuf::from(file));

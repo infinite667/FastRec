@@ -3,7 +3,7 @@
 use crate::ui::pages::settings::{OpenApps, TypedGame};
 use fastrec::config::Hotkey;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU32};
+use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
@@ -151,8 +151,7 @@ pub struct RenameDialog {
 pub struct Waiting {
     /// (copied, failed)
     pub export: Option<Receiver<(usize, usize)>>,
-    /// Percent of a running compress job.
-    pub compress: Option<Arc<AtomicU32>>,
+    pub compress: Option<super::jobs::Progress>,
     /// Whether the original goes now that there is a compressed one.
     pub ask_original: Option<super::AskOriginal>,
 }

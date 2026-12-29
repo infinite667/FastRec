@@ -26,6 +26,7 @@ mod window_buttons;
 
 #[cfg(any(debug_assertions, feature = "dev", test))]
 pub(crate) use modals::hold_zoom_notice;
+pub(crate) use editor::options_for as edit_options;
 pub(crate) use style::install_style;
 pub(crate) use viewer::compress::{
     saved_options as compress_options, size_now_mb, SIZES as COMPRESS_SIZES,

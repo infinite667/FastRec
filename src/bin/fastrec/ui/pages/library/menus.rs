@@ -69,8 +69,11 @@ pub(in crate::ui) fn copy_clip(state: &mut FastRecUiState, clip: &ClipRecord, no
 /// False when the clip is small enough as it is, or is to be copied whole.
 pub(in crate::ui) fn copy_that_fits(state: &mut FastRecUiState, clip: &ClipRecord, trim: Option<(f32, f32)>, now_secs: f64) -> bool {
     let sharing = &state.snapshot.config.sharing;
-    let secs = trim.map_or(clip.secs, |(from, to)| to - from);
-    if !sharing.fit_copies || crate::ui::size_now_mb(clip, secs) < f64::from(sharing.mb) {
+    let secs = trim.map_or(clip.secs, |(from, to)| to - from).max(0.1);
+    // An edited one gets the outro.
+    let outro = if trim.is_some() { fastrec::editor::outro::SECS / f64::from(secs) } else { 0.0 };
+    let now_mb = crate::ui::size_now_mb(clip, secs) * (1.0 + outro);
+    if !sharing.fit_copies || now_mb < f64::from(sharing.mb) {
         return false;
     }
     let options = crate::ui::compress_options(state, sharing.mb);

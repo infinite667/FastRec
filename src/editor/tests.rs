@@ -784,6 +784,12 @@ fn an_edit_ends_with_the_outro() {
         // The dot of the big F while it flashes.
         let dot = at(2.0, 0.5 + 70.0 / if w > h { 1920.0 } else { 1080.0 }, 0.5 + 38.0 / if w > h { 1080.0 } else { 1920.0 });
         assert!(dot[..3].iter().all(|c| *c > 200), "{dot:?}");
+        // Edited once more it still has one, and its time is right.
+        let (again, spec) = (dir.join("again.mp4"), crate::remuxer::ClipEditSpec { end_secs: 3.0, ..Default::default() });
+        let pieces = super::outro::edit(&out, whole as f32, &again, &spec, o, &AtomicU32::new(0), &AtomicBool::new(false)).unwrap();
+        assert!(pieces.len() == 1 && (pieces[0].1 - 1.0).abs() < 0.1, "{pieces:?}");
+        let secs = f64::from(crate::transcoder::source::probe(&again, 0.0).unwrap().secs);
+        assert!((secs - whole).abs() < 0.15, "{secs} and {whole}");
     }
 }
 

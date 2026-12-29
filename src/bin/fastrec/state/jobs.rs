@@ -7,9 +7,11 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use fastrec::editor::outro;
+use fastrec::editor::render::Options;
 use fastrec::ipc::ClipChange;
 use fastrec::library::{ClipRecord, Made};
-use fastrec::remuxer::ClipEditSpec;
+use fastrec::remuxer::{kept_bookmarks, ClipEditSpec};
 use fastrec::transcoder::CompressOptions;
 use fastrec::updater::ReleaseInfo;
 
@@ -240,22 +242,27 @@ pub(super) struct ExportJobs {
     made: Option<MadeBefore>,
 }
 
-/// How the muted tracks get out of the result.
-#[derive(Debug, PartialEq)]
-pub(super) enum Muting {
-    Nothing,
-    Gains(Vec<(usize, f32)>),
-    /// The encoder cannot drop the only track, so a lossless cut does it first.
-    CutFirst,
+/// What was changed about a clip in the viewer. Then it is an edited one, with
+/// the outro at its end.
+pub(super) struct Changes {
+    range: (f32, f32),
+    volumes: Vec<(usize, f32)>,
+    options: Options,
+    progress: Arc<AtomicU32>,
 }
 
-impl Muting {
-    pub(super) fn plan(track_count: usize, gains: Vec<(usize, f32)>) -> Self {
-        match (track_count, gains.is_empty()) {
-            (_, true) => Self::Nothing,
-            (1, false) if gains.iter().all(|(_, gain)| *gain == 0.0) => Self::CutFirst,
-            _ => Self::Gains(gains),
-        }
+/// How far a compress job is.
+#[derive(Default)]
+pub struct Progress {
+    pub(super) edit: Option<Arc<AtomicU32>>,
+    pub(super) compress: Arc<AtomicU32>,
+}
+
+impl Progress {
+    pub fn percent(&self) -> u32 {
+        let of = |p: &AtomicU32| p.load(Ordering::Acquire).min(100);
+        let small = of(&self.compress);
+        self.edit.as_ref().map_or(small, |e| (of(e) + small) / 2)
     }
 }
 
@@ -266,78 +273,56 @@ struct CompressJob {
     clip_id: i64,
     duration_secs: f32,
     options: CompressOptions,
-    trim: Option<(f32, f32)>,
-    muting: Muting,
+    changes: Option<Changes>,
     keep: Keep,
     progress: Arc<AtomicU32>,
     cancel: Arc<AtomicBool>,
 }
 
 impl CompressJob {
-    fn run(&self) -> Result<Kept, String> {
+    fn run(mut self) -> Result<Kept, String> {
         let out = fastrec::transcoder::compress_path(&self.title, self.clip_id, self.options);
-        let (path, _) = match &self.muting {
-            Muting::Nothing => self.encode(&self.source, &out, self.trim, self.duration_secs, None),
-            Muting::Gains(gains) => self.encode(
-                &self.source,
-                &out,
-                self.trim,
-                self.duration_secs,
-                Some(gains),
-            ),
-            Muting::CutFirst => {
-                let cut = out.with_extension("cut.mp4");
-                let result = self
-                    .cut_silent(&cut)
-                    .and_then(|secs| self.encode(&cut, &out, None, secs, None));
+        let path = match self.changes.take() {
+            None => self.encode(&self.source, &out, self.duration_secs)?,
+            Some(changes) => {
+                let edited = out.with_extension("edit.mp4");
+                let result = self.edit(&edited, &changes).and_then(|secs| self.encode(&edited, &out, secs));
                 // Also after an error; it may never have been written.
-                let _ = std::fs::remove_file(&cut);
-                result
+                let _ = std::fs::remove_file(&edited);
+                result?
             }
-        }?;
+        };
+        Ok(self.keep.file(&path, true))
+    }
+
+    /// The smaller file of a whole one.
+    fn encode(&self, source: &Path, out: &Path, secs: f32) -> Result<PathBuf, String> {
+        let (path, _) =
+            fastrec::transcoder::compress(source, out, self.options, None, secs, &self.progress, &self.cancel, None)?;
         // After "Stop" the clipboard of the user is none of our business.
         if self.cancel.load(Ordering::Relaxed) {
             return Err("Cancelled".to_owned());
         }
-        if self.trim.is_none() {
-            fastrec::editor::outro::carry(&self.source, &path);
-        }
-        Ok(self.keep.file(&path, true))
+        outro::carry(source, &path);
+        Ok(path)
     }
 
-    fn encode(
-        &self,
-        source: &Path,
-        out: &Path,
-        trim: Option<(f32, f32)>,
-        duration_secs: f32,
-        gains: Option<&[(usize, f32)]>,
-    ) -> Result<(PathBuf, u64), String> {
-        fastrec::transcoder::compress(
-            source,
-            out,
-            self.options,
-            trim,
-            duration_secs,
-            &self.progress,
-            &self.cancel,
-            gains,
-        )
-    }
-
-    /// Writes the trimmed clip without its only sound track; gives its length.
-    fn cut_silent(&self, cut: &Path) -> Result<f32, String> {
-        let (start_secs, end_secs) = self.trim.unwrap_or((0.0, self.duration_secs.max(0.1)));
+    /// Writes the edited clip in full quality; gives its length.
+    fn edit(&mut self, to: &Path, c: &Changes) -> Result<f32, String> {
+        let muted: Vec<usize> = c.volumes.iter().filter(|v| v.1 == 0.0).map(|v| v.0).collect();
         let spec = ClipEditSpec {
-            start_secs,
-            end_secs,
-            cut_ranges: &[],
-            muted_audio_tracks: &[0],
-            audio_mute_ranges: &[],
-            track_volumes: &[],
-            cancel: Some(&self.cancel),
+            start_secs: c.range.0,
+            end_secs: c.range.1,
+            muted_audio_tracks: &muted,
+            track_volumes: &c.volumes,
+            ..ClipEditSpec::default()
         };
-        fastrec::remuxer::edit_mp4_lossless(&self.source, cut, &spec).map(|made| made.duration_secs)
+        let pieces =
+            outro::edit(&self.source, self.duration_secs, to, &spec, c.options, &c.progress, &self.cancel).map_err(|e| {
+                if self.cancel.load(Ordering::Relaxed) { "Cancelled".to_owned() } else { e }
+            })?;
+        self.keep.marks = kept_bookmarks(&pieces, &self.keep.marks);
+        Ok(pieces.iter().map(|(from, to)| to - from).sum::<f32>() + outro::SECS as f32)
     }
 }
 
@@ -354,37 +339,43 @@ impl FastRecUiState {
             self.show_banner("Already compressing a clip", now_secs);
             return;
         }
-        let muting = self.muting_for(clip.id);
+        let volumes = self.volumes_for(clip.id);
         let order = Order {
             clip_id: clip.id,
-            key: format!("{} {} {o:?} {trim_range:?} {muting:?}", clip.id, clip.bytes),
-            less: trim_range.is_some() || muting != Muting::Nothing,
+            key: format!("{} {} {o:?} {trim_range:?} {volumes:?}", clip.id, clip.bytes),
+            less: trim_range.is_some() || !volumes.is_empty(),
             ask,
         };
         if let Some(kept) = self.made_before(&order.key) {
             self.tell_compressed(kept, order, now_secs);
             return;
         }
+        let changes = order.less.then(|| Changes {
+            range: trim_range.unwrap_or((0.0, clip.secs.max(0.1))),
+            volumes,
+            options: crate::ui::edit_options(&clip.codec, clip.width.max(clip.height)),
+            progress: Arc::default(),
+        });
         let job = CompressJob {
             source: PathBuf::from(&clip.file),
             title: clip.title.clone(),
             clip_id: clip.id,
             duration_secs: clip.secs,
             options: o,
-            trim: trim_range,
-            muting,
+            changes,
             keep: Keep {
                 made: Made::Compressed,
                 clips_root: PathBuf::from(&self.snapshot.config.library.folder),
                 source_id: clip.id,
                 title: clip.title.clone(),
                 note: format!("{}MB", o.max_mb),
-                marks: Vec::new(),
+                marks: clip.marks.clone(),
             },
             progress: Arc::default(),
             cancel: Arc::default(),
         };
-        self.waiting.compress = Some(job.progress.clone());
+        let edit = job.changes.as_ref().map(|c| c.progress.clone());
+        self.waiting.compress = Some(Progress { edit, compress: job.progress.clone() });
         let cancel = job.cancel.clone();
         let (tx, result) = channel();
         let (waker, previous) = (self.waker.clone(), self.export.last_thread.take());
@@ -399,13 +390,13 @@ impl FastRecUiState {
         self.export.running = Some(RunningExport { cancel, result, order });
     }
 
-    /// Muting is chosen in the viewer, so it only counts for the clip in there.
-    fn muting_for(&mut self, clip_id: i64) -> Muting {
+    /// Volumes are chosen in the viewer, so they only count for the clip in there.
+    fn volumes_for(&mut self, clip_id: i64) -> Vec<(usize, f32)> {
         if self.viewer.clip != Some(clip_id) {
-            return Muting::Nothing;
+            return Vec::new();
         }
         let track_count = self.audio_tracks_cached(clip_id).len();
-        Muting::plan(track_count, self.active_stem_gains_vec(track_count))
+        self.active_stem_gains_vec(track_count)
     }
 
     /// The same as was made before and is still in the library, on the

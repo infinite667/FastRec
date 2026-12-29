@@ -11,7 +11,7 @@ use super::canvas::{Canvas, Drawn};
 use super::media::sound_streams;
 use super::model::{Edges, Media, Project};
 use super::render::{render, Feed, Options};
-use crate::remuxer::add_stems;
+use crate::remuxer::{add_stems, edit_mp4_with_segments, ClipEditSpec};
 use crate::transcoder::{sound::{Sound, Stems}, source};
 use crate::video_out::{Gpu, MediaFoundation, VideoOut};
 
@@ -135,18 +135,49 @@ pub fn length_without(path: &Path, secs: f64) -> f64 {
     if secs > SECS + 0.2 && has_outro(path) { secs - SECS } else { secs }
 }
 
+/// Where a cut up to `end` stops in a clip that may have an outro, and whether
+/// all of that stays. Never a piece of it.
+pub fn end_of_cut(path: &Path, secs: f32, end: f32) -> (f32, bool) {
+    let without = length_without(path, f64::from(secs)) as f32;
+    let has = without < secs;
+    if has && end >= secs - 0.1 { (end, true) } else { (end.min(without), false) }
+}
+
+/// Writes an edited copy of a clip that is `secs` long, with one outro at its
+/// end. Gives the pieces of the clip that are in it. Slow.
+pub fn edit(
+    clip: &Path, secs: f32, out: &Path, spec: &ClipEditSpec, o: Options, progress: &AtomicU32, cancel: &AtomicBool,
+) -> Result<Vec<(f32, f32)>, String> {
+    let without = length_without(clip, f64::from(secs)) as f32;
+    // Someone may want nothing but the old outro.
+    let end_secs = if spec.start_secs + 0.2 < without { spec.end_secs.min(without) } else { spec.end_secs };
+    let cut = PathBuf::from(format!("{}.cut.mp4", out.display()));
+    let done = edit_mp4_with_segments(clip, &cut, &ClipEditSpec { end_secs, cancel: Some(cancel), ..spec.clone() })
+        .and_then(|(_, pieces)| add(&cut, out, o, progress, cancel).map(|()| pieces));
+    let _ = std::fs::remove_file(&cut);
+    done
+}
+
 /// A file made of all of another one ends as that does.
 pub fn carry(from: &Path, to: &Path) {
-    if has_outro(from) && !has_outro(to) {
-        if let Err(e) = mark(to) {
-            crate::log::warn("editor", &format!("outro not noted: {e}"));
-        }
+    if has_outro(from) {
+        note(to);
+    }
+}
+
+/// `mark` for a finished file, unless it is there already.
+pub fn note(path: &Path) {
+    if has_outro(path) {
+        return;
+    }
+    if let Err(e) = mark(path) {
+        crate::log::warn("editor", &format!("outro not noted: {e}"));
     }
 }
 
 /// Writes `clip` with the outro behind it to `out`. Its separate sounds stay
 /// separate. Slow: for a background thread.
-pub fn add(clip: &Path, out: &Path, o: Options, progress: &AtomicU32, cancel: &AtomicBool) -> Result<(), String> {
+fn add(clip: &Path, out: &Path, o: Options, progress: &AtomicU32, cancel: &AtomicBool) -> Result<(), String> {
     let media = super::media::video(clip, "clip")?;
     let stems = {
         let _mf = MediaFoundation::start()?;
@@ -183,6 +214,11 @@ mod tests {
         mark(&file).unwrap();
         assert!((length_without(&file, 10.0) - 6.3).abs() < 1e-9);
         assert_eq!(length_without(&file, 3.0), 3.0, "too short to have one");
+        // A cut keeps all of it or nothing.
+        assert_eq!(end_of_cut(&file, 10.0, 10.0), (10.0, true));
+        assert_eq!(end_of_cut(&file, 10.0, 8.0), (6.3, false));
+        assert_eq!(end_of_cut(&file, 10.0, 5.0), (5.0, false));
+        assert_eq!(end_of_cut(&dir.join("none.mp4"), 10.0, 10.0), (10.0, false));
         // The info about the clip goes behind it.
         crate::clip_tag::write(&file, &Default::default()).unwrap();
         assert!(has_outro(&file));

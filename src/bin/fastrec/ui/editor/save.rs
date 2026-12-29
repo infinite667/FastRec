@@ -149,7 +149,7 @@ fn file_name(name: &str, source: &Path) -> String {
 }
 
 /// How an edit of a clip is written: like the clip.
-pub(in crate::ui) fn options_for(codec: &str, longest_side: u32) -> Options {
+pub(crate) fn options_for(codec: &str, longest_side: u32) -> Options {
     let codec = format_for(codec, longest_side, fastrec::capture::plays_hevc());
     Options { codec, quality: QUALITY, outro: true, ..Options::default() }
 }

@@ -40,7 +40,8 @@ pub(crate) use drafts::{deleted as deleted_projects, discard as discard_project,
 pub(crate) use library::{Chosen, Picked, Picker};
 pub(in crate::ui) use library::picture;
 pub(crate) use save::SaveJob;
-pub(super) use save::{asks_to_close, hold_close, options_for, render_close_question};
+pub(crate) use save::options_for;
+pub(super) use save::{asks_to_close, hold_close, render_close_question};
 
 const TOP_H: f32 = super::pages::page_bar::H;
 const RAIL_W: f32 = 76.0;

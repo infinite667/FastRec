@@ -1,6 +1,7 @@
 //! Edited clips: the quick trim in the viewer, and what the editor has made.
 //! The core is only locked to look things up and to enter the result.
 
+use fastrec::editor::outro;
 use fastrec::ipc::TrimEdit;
 use fastrec::library::{ClipRecord, Made, Mark};
 use fastrec::remuxer::{edit_mp4_with_segments, kept_bookmarks, probe_mp4_metadata, ClipEditSpec};
@@ -28,9 +29,10 @@ pub(super) fn trim(core: &Core, edit: &TrimEdit) -> Answer {
         &format!("{:.2}-{:.2} s of {} to {}", edit.start_secs, edit.end_secs, from.display(), to.display()),
     );
 
+    let (end_secs, with_outro) = outro::end_of_cut(&from, source.secs, edit.end_secs);
     let spec = ClipEditSpec {
         start_secs: edit.start_secs,
-        end_secs: edit.end_secs,
+        end_secs,
         cut_ranges: &edit.cut_ranges,
         muted_audio_tracks: &edit.muted_audio_tracks,
         audio_mute_ranges: &edit.audio_mute_ranges,
@@ -44,6 +46,9 @@ pub(super) fn trim(core: &Core, edit: &TrimEdit) -> Answer {
         }
         e
     })?;
+    if with_outro {
+        outro::note(&to);
+    }
     let marks = kept_bookmarks(&kept, &source.marks);
 
     if edit.overwrite {
@@ -111,10 +116,7 @@ pub(super) fn add_edited(core: &Core, path: &Path, source_id: i64, title: &str, 
     let mut g = lock(core)?;
     let clip = g.library.enter_clip(path, &root, &title, game, &meta, unix_now_secs()).map_err(failed)?;
     let compressed = Made::of(path) == Some(Made::Compressed);
-    // As long as the original: its moments are where they were.
-    if let Some(source) = source.as_ref().filter(|s| compressed && (s.secs - meta.duration_secs).abs() < 0.5) {
-        let _ = g.library.set_bookmarks(clip.id, &source.marks);
-    } else if !marks.is_empty() {
+    if !marks.is_empty() {
         let _ = g.library.set_bookmarks(clip.id, marks);
     }
     g.tag_later(clip.id);

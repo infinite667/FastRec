@@ -49,7 +49,7 @@ fn is_problem(msg: &str) -> bool {
 
 fn current(ctx: &egui::Context, state: &mut FastRecUiState, now: f64) -> Option<Toast> {
     if let Some(p) = &state.waiting.compress {
-        let pct = p.load(std::sync::atomic::Ordering::Acquire).min(100);
+        let pct = p.percent();
         ctx.request_repaint_after(std::time::Duration::from_millis(80));
         return Some(Toast { text: tr_ui("Compressing").to_owned(), kind: Kind::Working(pct), undo: None });
     }
