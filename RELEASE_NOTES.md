@@ -7,7 +7,6 @@ A lighter window, League of Legends matches and bug fixes.
 ### Fixed
 - League of Legends: the client was recorded instead of the match
 - Compressed clips and saved edits asked for the "HEVC Video Extensions"
-- The window could flicker near the taskbar
 - Old icon in the taskbar
 
 **To install or update:** run `FastRec-Setup-x64.exe` below. Your clips and settings stay.
