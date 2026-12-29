@@ -66,7 +66,7 @@ const NEWS: [News; 13] = [
         version: "1.3.0",
         icon: icons::WINDOW,
         title: "A lighter window",
-        text: "It needs less memory from the first second and no longer flickers.",
+        text: "It opens faster and needs far less memory.",
         at: None,
     },
     News {

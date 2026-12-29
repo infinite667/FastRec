@@ -26,7 +26,7 @@ pub(super) static TEXTS: &[(&str, &str, &str)] = &[
     ("More FPS while you play", "Mehr FPS beim Spielen", "Περισσότερα FPS όσο παίζεις"),
     ("Clips are compressed after the game, or once you switch to another window.", "Clips werden nach dem Spiel komprimiert, oder sobald du zu einem anderen Fenster wechselst.", "Τα κλιπ συμπιέζονται μετά το παιχνίδι ή μόλις αλλάξεις παράθυρο."),
     ("A lighter window", "Ein leichteres Fenster", "Πιο ελαφρύ παράθυρο"),
-    ("It needs less memory from the first second and no longer flickers.", "Es braucht von der ersten Sekunde an weniger Speicher und flackert nicht mehr.", "Χρειάζεται λιγότερη μνήμη από το πρώτο δευτερόλεπτο και δεν τρεμοπαίζει πια."),
+    ("It opens faster and needs far less memory.", "Es öffnet sich schneller und braucht viel weniger Speicher.", "Ανοίγει πιο γρήγορα και χρειάζεται πολύ λιγότερη μνήμη."),
     ("Compressed clips always play", "Komprimierte Clips laufen immer", "Τα συμπιεσμένα κλιπ παίζουν πάντα"),
     ("They no longer need an extension from the Microsoft Store.", "Sie brauchen keine Erweiterung aus dem Microsoft Store mehr.", "Δεν χρειάζονται πια επέκταση από το Microsoft Store."),
     ("Lighter on your PC", "Leichter für deinen PC", "Πιο ελαφρύ για τον υπολογιστή σου"),

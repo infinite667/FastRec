@@ -18,7 +18,7 @@ use windows::Win32::Graphics::Dxgi::Common::{
 };
 use windows::Win32::Graphics::Dxgi::{
     IDXGIDevice1, IDXGIDevice3, IDXGIFactory2, IDXGISwapChain1, DXGI_MWA_NO_ALT_ENTER, DXGI_MWA_NO_WINDOW_CHANGES, DXGI_PRESENT,
-    DXGI_RGBA, DXGI_SCALING_NONE, DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG, DXGI_SWAP_EFFECT_FLIP_DISCARD,
+    DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG, DXGI_SWAP_EFFECT_DISCARD,
     DXGI_USAGE_RENDER_TARGET_OUTPUT,
 };
 
@@ -390,10 +390,12 @@ fn chain_for(device: &ID3D11Device, window: HWND, size: [u32; 2]) -> Result<IDXG
         Format: DXGI_FORMAT_B8G8R8A8_UNORM,
         SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
         BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT,
-        BufferCount: 2,
-        // While the window is resized, the last frame is not stretched.
-        Scaling: DXGI_SCALING_NONE,
-        SwapEffect: DXGI_SWAP_EFFECT_FLIP_DISCARD,
+        BufferCount: 1,
+        // The older way, on purpose. What the newer one (flip) shows can become
+        // a layer of its own on the screen, next to all other windows. Windows
+        // and the driver switch that on and off when something comes above it,
+        // like the taskbar, and with some drivers the screen flickers then.
+        SwapEffect: DXGI_SWAP_EFFECT_DISCARD,
         ..Default::default()
     };
     // SAFETY: COM calls with checked results, for a window of this thread.
@@ -404,8 +406,6 @@ fn chain_for(device: &ID3D11Device, window: HWND, size: [u32; 2]) -> Result<IDXG
         let factory: IDXGIFactory2 = dxgi.GetAdapter()?.GetParent()?;
         let chain = factory.CreateSwapChainForHwnd(device, window, &desc, None, None)?;
         let _ = factory.MakeWindowAssociation(window, DXGI_MWA_NO_WINDOW_CHANGES | DXGI_MWA_NO_ALT_ENTER);
-        let [r, g, b, a] = super::BEHIND.to_normalized_gamma_f32();
-        let _ = chain.SetBackgroundColor(&DXGI_RGBA { r, g, b, a });
         Ok(chain)
     }
 }

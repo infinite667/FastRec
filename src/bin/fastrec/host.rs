@@ -12,14 +12,17 @@ use windows::Win32::Foundation::HWND;
 use winit::application::ApplicationHandler;
 use winit::event::{DeviceEvent, DeviceId, StartCause, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
-use winit::platform::windows::{EventLoopBuilderExtWindows, WindowAttributesExtWindows};
+use winit::platform::windows::EventLoopBuilderExtWindows;
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::{Window, WindowId};
 
 use painter::Painter;
 
-/// Seen for a moment where a growing window has nothing drawn yet.
+/// Under everything the pages draw.
 const BEHIND: Color32 = fastrec::ui_kit::theme::color::BG;
+
+/// The time between two frames while a game in full screen hides the window.
+const COVERED_WAIT: Duration = Duration::from_millis(500);
 
 /// A minimized window has nothing to wait for on the screen.
 const MINIMIZED_WAIT: Duration = Duration::from_millis(10);
@@ -104,6 +107,7 @@ struct Open<P> {
     asked: HashSet<ActionRequested>,
     since: Instant,
     took: Duration,
+    drawn: Instant,
     in_step: bool,
     shown: bool,
     closing: bool,
@@ -121,10 +125,7 @@ impl<P: Program, F: FnOnce(&egui::Context) -> P> Host<P, F> {
         ctx.options_mut(|options| options.max_passes = std::num::NonZeroUsize::MIN.saturating_add(1));
 
         let builder = fitting(self.options.window.clone(), events).with_visible(false);
-        let attributes = egui_winit::create_winit_window_attributes(&ctx, events, builder.clone())
-            // Windows would keep a second picture of the window that nobody sees.
-            .with_no_redirection_bitmap(true);
-        let window = events.create_window(attributes).map_err(|e| e.to_string())?;
+        let window = events.create_window(egui_winit::create_winit_window_attributes(&ctx, events, builder.clone())).map_err(|e| e.to_string())?;
         egui_winit::apply_viewport_builder_to_window(&ctx, &window, &builder);
         let painter = Painter::for_window(handle(&window)?, window.inner_size().into()).map_err(|e| format!("Direct3D: {e}"))?;
 
@@ -151,6 +152,7 @@ impl<P: Program, F: FnOnce(&egui::Context) -> P> Host<P, F> {
             asked: HashSet::default(),
             since: Instant::now(),
             took: Duration::ZERO,
+            drawn: Instant::now(),
             in_step: self.options.in_step,
             shown: false,
             closing: false,
@@ -185,6 +187,12 @@ impl<P: Program, F: FnOnce(&egui::Context) -> P> Host<P, F> {
     fn wait(&mut self, events: &ActiveEventLoop) {
         match self.due {
             Some(due) if due <= Instant::now() => {
+                let later = self.open.as_ref().and_then(Open::held_back_until);
+                if let Some(later) = later.filter(|later| *later > Instant::now()) {
+                    self.due = Some(later);
+                    events.set_control_flow(ControlFlow::WaitUntil(later));
+                    return;
+                }
                 self.due = None;
                 if let Some(open) = &self.open {
                     open.window.request_redraw();
@@ -237,6 +245,15 @@ impl<P: Program, F: FnOnce(&egui::Context) -> P> ApplicationHandler<Wake> for Ho
 }
 
 impl<P: Program> Open<P> {
+    fn is_covered(&self) -> bool {
+        self.info.focused != Some(true) && fastrec::win_ffi::own_window_is_covered()
+    }
+
+    /// Nobody sees more frames behind a game, which needs the PC for itself.
+    fn held_back_until(&self) -> Option<Instant> {
+        self.is_covered().then(|| self.drawn + COVERED_WAIT)
+    }
+
     fn window_event(&mut self, event: &WindowEvent) -> Next {
         match event {
             WindowEvent::RedrawRequested => return Next::DrawNow,
@@ -280,11 +297,16 @@ impl<P: Program> Open<P> {
             return Ok(Next::Close);
         }
         let begun = Instant::now();
+        self.drawn = begun;
         egui_winit::update_viewport_info(&mut self.info, &self.ctx, &self.window, false);
         let mut raw = self.input.take_egui_input(&self.window);
         raw.time = Some(self.since.elapsed().as_secs_f64());
         raw.viewports.insert(ViewportId::ROOT, self.info.clone());
         let close = raw.viewport().close_requested();
+        if self.is_covered() {
+            // The pointer is in the game. A preview under it would play on.
+            raw.events.push(Event::PointerGone);
+        }
 
         let waited = Instant::now();
         self.program.input(&self.ctx, &mut raw);
