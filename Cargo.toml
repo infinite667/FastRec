@@ -22,6 +22,7 @@ auto-clips = []
 dev = []
 
 [dependencies]
+fastrec-picture = { path = "crates/picture" }
 ab_glyph = "0.2"
 # Without its fonts: those of Windows are used.
 eframe = { version = "0.29", default-features = false, features = ["accesskit", "glow"] }
@@ -98,14 +99,15 @@ windows = { version = "0.58", features = [
 nnnoiseless = { version = "0.5.2", default-features = false }
 
 [profile.release]
-opt-level = 3
+opt-level = "s"
 lto = "fat"
 strip = "symbols"
 codegen-units = 1
 panic = "unwind"
 
-# Small where speed is not felt: Setup and every update get smaller. The parts
-# that work through pictures, sound or footage stay as fast as they can be.
+# Small where speed is not felt, FastRec itself included: the loops it has for
+# every frame are as fast this way. What works through pictures or sound in
+# bulk stays as fast as it can be, here and in `crates`.
 [profile.release.package."*"]
 opt-level = "s"
 
@@ -133,6 +135,15 @@ opt-level = 3
 [profile.release.package.epaint]
 opt-level = 3
 
+[profile.release.package.egui]
+opt-level = 3
+
+[profile.release.package.egui_glow]
+opt-level = 3
+
+[profile.release.package.fastrec-picture]
+opt-level = 3
+
 [profile.release.package.fdeflate]
 opt-level = 3
 
@@ -149,6 +160,9 @@ opt-level = 3
 opt-level = 3
 
 [profile.release.package.miniz_oxide]
+opt-level = 3
+
+[profile.release.package.easyfft]
 opt-level = 3
 
 [profile.release.package.nnnoiseless]
@@ -177,3 +191,10 @@ opt-level = 3
 
 [profile.release.package.zune-jpeg]
 opt-level = 3
+
+[workspace]
+members = ["crates/easyfft", "crates/picture"]
+
+# The noise filter needs one kind of FFT; the original brings hundreds.
+[patch.crates-io]
+easyfft = { path = "crates/easyfft" }

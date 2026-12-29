@@ -25,7 +25,8 @@ use crate::remuxer::{AacEncoder, Mp4Writer, AAC_FRAME};
 
 #[cfg(test)]
 mod checks;
-pub mod cpu;
+/// A crate of its own, so that it can be built for speed.
+pub use fastrec_picture as cpu;
 pub mod gpu;
 mod mf;
 mod nvenc;

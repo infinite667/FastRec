@@ -1,0 +1,10 @@
+[package]
+name = "easyfft"
+version = "0.4.99"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "The part of easyfft that nnnoiseless uses, without rustfft: 0.9 MB less in each program"
+publish = false
+
+[dependencies]
+num-complex = { version = "0.4", default-features = false, features = ["std"] }
