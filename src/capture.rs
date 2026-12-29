@@ -454,6 +454,8 @@ impl TimeGrid {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Instant;
+
     use super::*;
 
     #[test]
@@ -612,5 +614,14 @@ mod tests {
         stage.slots.give_back(held[0].slot.unwrap());
         assert_eq!(stage.repeat().unwrap().slot.unwrap().index, held[0].slot.unwrap().index);
         assert!(!stage.spare.as_ref().unwrap().waiting);
+
+        // Its memory is given back once it was not needed for a while.
+        stage.slots.give_back(held[1].slot.unwrap());
+        assert!(stage.take_in(&source).unwrap().is_some());
+        assert!(stage.spare.is_some(), "it may be needed again soon");
+        stage.slots.give_back(held[2].slot.unwrap());
+        stage.spare.as_mut().unwrap().kept_at = Instant::now().checked_sub(stage::SPARE_STAYS).unwrap();
+        assert!(stage.take_in(&source).unwrap().is_some());
+        assert!(stage.spare.is_none());
     }
 }
